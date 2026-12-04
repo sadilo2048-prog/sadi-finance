@@ -19,6 +19,8 @@ jobs:
         run: flutter create . --platforms=android --project-name=sadi_finance
       - name: Install dependencies
         run: flutter pub get
+      - name: Remove invalid generated template test
+        run: rm -f test/widget_test.dart
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Build APK
