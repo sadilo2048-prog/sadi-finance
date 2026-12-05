@@ -21,7 +21,7 @@ Path("android/key.properties").write_text(
     "storePassword=" + password + "\n"
     "keyPassword=" + password + "\n"
     "keyAlias=sadi-upload\n"
-    "storeFile=app/sadi-upload-key.jks\n",
+    "storeFile=sadi-upload-key.jks\n",
     encoding="utf-8",
 )
 
