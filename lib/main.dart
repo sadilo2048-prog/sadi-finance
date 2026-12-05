@@ -202,7 +202,7 @@ class _FinanceHomeState extends State<FinanceHome>{
   final payments=history.where((h)=>ids.contains(h['id']?.toString())).toList();
   final total=bankItems.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
   final paidAmount=bankItems.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
-  final left=bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
+  final left=bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt());
   final openCount=bankItems.where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
   return Column(children:[
    Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:Row(children:[const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده اقساط بانک‌ها',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),Text('انتخاب بانک و مشاهده حسابرسی',style:TextStyle(color:muted,fontSize:11))])),const Icon(Icons.account_balance,color:gold,size:27)])),
