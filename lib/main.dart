@@ -117,6 +117,9 @@ class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widge
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome>{
  bool authBusy=false; bool syncBusy=false;
+ String? syncError;
+ DateTime? lastSyncAt;
+ int lastUploadedItems=0,lastUploadedPayments=0,lastDownloadedItems=0,lastDownloadedPayments=0;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
 
  Future<void> signInWithGoogle() async {
@@ -136,10 +139,15 @@ class _FinanceHomeState extends State<FinanceHome>{
     idToken:idToken,
     accessToken:authorization?.accessToken,
    );
-   await syncCloud(showMessage:false);
-   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ورود گوگل و همگام‌سازی انجام شد.')));
+   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ورود گوگل موفق بود؛ بررسی همگام‌سازی را از دکمه ابر انجام بده.')));
+   await syncCloud(showMessage:true);
   } catch(e) {
-   if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('ورود انجام نشد: $e')));
+   if(mounted) {
+    final message = signedInUser != null
+      ? 'ورود گوگل انجام شد، اما همگام‌سازی ناموفق بود: $e'
+      : 'ورود انجام نشد: $e';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),duration:const Duration(seconds:8)));
+   }
   } finally { if(mounted) setState(()=>authBusy=false); }
  }
  Future<void> signOutGoogle() async {
@@ -151,11 +159,17 @@ class _FinanceHomeState extends State<FinanceHome>{
 
 
  Future<void> syncCloud({bool showMessage=false}) async {
-  if (!supabaseConfigured || signedInUser == null || syncBusy) return;
+  if (!supabaseConfigured) throw StateError('تنظیمات اتصال Supabase کامل نیست.');
+  if (signedInUser == null) throw StateError('حساب Google به Supabase متصل نیست.');
+  if (syncBusy) throw StateError('همگام‌سازی دیگری در حال اجراست.');
   syncBusy = true;
+  syncError = null;
+  if (mounted) setState(() {});
   try {
    final userId = signedInUser!.id;
    final client = Supabase.instance.client;
+   var sentItems = 0;
+   var sentPayments = 0;
    if (items.isNotEmpty) {
     final rows = items.map((x) => <String, dynamic>{
      'user_id': userId, 'client_id': x['id'].toString(),
@@ -165,57 +179,76 @@ class _FinanceHomeState extends State<FinanceHome>{
      'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
     }).toList();
     await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
+    sentItems = rows.length;
    }
    final itemIds = items.map((x) => x['id'].toString()).toSet();
    final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
     final itemId = h['id'].toString();
     final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
     final amount = (h['amount'] as num).round();
-    final stablePaymentId = (h['cloud_id'] ?? '${itemId}_${date}_$amount').toString();
-    h['cloud_id'] = stablePaymentId;
-    return <String, dynamic>{'user_id': userId, 'client_id': stablePaymentId, 'item_client_id': itemId,
+    final stableId = (h['cloud_id'] ?? '${itemId}_${date}_$amount').toString();
+    h['cloud_id'] = stableId;
+    return <String, dynamic>{'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
      'title': h['title'].toString(), 'amount': amount, 'paid_at': date};
    }).toList();
-   if (paymentRows.isNotEmpty) await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
+   if (paymentRows.isNotEmpty) {
+    await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
+    sentPayments = paymentRows.length;
+   }
 
    final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
-   final itemMap = <String, Map<String, dynamic>>{
+   final remoteItemList = remoteItems as List;
+   final mergedItems = <String, Map<String, dynamic>>{
     for (final x in items) x['id'].toString(): Map<String, dynamic>.from(x),
    };
-   for (final raw in remoteItems as List) {
-    final r = Map<String, dynamic>.from(raw as Map), id = r['client_id'].toString();
-    itemMap.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
+   for (final raw in remoteItemList) {
+    final r = Map<String, dynamic>.from(raw as Map);
+    final id = r['client_id'].toString();
+    mergedItems.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
      'amount': r['amount'], 'paid': r['paid'], 'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
      'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک'});
    }
    final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
-   final paymentMap = <String, Map<String, dynamic>>{};
+   final remotePaymentList = remotePayments as List;
+   final mergedPayments = <String, Map<String, dynamic>>{};
    for (final h in history) {
     final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
-    paymentMap[key] = Map<String, dynamic>.from(h)..['cloud_id'] = key;
+    mergedPayments[key] = Map<String, dynamic>.from(h)..['cloud_id'] = key;
    }
-   for (final raw in remotePayments as List) {
-    final r = Map<String, dynamic>.from(raw as Map), key = r['client_id'].toString();
-    paymentMap.putIfAbsent(key, () => {'cloud_id': key, 'id': r['item_client_id'].toString(),
+   for (final raw in remotePaymentList) {
+    final r = Map<String, dynamic>.from(raw as Map);
+    final key = r['client_id'].toString();
+    mergedPayments.putIfAbsent(key, () => {'cloud_id': key, 'id': r['item_client_id'].toString(),
      'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String()});
    }
-   items = itemMap.values.toList();
-   history = paymentMap.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+   items = mergedItems.values.toList();
+   history = mergedPayments.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
    final prefs = await SharedPreferences.getInstance();
    await prefs.setString('sf_items', jsonEncode(items));
    await prefs.setString('sf_history', jsonEncode(history));
    await NotificationService.scheduleAll(items, hour: reminderHour, minute: reminderMinute, enabled: remindersEnabled);
+   lastUploadedItems = sentItems;
+   lastUploadedPayments = sentPayments;
+   lastDownloadedItems = remoteItemList.length;
+   lastDownloadedPayments = remotePaymentList.length;
+   lastSyncAt = DateTime.now();
    if (mounted) setState(() {});
-   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('همگام‌سازی اطلاعات با فضای ابری موفق بود.')));
+   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content:Text('اتصال موفق. ارسال: $sentItems مورد و $sentPayments پرداخت؛ تعداد موجود در سرور: ${remoteItemList.length} مورد و ${remotePaymentList.length} پرداخت.'),
+    duration:const Duration(seconds:6)));
   } catch (e) {
-   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('همگام‌سازی انجام نشد: $e')));
-  } finally { syncBusy = false; }
+   syncError = e.toString();
+   if (mounted) setState(() {});
+   rethrow;
+  } finally {
+   syncBusy = false;
+   if (mounted) setState(() {});
+  }
  }
-
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[];
  @override void initState(){super.initState();load();}
  Future<void> load()async{final p=await SharedPreferences.getInstance();remindersEnabled=p.getBool('sf_reminders_enabled')??true;reminderHour=p.getInt('sf_reminder_hour')??9;reminderMinute=p.getInt('sf_reminder_minute')??0;final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
- Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null)await syncCloud();}
+ Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null){try{await syncCloud();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $e'),duration:const Duration(seconds:8)));}}}
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
@@ -277,6 +310,12 @@ class _FinanceHomeState extends State<FinanceHome>{
  @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report()];return Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش')]));}
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
  Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))])),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
+ Row(children:[
+  Expanded(child:Text(syncBusy?'در حال همگام‌سازی...':lastSyncAt!=null?'آخرین همگام‌سازی: ${jdate(lastSyncAt!)}':'وضعیت همگام‌سازی: بررسی‌نشده',style:const TextStyle(color:muted,fontSize:11))),
+  FilledButton.tonalIcon(onPressed:syncBusy?null:()async{try{await syncCloud(showMessage:true);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('همگام‌سازی ناموفق: $e'),duration:const Duration(seconds:8)));}},icon:syncBusy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.cloud_sync),label:const Text('همگام‌سازی')),
+ ]),
+ if(lastSyncAt!=null) Padding(padding:const EdgeInsets.only(top:7),child:Text('ارسال: $lastUploadedItems مورد / $lastUploadedPayments پرداخت  •  سرور: $lastDownloadedItems مورد / $lastDownloadedPayments پرداخت',style:const TextStyle(color:muted,fontSize:10))),
+ if(syncError!=null) Padding(padding:const EdgeInsets.only(top:5),child:Text('آخرین خطا: $syncError',style:const TextStyle(color:Colors.redAccent,fontSize:10))),
  const SizedBox(height:22),Text('امروز  ${jdate(DateTime.now())}',style:const TextStyle(color:muted)),
  const SizedBox(height:12),Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF191919)]),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مجموع مانده بدهی'),const SizedBox(height:10),Text(cash(remaining),style:const TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:15),Row(children:[Expanded(child:Text('پرداخت‌شده\n${cash(paid)}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('اقساط باز\n${items.where((x)=>x['type']=='قسط'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('بدهی باز\n${items.where((x)=>x['type']=='بدهی'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12)))]) ])),
  const SizedBox(height:22),const Text('دسترسی سریع',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:10),Row(children:[quick(Icons.add_card,'ثبت قسط',()=>add('قسط')),const SizedBox(width:8),quick(Icons.add,'ثبت بدهی',()=>add('بدهی')),const SizedBox(width:8),quick(Icons.payments,'ثبت پرداخت',pay)]),
