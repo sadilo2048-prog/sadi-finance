@@ -116,7 +116,7 @@ class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widge
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome>{
- bool authBusy=false;
+ bool authBusy=false; bool syncBusy=false;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
 
  Future<void> signInWithGoogle() async {
@@ -136,7 +136,8 @@ class _FinanceHomeState extends State<FinanceHome>{
     idToken:idToken,
     accessToken:authorization?.accessToken,
    );
-   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ورود با Google موفق بود.')));
+   await syncCloud(showMessage:false);
+   if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ورود گوگل و همگام‌سازی انجام شد.')));
   } catch(e) {
    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('ورود انجام نشد: $e')));
   } finally { if(mounted) setState(()=>authBusy=false); }
@@ -148,10 +149,73 @@ class _FinanceHomeState extends State<FinanceHome>{
   if(mounted)setState((){});
  }
 
+
+ Future<void> syncCloud({bool showMessage=false}) async {
+  if (!supabaseConfigured || signedInUser == null || syncBusy) return;
+  syncBusy = true;
+  try {
+   final userId = signedInUser!.id;
+   final client = Supabase.instance.client;
+   if (items.isNotEmpty) {
+    final rows = items.map((x) => <String, dynamic>{
+     'user_id': userId, 'client_id': x['id'].toString(),
+     'title': x['title'].toString(), 'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+     'amount': (x['amount'] as num).round(), 'paid': (x['paid'] as num).round(),
+     'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
+     'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
+    }).toList();
+    await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
+   }
+   final itemIds = items.map((x) => x['id'].toString()).toSet();
+   final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
+    final itemId = h['id'].toString();
+    final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
+    final amount = (h['amount'] as num).round();
+    final stablePaymentId = (h['cloud_id'] ?? '${itemId}_${date}_$amount').toString();
+    h['cloud_id'] = stablePaymentId;
+    return <String, dynamic>{'user_id': userId, 'client_id': stablePaymentId, 'item_client_id': itemId,
+     'title': h['title'].toString(), 'amount': amount, 'paid_at': date};
+   }).toList();
+   if (paymentRows.isNotEmpty) await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
+
+   final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
+   final itemMap = <String, Map<String, dynamic>>{
+    for (final x in items) x['id'].toString(): Map<String, dynamic>.from(x),
+   };
+   for (final raw in remoteItems as List) {
+    final r = Map<String, dynamic>.from(raw as Map), id = r['client_id'].toString();
+    itemMap.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
+     'amount': r['amount'], 'paid': r['paid'], 'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
+     'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک'});
+   }
+   final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
+   final paymentMap = <String, Map<String, dynamic>>{};
+   for (final h in history) {
+    final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
+    paymentMap[key] = Map<String, dynamic>.from(h)..['cloud_id'] = key;
+   }
+   for (final raw in remotePayments as List) {
+    final r = Map<String, dynamic>.from(raw as Map), key = r['client_id'].toString();
+    paymentMap.putIfAbsent(key, () => {'cloud_id': key, 'id': r['item_client_id'].toString(),
+     'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String()});
+   }
+   items = itemMap.values.toList();
+   history = paymentMap.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+   final prefs = await SharedPreferences.getInstance();
+   await prefs.setString('sf_items', jsonEncode(items));
+   await prefs.setString('sf_history', jsonEncode(history));
+   await NotificationService.scheduleAll(items, hour: reminderHour, minute: reminderMinute, enabled: remindersEnabled);
+   if (mounted) setState(() {});
+   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('همگام‌سازی اطلاعات با فضای ابری موفق بود.')));
+  } catch (e) {
+   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('همگام‌سازی انجام نشد: $e')));
+  } finally { syncBusy = false; }
+ }
+
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[];
  @override void initState(){super.initState();load();}
  Future<void> load()async{final p=await SharedPreferences.getInstance();remindersEnabled=p.getBool('sf_reminders_enabled')??true;reminderHour=p.getInt('sf_reminder_hour')??9;reminderMinute=p.getInt('sf_reminder_minute')??0;final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
- Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
+ Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null)await syncCloud();}
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
