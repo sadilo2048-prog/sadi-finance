@@ -19,6 +19,11 @@ jobs:
         run: flutter create . --platforms=android --project-name=sadi_finance
       - name: Configure scheduled notifications
         run: python3 tool/configure_android_notifications.py
+      - name: Configure permanent release signing
+        env:
+          SADI_KEYSTORE_BASE64: ${{ secrets.SADI_KEYSTORE_BASE64 }}
+          SADI_KEYSTORE_PASSWORD: ${{ secrets.SADI_KEYSTORE_PASSWORD }}
+        run: python3 tool/configure_android_signing.py
       - name: Install dependencies
         run: flutter pub get
       - name: Remove invalid generated template test
