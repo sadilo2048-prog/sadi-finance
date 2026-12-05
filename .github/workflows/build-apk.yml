@@ -17,6 +17,8 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sadi_finance
+      - name: Configure scheduled notifications
+        run: python3 tool/configure_android_notifications.py
       - name: Install dependencies
         run: flutter pub get
       - name: Remove invalid generated template test
