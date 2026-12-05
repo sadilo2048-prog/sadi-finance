@@ -103,7 +103,7 @@ class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widge
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome>{
- int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;List<Map<String,dynamic>> items=[],history=[];
+ int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[];
  @override void initState(){super.initState();load();}
  Future<void> load()async{final p=await SharedPreferences.getInstance();remindersEnabled=p.getBool('sf_reminders_enabled')??true;reminderHour=p.getInt('sf_reminder_hour')??9;reminderMinute=p.getInt('sf_reminder_minute')??0;final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
  Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
@@ -174,7 +174,55 @@ class _FinanceHomeState extends State<FinanceHome>{
  const SizedBox(height:22),const Text('سررسیدهای پیش‌رو',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),...open.take(4).map(tile),if(open.isEmpty)empty('هنوز موردی ثبت نشده است'),const SizedBox(height:12),const Text('اطلاعات به‌صورت محلی روی گوشی ذخیره می‌شود.',style:TextStyle(color:muted,fontSize:12))
  ]);
  Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f,borderRadius:BorderRadius.circular(14),child:Container(padding:const EdgeInsets.symmetric(vertical:17,horizontal:3),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Column(children:[Icon(i,color:gold),const SizedBox(height:8),Text(t,style:const TextStyle(fontSize:11))]))));
- Widget listing(String type){final list=items.where((x)=>x['type']==type).toList()..sort((a,b)=>DateTime.parse(a['due']).compareTo(DateTime.parse(b['due'])));return ListView(padding:const EdgeInsets.all(18),children:[Text(type=='قسط'?'مدیریت اقساط':'مدیریت بدهی‌ها',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),Text('${fa(list.length.toString())} مورد ثبت‌شده',style:const TextStyle(color:muted)),const SizedBox(height:14),if(list.isEmpty)empty('هنوز موردی ثبت نشده؛ دکمه + را بزن.'),...list.map(tile),const SizedBox(height:20),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...history.where((h)=>list.any((x)=>x['id']==h['id'])).take(8).map((h)=>ListTile(title:Text(h['title']),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash(h['amount']),style:const TextStyle(color:gold))))]);}
+ Widget listing(String type){
+  if(type=='قسط') return bankInstallmentListing();
+  final list=items.where((x)=>x['type']==type).toList()..sort((a,b)=>DateTime.parse(a['due']).compareTo(DateTime.parse(b['due'])));
+  return ListView(padding:const EdgeInsets.all(18),children:[Text('مدیریت بدهی‌ها',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),Text('${fa(list.length.toString())} مورد ثبت‌شده',style:const TextStyle(color:muted)),const SizedBox(height:14),if(list.isEmpty)empty('هنوز موردی ثبت نشده؛ دکمه + را بزن.'),...list.map(tile),const SizedBox(height:20),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...history.where((h)=>list.any((x)=>x['id']==h['id'])).take(8).map((h)=>ListTile(title:Text(h['title']),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash(h['amount']),style:const TextStyle(color:gold))))]);
+ }
+ List<String> get installmentBanks {
+  final used=items.where((x)=>x['type']=='قسط').map((x)=>x['bank']?.toString()??'بدون بانک').toSet();
+  return [...banks.where(used.contains),...used.where((b)=>!banks.contains(b))];
+ }
+ String bankMark(String bank) {
+  const marks={'بدون بانک':'—','بانک ملی':'مل','بانک ملت':'مت','بانک تجارت':'تج','بانک سپه':'سپ','بانک صادرات':'صا','بانک رفاه':'رف','بانک مسکن':'مس','بانک کشاورزی':'کش','بانک پاسارگاد':'پا','بانک پارسیان':'پر','بانک سامان':'سا','بانک اقتصاد نوین':'ان','بانک شهر':'شه','بانک دی':'دی','بانک آینده':'آی','بانک گردشگری':'گر','بانک سینا':'سی','بانک سرمایه':'سر','بانک کارآفرین':'کا','بانک خاورمیانه':'خم','بانک قرض‌الحسنه مهر ایران':'مه','بانک قرض‌الحسنه رسالت':'رس','پست بانک ایران':'پب','بانک توسعه تعاون':'تت','بانک صنعت و معدن':'صم','بانک توسعه صادرات':'تص'};
+  return marks[bank]??(bank.length>2?bank.substring(0,2):bank);
+ }
+ Widget bankRailTab(String bank,bool selected) {
+  final count=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==bank&&(x['amount'] as num)>(x['paid'] as num)).length;
+  final color=bankColor(bank);
+  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedInstallmentBank=bank),child:AnimatedContainer(duration:const Duration(milliseconds:190),curve:Curves.easeOutCubic,padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:selected?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:selected?gold.withOpacity(.95):color.withOpacity(.28),width:selected?1.5:1),boxShadow:[BoxShadow(color:selected?gold.withOpacity(.22):Colors.black.withOpacity(.45),blurRadius:selected?13:7,offset:Offset(0,selected?4:3))]),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.28)]),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white.withOpacity(.18)),boxShadow:[BoxShadow(color:color.withOpacity(.20),blurRadius:8,offset:const Offset(0,3))]),child:Center(child:Text(bankMark(bank),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15)))),const SizedBox(height:7),Text(bank.replaceFirst('بانک ','').replaceFirst('ایران',''),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.bold:FontWeight.w500,color:selected?gold:Colors.white70,height:1.2)),const SizedBox(height:6),Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),decoration:BoxDecoration(color:count>0?gold.withOpacity(.16):Colors.white10,borderRadius:BorderRadius.circular(20)),child:Text(fa(count.toString()),style:TextStyle(fontSize:10,color:count>0?gold:muted,fontWeight:FontWeight.bold)))]))));
+ }
+ Widget bankMetric(String label,int value) => Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:10),decoration:BoxDecoration(color:Colors.black.withOpacity(.20),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(label,style:const TextStyle(color:Colors.white60,fontSize:10),textAlign:TextAlign.center),const SizedBox(height:5),Text(cash(value),style:const TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.bold),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)])));
+ Widget bankInstallmentListing(){
+  final available=installmentBanks;
+  if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بانک‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز قسطی برای هیچ بانکی ثبت نشده است.\nبا ثبت اولین قسط، پرونده آن بانک اینجا ساخته می‌شود.')]);
+  final selected=available.contains(selectedInstallmentBank)?selectedInstallmentBank!:available.first;
+  final bankItems=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==selected).toList()..sort((a,b)=>DateTime.parse(a['due']).compareTo(DateTime.parse(b['due'])));
+  final ids=bankItems.map((x)=>x['id']?.toString()??'').toSet();
+  final payments=history.where((h)=>ids.contains(h['id']?.toString())).toList();
+  final total=bankItems.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
+  final paidAmount=bankItems.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
+  final left=bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
+  final openCount=bankItems.where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
+  return Column(children:[
+   Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:Row(children:[const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده اقساط بانک‌ها',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),Text('انتخاب بانک و مشاهده حسابرسی',style:TextStyle(color:muted,fontSize:11))])),const Icon(Icons.account_balance,color:gold,size:27)])),
+   Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    SizedBox(width:88,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((b)=>bankRailTab(b,b==selected)).toList())),
+    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
+     Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:gold.withOpacity(.38)),boxShadow:[BoxShadow(color:gold.withOpacity(.08),blurRadius:15,offset:const Offset(0,5))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:bankColor(selected).withOpacity(.20),borderRadius:BorderRadius.circular(13),border:Border.all(color:bankColor(selected).withOpacity(.6))),child:Center(child:Text(bankMark(selected),style:TextStyle(color:bankColor(selected),fontWeight:FontWeight.w900,fontSize:15)))),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(selected,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),const Text('پرونده مالی و حسابرسی',style:TextStyle(color:muted,fontSize:10))])),Text('${fa(bankItems.length.toString())} قسط',style:const TextStyle(color:gold,fontSize:11))]),
+      const SizedBox(height:14),Row(children:[bankMetric('مجموع اقساط',total),const SizedBox(width:6),bankMetric('پرداخت‌شده',paidAmount),const SizedBox(width:6),bankMetric('مانده',left)]),
+      const SizedBox(height:9),Row(children:[const Icon(Icons.pending_actions,color:gold,size:15),const SizedBox(width:5),Text('${fa(openCount.toString())} قسط باز',style:const TextStyle(color:Colors.white70,fontSize:11)),const Spacer(),Text('${fa(payments.length.toString())} تراکنش ثبت‌شده',style:const TextStyle(color:muted,fontSize:10))])
+     ])),
+     const SizedBox(height:16),Row(children:[const Expanded(child:Text('اقساط این بانک',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Text('${fa(bankItems.length.toString())} مورد',style:const TextStyle(color:muted,fontSize:11))]),
+     const SizedBox(height:8),if(bankItems.isEmpty)empty('برای این بانک قسطی ثبت نشده است.'),...bankItems.map(tile),
+     const SizedBox(height:13),const Text('دفتر حسابرسی پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:14)),
+     if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
+     ...payments.take(30).map((h)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:5),leading:const Icon(Icons.receipt_long,color:gold,size:19),title:Text(h['title']?.toString()??'پرداخت قسط',style:const TextStyle(fontSize:12)),subtitle:Text(jdate(DateTime.parse(h['date'])),style:const TextStyle(color:muted,fontSize:10)),trailing:Text(cash((h['amount'] as num).round()),style:const TextStyle(color:gold,fontSize:11))))
+    ]))
+   ]))
+  ]);
+ }
  Widget tile(Map<String,dynamic> x){
  final total=(x['amount'] as num).round(),p=(x['paid'] as num).round(),left=total-p,d=DateTime.parse(x['due']);
  final now=DateTime.now(),today=DateTime(now.year,now.month,now.day),due=DateTime(d.year,d.month,d.day);
