@@ -2,10 +2,18 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
-void main()=>runApp(const SadiApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.initialize();
+  runApp(const SadiApp());
+}
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
@@ -42,14 +50,62 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
 
 String jdate(DateTime d){final j=Jalali.fromDateTime(d);return fa('${j.year}/${j.month.toString().padLeft(2,'0')}/${j.day.toString().padLeft(2,'0')}');}
 
+class NotificationService {
+  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+  static Future<void> initialize() async {
+    if (_ready) return;
+    tzdata.initializeTimeZones();
+    try {
+      final zone = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(zone.identifier));
+    } catch (_) { tz.setLocalLocation(tz.getLocation('UTC')); }
+    await _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+    _ready = true;
+  }
+  static Future<bool> requestPermission() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return true;
+    return await android.requestNotificationsPermission() ?? true;
+  }
+  static int _stableId(String value) {
+    var hash = 0x811c9dc5;
+    for (final unit in value.codeUnits) { hash ^= unit; hash = (hash * 0x01000193) & 0x7fffffff; }
+    return hash;
+  }
+  static Future<void> scheduleAll(List<Map<String, dynamic>> items) async {
+    if (!_ready) await initialize();
+    await _plugin.cancelAll();
+    final now = DateTime.now();
+    final scheduled = <({int id, DateTime at, String title, String body, String payload})>[];
+    for (final item in items) {
+      final total = (item['amount'] as num?)?.round() ?? 0;
+      final paid = (item['paid'] as num?)?.round() ?? 0;
+      if (total <= paid || item['due'] == null) continue;
+      final due = DateTime.tryParse(item['due'].toString());
+      if (due == null) continue;
+      final day = DateTime(due.year, due.month, due.day).subtract(const Duration(days: 1));
+      final at = DateTime(day.year, day.month, day.day, 9);
+      if (!at.isAfter(now)) continue;
+      final type = item['type'] == 'قسط' ? 'قسط' : 'بدهی';
+      scheduled.add((id: _stableId(item['id']?.toString() ?? '${item['title']}_${item['due']}'), at: at, title: 'یادآوری سررسید $type', body: '${item['title']} فردا سررسید دارد. مانده: ${cash(total - paid)}', payload: item['id']?.toString() ?? ''));
+    }
+    scheduled.sort((a, b) => a.at.compareTo(b.at));
+    for (final r in scheduled.take(450)) {
+      await _plugin.zonedSchedule(r.id, r.title, r.body, tz.TZDateTime.from(r.at, tz.local),
+        const NotificationDetails(android: AndroidNotificationDetails('sadi_due_reminders', 'یادآوری سررسیدها', channelDescription: 'یادآوری یک روز قبل از سررسید بدهی‌ها و اقساط', importance: Importance.high, priority: Priority.high)),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle, payload: r.payload);
+    }
+  }
+}
 class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'Sadi Finance',debugShowCheckedModeBanner:false,theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:bg,colorScheme:const ColorScheme.dark(primary:gold,secondary:gold,surface:panel),useMaterial3:true,inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),home:const Directionality(textDirection:TextDirection.rtl,child:FinanceHome()));}
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome>{
  int tab=0;bool loading=true;List<Map<String,dynamic>> items=[],history=[];
  @override void initState(){super.initState();load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);}
- Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items);}
+ Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items);}
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
@@ -67,7 +123,7 @@ class _FinanceHomeState extends State<FinanceHome>{
  final a=parseFaInt(amount.text),n=type=='قسط'?(parseFaInt(count.text)??0):1;
  if(name.text.trim().isEmpty||a==null||a<=0||n<1||n>600){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('اطلاعات واردشده معتبر نیست.')));return;}
  for(var i=0;i<n;i++){items.add({'id':'${DateTime.now().microsecondsSinceEpoch}_$i','title':type=='قسط'?'${name.text.trim()} - قسط ${i+1} از $n':name.text.trim(),'type':type,'amount':a,'paid':0,'due':DateTime(due.year,due.month+i,due.day).toIso8601String(),'category':category,'bank':bank});}
- await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
+ await NotificationService.requestPermission();await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
  },child:const Text('ذخیره'))])));
  }
  Future<void> editItem(Map<String,dynamic> x)async{
