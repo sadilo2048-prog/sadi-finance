@@ -97,6 +97,6 @@ class DonutBreakdown extends StatelessWidget{
 }
 class DonutPainter extends CustomPainter{
  final List<double> values;final List<Color> colors;DonutPainter(this.values,this.colors);
- @override void paint(Canvas canvas,Size size){final total=values.fold<double>(0,(a,b)=>a+b);if(total<=0)return;final rect=Rect.fromCenter(center:Offset(size.width/2,size.height/2),width:145,height:145);var start=-math.pi/2;for(var i=0;i<values.length;i++){final sweep=values[i]/total*math.pi*2;final p=Paint()..color=colors[i]..style=PaintingStyle.stroke..strokeWidth=22;canvas.drawArc(rect,start,sweep,p);start+=sweep;}}
+ @override void paint(Canvas canvas,Size size){final total=values.fold<double>(0,(a,b)=>a+b);if(total<=0)return;final rect=Rect.fromCenter(center:Offset(size.width/2,size.height/2),width:145,height:145);var start=-math.pi/2;for(var i=0;i<values.length;i++){final sweep=values[i]/total*math.pi*2;final p=Paint()..color=colors[i]..style=PaintingStyle.stroke..strokeWidth=22;canvas.drawArc(rect,start,sweep,false,p);start+=sweep;}}
  @override bool shouldRepaint(covariant DonutPainter old)=>old.values!=values||old.colors!=colors;
 }
