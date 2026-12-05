@@ -12,7 +12,16 @@ const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0x
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
 String fa(String s){const a='0123456789',b='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.replaceAll(a[i],b[i]);}return s;}
 String cash(num n){final s=n.round().toString();final b=StringBuffer();for(var i=0;i<s.length;i++){b.write(s[i]);final x=s.length-i-1;if(x>0&&x%3==0)b.write('.');}return '${fa(b.toString())} تومان';}
-int? parseFaInt(String raw){var s=raw.trim();const digits=['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];for(var i=0;i<10;i++){s=s.replaceAll(digits[i],i.toString());s=s.replaceAll(String.fromCharCode(0x0660+i),i.toString());}s=s.replaceAll(RegExp(r'[.,٬،\s\u00A0\u202F]'),'');if(!RegExp(r'^[0-9]+}
+int? parseFaInt(String raw) {
+  var s = raw.trim();
+  const digits = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+  for (var i = 0; i < 10; i++) {
+    s = s.replaceAll(digits[i], i.toString());
+    s = s.replaceAll(String.fromCharCode(0x0660 + i), i.toString());
+  }
+  s = s.replaceAll(RegExp(r'[.,٬،\s\u00A0\u202F]'), '');
+  return int.tryParse(s);
+}
 
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
  @override
