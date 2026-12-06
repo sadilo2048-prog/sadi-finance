@@ -72,7 +72,7 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
 
   Future<void> _saveLocalState() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_historyKey, jsonEncode(_messages.take(40).toList()));
+    await prefs.setString(_historyKey, jsonEncode(_messages.skip(_messages.length > 40 ? _messages.length - 40 : 0).toList()));
   }
 
   Future<void> _setConsent(bool value) async {
@@ -172,7 +172,7 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
 
     try {
       final requestMessages = _messages
-          .take(12)
+          .skip(_messages.length > 12 ? _messages.length - 12 : 0)
           .map((m) => {'role': m['role'], 'content': m['content']})
           .toList();
       final response = await Supabase.instance.client.functions.invoke(
@@ -227,6 +227,29 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
         );
       }
     });
+  }
+
+  Future<void> _managePrivacy() async {
+    final disable = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _panel,
+        title: const Text('تنظیمات حریم خصوصی'),
+        content: const Text('با لغو اجازه، ارسال خلاصه مالی به OpenAI متوقف می‌شود. تاریخچه فعلی گفتگو روی گوشی باقی می‌ماند تا در صورت تمایل جداگانه پاکش کنی.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بازگشت')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _bg),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('لغو اجازه ارسال'),
+          ),
+        ],
+      ),
+    );
+    if (disable == true) {
+      await _setConsent(false);
+      _showMessage('اجازه ارسال اطلاعات مالی لغو شد.');
+    }
   }
 
   Future<void> _clearConversation() async {
@@ -296,6 +319,11 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
                     Text('تحلیل • پیش‌بینی • برنامه‌ریزی', style: TextStyle(color: _muted, fontSize: 10)),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'حریم خصوصی',
+                onPressed: _managePrivacy,
+                icon: const Icon(Icons.privacy_tip_outlined, color: _muted),
               ),
               IconButton(
                 tooltip: 'پاک‌کردن گفتگو',
