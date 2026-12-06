@@ -1070,8 +1070,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
   if(!opened&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('باز کردن واتساپ ممکن نشد.')));
  }
- void _showEitaaHandleRequired() {
-  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('برای باز کردن گفت‌وگوی مستقیم ایتا، نام کاربری عمومی ایتا لازم است.')));
+ Future<void> _openMakerEitaa() async {
+  final uri=Uri.https('eitaa.com','/Sadi0631');
+  final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
+  if(!opened&&mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('باز کردن ایتا ممکن نشد.')));
  }
  Future<void> showAboutMaker() async {
   await showModalBottomSheet<void>(
@@ -1099,7 +1101,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       const SizedBox(width:10),
       Expanded(child:OutlinedButton.icon(
        style:OutlinedButton.styleFrom(foregroundColor:gold,side:BorderSide(color:gold.withOpacity(.55)),padding:const EdgeInsets.symmetric(vertical:13)),
-       onPressed:_showEitaaHandleRequired,icon:const Icon(Icons.send_rounded),label:const Text('ایتا'))),
+       onPressed:()=>_openMakerEitaa(),icon:const Icon(Icons.send_rounded),label:const Text('ایتا'))),
      ]),
      const SizedBox(height:14),
      Text('نسخه ${fa(appReleaseVersion)}',style:const TextStyle(color:muted,fontSize:10)),
