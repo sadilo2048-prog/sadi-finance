@@ -1,7 +1,7 @@
 name: sadi_finance
 description: Personal and business installment and debt manager.
 publish_to: 'none'
-version: 0.3.2+12
+version: 0.3.3+13
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
