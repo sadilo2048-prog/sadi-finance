@@ -1,5 +1,9 @@
 name: Build Sadi Finance APK
 
+concurrency:
+  group: sadi-finance-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
