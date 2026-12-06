@@ -29,7 +29,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.2.1+3';
+const appReleaseVersion = '0.2.2+4';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -120,6 +120,7 @@ class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@overrid
 class _FinanceHomeState extends State<FinanceHome>{
  bool authBusy=false; bool syncBusy=false;
  Future<void>? _syncInFlight;
+ bool _syncAgainRequested=false;
  Future<void> _notificationQueue = Future<void>.value();
  String? syncError;
  DateTime? lastSyncAt;
@@ -165,11 +166,20 @@ class _FinanceHomeState extends State<FinanceHome>{
  // Reuse an active sync future instead of failing duplicate callers.
  Future<void> syncCloud({bool showMessage=false}) {
   final running = _syncInFlight;
-  if (running != null) return running;
+  if (running != null) {
+   // A save/delete may happen while an older sync is still using its snapshot.
+   // Remember the request and run one fresh pass as soon as the current pass ends.
+   _syncAgainRequested = true;
+   return running;
+  }
   final operation = _runCloudSyncWithRetry(showMessage: showMessage);
   _syncInFlight = operation;
   return operation.whenComplete(() {
    if (identical(_syncInFlight, operation)) _syncInFlight = null;
+   if (_syncAgainRequested) {
+    _syncAgainRequested = false;
+    unawaited(syncCloud(showMessage: showMessage));
+   }
   });
  }
 
@@ -321,8 +331,10 @@ class _FinanceHomeState extends State<FinanceHome>{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۲.۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۲.۲', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 12),
+       Text('• جلوگیری از جا افتادن درخواست ثبت یا حذف هنگام همگام‌سازی قبلی'),
+       SizedBox(height: 8),
        Text('• رفع خطای اجرای هم‌زمان همگام‌سازی ابری'),
        SizedBox(height: 8),
        Text('• بهبود همگام‌سازی و جلوگیری از اجرای تکراری عملیات'),
