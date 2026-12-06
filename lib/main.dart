@@ -194,7 +194,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.0+10';
+const appReleaseVersion = '0.3.1+11';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -571,6 +571,16 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       SizedBox(height: 8),
+       Text('• افزودن ستون بانک‌ها به صفحه بدهی‌ها و مدیریت تب‌ها با نگه‌داشتن انگشت'),
+       SizedBox(height: 8),
+       Text('• مرتب‌سازی بانک‌ها و پرونده‌ها بر اساس نزدیک‌ترین سررسید'),
+       SizedBox(height: 8),
+       Text('• صفحه نمای کلی بانک‌های دارای قسط با شبکه چهارستونه و نمودار سررسید'),
+       SizedBox(height: 8),
+       Text('• برجسته‌شدن رنگ انتخاب‌شده در نمودار دایره‌ای شیشه‌ای'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۲.۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 12),
        Text('• رفع خطای تغییر هم‌زمان فهرست حذف هنگام همگام‌سازی'),
@@ -608,7 +618,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  }
  Future<void> load()async{
   final p=await SharedPreferences.getInstance();
-  remindersEnabled=p.getBool('sf_reminders_enabled')??true;\n  installmentBankOrder=p.getStringList('sf_installment_bank_order')??<String>[];\n  debtBankOrder=p.getStringList('sf_debt_bank_order')??<String>[];
+  remindersEnabled=p.getBool('sf_reminders_enabled')??true;
+  installmentBankOrder=p.getStringList('sf_installment_bank_order')??<String>[];
+  debtBankOrder=p.getStringList('sf_debt_bank_order')??<String>[];
   reminderHour=p.getInt('sf_reminder_hour')??9;
   reminderMinute=p.getInt('sf_reminder_minute')??0;
   final a=p.getString('sf_items');
