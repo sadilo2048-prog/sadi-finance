@@ -95,7 +95,7 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
     for (final item in widget.items) {
       final amount = (item['amount'] as num?)?.round() ?? 0;
       final paid = (item['paid'] as num?)?.round() ?? 0;
-      final remaining = (amount - paid).clamp(0, amount);
+      final remaining = (amount - paid).clamp(0, amount).toInt();
       final due = DateTime.tryParse(item['due']?.toString() ?? '');
       final type = item['type'] == 'قسط' ? 'قسط' : 'بدهی';
       totalAmount += amount;
