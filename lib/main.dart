@@ -196,7 +196,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.2.5+7';
+const appReleaseVersion = '0.3.0+10';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -475,6 +475,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    lastDownloadedItems = items.length;
    lastDownloadedPayments = remotePaymentList.length;
    lastSyncAt = DateTime.now();
+   await prefs.setInt('sf_last_background_sync_ms', lastSyncAt!.millisecondsSinceEpoch);
    if (_localChangeRevision == revisionAtSyncStart) {
     _cloudChangesPending = false;
     await prefs.setBool('sf_cloud_changes_pending', false);
@@ -618,6 +619,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   deletedItemIds=deleted.toSet();
   _cloudChangesPending=p.getBool('sf_cloud_changes_pending')??false;
   _localChangeRevision=p.getInt('sf_local_change_revision')??0;
+  final lastSyncMs=p.getInt('sf_last_background_sync_ms');
+  lastSyncAt=lastSyncMs==null?null:DateTime.fromMillisecondsSinceEpoch(lastSyncMs);
   items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));
   if(mounted)setState(()=>loading=false);
   await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
@@ -716,7 +719,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    };
    final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
-   final saved = await FilePicker.saveFile(
+   final saved = await FilePicker.platform.saveFile(
     dialogTitle: 'ذخیره نسخه پشتیبان',
     fileName: 'sadi_finance_backup_$stamp.json',
     bytes: bytes,
@@ -736,9 +739,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
 
  Future<void> restoreData() async {
   try {
-   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
-   if (file == null) return;
-   final bytes = await file.readAsBytes();
+   final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
+   if (picked == null || picked.files.isEmpty) return;
+   final bytes = picked.files.single.bytes;
+   if (bytes == null) throw const FormatException('خواندن فایل پشتیبان ممکن نشد.');
    if (bytes.length > 20 * 1024 * 1024) {
     throw const FormatException('حجم فایل پشتیبان بیش از حد مجاز است.');
    }
@@ -1030,7 +1034,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
  Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))])),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
  Row(children:[
-  Expanded(child:Text(syncBusy?'در حال همگام‌سازی...':lastSyncAt!=null?'آخرین همگام‌سازی: ${jdate(lastSyncAt!)}':'وضعیت همگام‌سازی: بررسی‌نشده',style:const TextStyle(color:muted,fontSize:11))),
+  Expanded(child:Text(syncBusy?'در حال همگام‌سازی...':lastSyncAt!=null?'آخرین همگام‌سازی موفق: ${jdate(lastSyncAt!)} ساعت ${fa(lastSyncAt!.hour.toString().padLeft(2,'0'))}:${fa(lastSyncAt!.minute.toString().padLeft(2,'0'))}':'وضعیت همگام‌سازی: هنوز انجام نشده',style:const TextStyle(color:muted,fontSize:11))),
   FilledButton.tonalIcon(onPressed:syncBusy?null:()async{try{await syncCloud(showMessage:true);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('همگام‌سازی ناموفق: $e'),duration:const Duration(seconds:8)));}},icon:syncBusy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.cloud_sync),label:const Text('همگام‌سازی')),
  ]),
  if(lastSyncAt!=null) Padding(padding:const EdgeInsets.only(top:7),child:Text('ارسال: $lastUploadedItems مورد / $lastUploadedPayments پرداخت  •  سرور: $lastDownloadedItems مورد / $lastDownloadedPayments پرداخت',style:const TextStyle(color:muted,fontSize:10))),
