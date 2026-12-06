@@ -46,6 +46,12 @@ elif groovy.exists():
 else:
     raise SystemExit("Android app Gradle file not found")
 
+# Workmanager's Android implementation requires API 23 or newer.
+if "minSdk = flutter.minSdkVersion" in gradle:
+    gradle = gradle.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+if "minSdkVersion flutter.minSdkVersion" in gradle:
+    gradle = gradle.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 23")
+
 pattern = r'applicationId\s*(?:=\s*)?["\'][^"\']+["\']'
 gradle, count = re.subn(pattern, f'applicationId = "{APPLICATION_ID}"', gradle, count=1)
 if count != 1:
