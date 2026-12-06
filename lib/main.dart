@@ -731,7 +731,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    };
    final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
-   final saved = await FilePicker.saveFile(
+   final saved = await FilePicker.platform.saveFile(
     dialogTitle: 'ذخیره نسخه پشتیبان',
     fileName: 'sadi_finance_backup_$stamp.json',
     bytes: bytes,
@@ -751,9 +751,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
 
  Future<void> restoreData() async {
   try {
-   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
-   if (file == null) return;
-   final bytes = await file.readAsBytes();
+   final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
+   if (picked == null || picked.files.isEmpty) return;
+   final bytes = picked.files.single.bytes;
+   if (bytes == null) throw const FormatException('خواندن فایل پشتیبان ممکن نشد.');
    if (bytes.length > 20 * 1024 * 1024) {
     throw const FormatException('حجم فایل پشتیبان بیش از حد مجاز است.');
    }
@@ -1074,8 +1075,60 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(mounted)setState((){});
  }
  Future<void> _editBankOrder(String type) async {
-  final order=List<String>.of(_orderedBanks(type));if(order.isEmpty)return;
-  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:Text('ترتیب بانک‌های ${type=='قسط'?'اقساط':'بدهی‌ها'}'),content:SizedBox(width:double.maxFinite,height:360,child:Column(children:[Expanded(child:ReorderableListView.builder(itemCount:order.length,onReorder:(oldIndex,newIndex){refresh((){if(newIndex>oldIndex)newIndex--;final v=order.removeAt(oldIndex);order.insert(newIndex,v);});},itemBuilder:(ctx,i)=>ListTile(key:ValueKey(order[i]),leading:const Icon(Icons.drag_handle,color:gold),title:Text(order[i]),subtitle:Text('جایگاه ${fa((i+1).toString())}')))),const Text('با کشیدن هر بانک، جایگاه آن را تغییر بده.',style:TextStyle(color:muted,fontSize:11))])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{await _saveBankOrder(type,order);if(dc.mounted)Navigator.pop(dc);},child:const Text('ذخیره ترتیب'))]))));
+  final order = List<String>.of(_orderedBanks(type));
+  if (order.isEmpty) return;
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, refresh) => AlertDialog(
+        backgroundColor: panel,
+        title: Text('ترتیب بانک‌های ${type == 'قسط' ? 'اقساط' : 'بدهی‌ها'}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 360,
+          child: Column(
+            children: [
+              Expanded(
+                child: ReorderableListView.builder(
+                  itemCount: order.length,
+                  onReorder: (oldIndex, newIndex) {
+                    refresh(() {
+                      if (newIndex > oldIndex) newIndex--;
+                      final value = order.removeAt(oldIndex);
+                      order.insert(newIndex, value);
+                    });
+                  },
+                  itemBuilder: (context, index) => ListTile(
+                    key: ValueKey(order[index]),
+                    leading: const Icon(Icons.drag_handle, color: gold),
+                    title: Text(order[index]),
+                    subtitle: Text('جایگاه ${fa((index + 1).toString())}'),
+                  ),
+                ),
+              ),
+              const Text(
+                'با کشیدن هر بانک، جایگاه آن را تغییر بده.',
+                style: TextStyle(color: muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await _saveBankOrder(type, order);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: const Text('ذخیره ترتیب'),
+          ),
+        ],
+      ),
+    ),
+  );
  }
  Future<void> _showBankTabMenu(String bank,String type) async {
   final action=await showModalBottomSheet<String>(context:context,backgroundColor:panel,builder:(c)=>SafeArea(child:Wrap(children:[ListTile(leading:const Icon(Icons.edit,color:gold),title:const Text('تغییر نام پرونده'),onTap:()=>Navigator.pop(c,'rename')),ListTile(leading:const Icon(Icons.swap_vert,color:gold),title:const Text('تغییر جایگاه بانک‌ها'),onTap:()=>Navigator.pop(c,'reorder')),ListTile(leading:const Icon(Icons.event_available,color:gold),title:const Text('مرتب‌سازی بر اساس اولویت تاریخ سررسید'),onTap:()=>Navigator.pop(c,'due')),ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('حذف کامل پرونده این بانک'),onTap:()=>Navigator.pop(c,'delete'))])));
