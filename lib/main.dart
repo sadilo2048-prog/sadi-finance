@@ -1101,7 +1101,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  final urgency=Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;
  final bank=x['bank']?.toString()??'بدون بانک';
  final dueText=days==0?'امروز، موعد پرداخت':days>0?(fa(days.toString())+' روز تا سررسید'):(fa((-days).toString())+' روز تأخیر');
- return Card(color:panel,margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
+ return Card(color:panel,margin:const EdgeInsets.only(bottom:10),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>editItem(x),child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
  Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
  Text(x['title'],style:const TextStyle(fontWeight:FontWeight.bold)),
  Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
@@ -1111,7 +1111,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
  if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
  Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton.icon(onPressed:()=>deleteItem(x),icon:const Icon(Icons.delete_outline,size:16,color:Colors.redAccent),label:const Text('حذف',style:TextStyle(color:Colors.redAccent))),TextButton.icon(onPressed:()=>editItem(x),icon:const Icon(Icons.edit,size:16),label:const Text('ویرایش')),if(!done)TextButton.icon(onPressed:()=>payFor(x),icon:const Icon(Icons.payments,size:17),label:const Text('ثبت پرداخت'))])
- ])));
+ ]))));
  }
 
  Future<void> showBankSummary(String bank, String type) async {
