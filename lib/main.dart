@@ -469,7 +469,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    lastDownloadedItems = items.length;
    lastDownloadedPayments = remotePaymentList.length;
    lastSyncAt = DateTime.now();
-   final prefs = await SharedPreferences.getInstance();
    if (_localChangeRevision == revisionAtSyncStart) {
     _cloudChangesPending = false;
     await prefs.setBool('sf_cloud_changes_pending', false);
