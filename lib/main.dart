@@ -398,16 +398,21 @@ class _FinanceHomeState extends State<FinanceHome>{
         }
       });
 
-  // Cloud sync runs independently. Local saving and closing the form do not wait for it.
+  // Let the save dialog close and the UI settle before starting automatic network work.
   if (signedInUser != null) {
-    unawaited(syncCloud().catchError((Object error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $error'),
-            duration: const Duration(seconds: 8),
-          ),
-        );
+    unawaited(Future<void>(() async {
+      await Future.delayed(const Duration(seconds: 2));
+      try {
+        await syncCloud();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $error'),
+              duration: const Duration(seconds: 8),
+            ),
+          );
+        }
       }
     }));
   }
