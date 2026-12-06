@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
-import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -719,7 +717,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    };
    final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
-   final saved = await FilePicker.platform.saveFile(
+   final saved = await FilePicker.saveFile(
     dialogTitle: 'ذخیره نسخه پشتیبان',
     fileName: 'sadi_finance_backup_$stamp.json',
     bytes: bytes,
@@ -739,10 +737,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
 
  Future<void> restoreData() async {
   try {
-   final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
-   if (picked == null || picked.files.isEmpty) return;
-   final bytes = picked.files.single.bytes;
-   if (bytes == null) throw const FormatException('خواندن فایل پشتیبان ممکن نشد.');
+   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
+   if (file == null) return;
+   final bytes = await file.readAsBytes();
    if (bytes.length > 20 * 1024 * 1024) {
     throw const FormatException('حجم فایل پشتیبان بیش از حد مجاز است.');
    }
