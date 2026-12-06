@@ -151,19 +151,21 @@ Future<bool> _runBackgroundCloudSync() async {
   items = mergedItems.values.toList();
   history = mergedPayments.values.toList()
     ..sort((a, b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+
+  // Never overwrite newer local edits made while this background worker was online.
+  await prefs.reload();
+  final currentRevision = prefs.getInt('sf_local_change_revision') ?? 0;
+  if (currentRevision != revisionAtStart) {
+    await prefs.setBool('sf_cloud_changes_pending', true);
+    return false;
+  }
+
   await prefs.setString('sf_items', jsonEncode(items));
   await prefs.setString('sf_history', jsonEncode(history));
   await prefs.setStringList('sf_deleted_item_ids', deletedIds.toList());
   await prefs.setInt('sf_last_background_sync_ms', DateTime.now().millisecondsSinceEpoch);
-
-  await prefs.reload();
-  final currentRevision = prefs.getInt('sf_local_change_revision') ?? 0;
-  if (currentRevision == revisionAtStart) {
-    await prefs.setBool('sf_cloud_changes_pending', false);
-    return true;
-  }
-  await prefs.setBool('sf_cloud_changes_pending', true);
-  return false;
+  await prefs.setBool('sf_cloud_changes_pending', false);
+  return true;
 }
 
 Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero}) async {
