@@ -51,3 +51,4 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
 # WorkManager background-sync release validation.
+# Build validation for bank navigation redesign.
