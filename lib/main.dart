@@ -517,7 +517,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   }
  }
 
- int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank, selectedDebtBank;
+ int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank, selectedDebtBank; String reportPeriod='همه';
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();}
@@ -1329,7 +1329,112 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   );
  }
 
- Widget report(){int sumType(String t)=>items.where((x)=>x['type']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));int sumCat(String t)=>items.where((x)=>x['category']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));Map<String,int> byBank(String t){final m=<String,int>{};for(final x in items.where((x)=>x['type']==t)){final v=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);if(v>0){final k=x['bank']?.toString()??'بدون بانک';m[k]=(m[k]??0)+v;}}return m;}return ListView(padding:const EdgeInsets.all(18),children:[const Text('گزارش مالی',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),Text('بر اساس اطلاعات ثبت‌شده تا ${jdate(DateTime.now())}',style:const TextStyle(color:muted,fontSize:12)),const SizedBox(height:16),reportCard('مانده کل بدهی‌ها',remaining),reportCard('مانده اقساط',sumType('قسط')),reportCard('مانده بدهی‌های عادی',sumType('بدهی')),reportCard('مجموع پرداخت‌ها',paid),const SizedBox(height:10),const Text('تفکیک حساب‌ها',style:TextStyle(fontWeight:FontWeight.bold)),reportCard('شخصی',sumCat('شخصی')),reportCard('کاری',sumCat('کاری')),const SizedBox(height:16),const Text('تفکیک اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),DonutBreakdown(values:byBank('قسط'),onSelect:(bank)=>showBankSummary(bank,'قسط')),const SizedBox(height:16),const Text('تفکیک بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),DonutBreakdown(values:byBank('بدهی'),onSelect:(bank)=>showBankSummary(bank,'بدهی')),const SizedBox(height:10),const Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold)),if(history.isEmpty)empty('هنوز پرداختی ثبت نشده است'),...history.take(50).map((h)=>ListTile(leading:const Icon(Icons.check_circle_outline,color:gold),title:Text(h['title']),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash(h['amount']),style:const TextStyle(color:gold,fontSize:12))))]);}
+ List<Map<String,dynamic>> get filteredReportPayments {
+  final now=DateTime.now();
+  DateTime? from;
+  DateTime? until;
+  if(reportPeriod=='ماه جاری') { from=DateTime(now.year,now.month); until=DateTime(now.year,now.month+1); }
+  else if(reportPeriod=='ماه قبل') { from=DateTime(now.year,now.month-1); until=DateTime(now.year,now.month); }
+  else if(reportPeriod=='سال جاری') { from=DateTime(now.year); until=DateTime(now.year+1); }
+  final rows=<Map<String,dynamic>>[];
+  for(final h in history) {
+   final date=DateTime.tryParse(h['date']?.toString()??'');
+   if(date==null) continue;
+   if(from!=null && date.isBefore(from)) continue;
+   if(until!=null && !date.isBefore(until)) continue;
+   rows.add(h);
+  }
+  rows.sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+  return rows;
+ }
+ List<({DateTime month,int total})> get recentMonthlyPayments {
+  final now=DateTime.now();
+  final result=<({DateTime month,int total})>[];
+  for(var offset=5;offset>=0;offset--) {
+   final month=DateTime(now.year,now.month-offset);
+   final total=history.fold<int>(0,(sum,h) {
+    final date=DateTime.tryParse(h['date']?.toString()??'');
+    if(date==null || date.year!=month.year || date.month!=month.month) return sum;
+    return sum+((h['amount'] as num?)?.round()??0);
+   });
+   result.add((month:month,total:total));
+  }
+  return result;
+ }
+ Widget report(){
+  int sumType(String t)=>items.where((x)=>x['type']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
+  int sumCat(String t)=>items.where((x)=>x['category']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
+  Map<String,int> byBank(String t){
+   final m=<String,int>{};
+   for(final x in items.where((x)=>x['type']==t)){
+    final v=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);
+    if(v>0){final k=x['bank']?.toString()??'بدون بانک';m[k]=(m[k]??0)+v;}
+   }
+   return m;
+  }
+  final payments=filteredReportPayments;
+  final periodPaid=payments.fold<int>(0,(s,h)=>s+((h['amount'] as num?)?.round()??0));
+  final monthly=recentMonthlyPayments;
+  final maxMonth=monthly.fold<int>(1,(m,x)=>x.total>m?x.total:m);
+  String periodLabel=reportPeriod=='همه'?'تمام سوابق':reportPeriod;
+  return ListView(padding:const EdgeInsets.all(18),children:[
+   const Text('گزارش مالی',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+   Text('وضعیت فعلی تا ${jdate(DateTime.now())}',style:const TextStyle(color:muted,fontSize:12)),
+   const SizedBox(height:14),
+   Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.22))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('بازه گزارش پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:13)),
+    const SizedBox(height:8),
+    DropdownButtonFormField<String>(
+     value:reportPeriod,
+     isExpanded:true,
+     decoration:const InputDecoration(contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:8),border:OutlineInputBorder()),
+     items:const ['همه','ماه جاری','ماه قبل','سال جاری'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+     onChanged:(v){if(v!=null)setState(()=>reportPeriod=v);},
+    ),
+    const SizedBox(height:7),
+    Text('مبالغ پرداختی و فهرست تراکنش‌ها بر اساس تاریخ واقعی پرداخت فیلتر می‌شوند؛ مانده بدهی‌ها وضعیت امروز است.',style:const TextStyle(color:muted,fontSize:10,height:1.6)),
+   ])),
+   const SizedBox(height:14),
+   reportCard('مانده کل بدهی‌ها • وضعیت فعلی',remaining),
+   reportCard('مانده اقساط • وضعیت فعلی',sumType('قسط')),
+   reportCard('مانده بدهی‌های عادی • وضعیت فعلی',sumType('بدهی')),
+   reportCard('پرداخت در بازه $periodLabel',periodPaid),
+   Padding(padding:const EdgeInsets.only(top:8),child:Text('${fa(payments.length.toString())} تراکنش در این بازه',style:const TextStyle(color:muted,fontSize:11))),
+   const SizedBox(height:18),
+   const Text('روند پرداخت شش ماه اخیر',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+   const SizedBox(height:8),
+   Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15)),child:Column(children:monthly.map((m){
+    final ratio=m.total/maxMonth;
+    final label=' ${fa(m.month.month.toString().padLeft(2,'0'))} / ${fa(m.month.year.toString())}';
+    return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
+     SizedBox(width:76,child:Text(label,style:const TextStyle(color:muted,fontSize:10))),
+     Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:ratio,minHeight:10,color:gold,backgroundColor:Colors.white10))),
+     const SizedBox(width:8),
+     SizedBox(width:92,child:Text(cash(m.total),textAlign:TextAlign.end,style:const TextStyle(fontSize:10,color:gold))),
+    ]));
+   }).toList())),
+   const SizedBox(height:18),
+   const Text('تفکیک مانده حساب‌ها • وضعیت فعلی',style:TextStyle(fontWeight:FontWeight.bold)),
+   reportCard('شخصی',sumCat('شخصی')),
+   reportCard('کاری',sumCat('کاری')),
+   const SizedBox(height:16),
+   const Text('تفکیک مانده اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
+   DonutBreakdown(values:byBank('قسط'),onSelect:(bank)=>showBankSummary(bank,'قسط')),
+   const SizedBox(height:16),
+   const Text('تفکیک مانده بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
+   DonutBreakdown(values:byBank('بدهی'),onSelect:(bank)=>showBankSummary(bank,'بدهی')),
+   const SizedBox(height:12),
+   Row(children:[const Expanded(child:Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Text('${fa(payments.length.toString())} مورد',style:const TextStyle(color:muted,fontSize:10))]),
+   if(payments.isEmpty)empty('در این بازه پرداختی ثبت نشده است.'),
+   ...payments.take(100).map((h)=>ListTile(
+    dense:true,
+    leading:const Icon(Icons.check_circle_outline,color:gold),
+    title:Text(h['title']?.toString()??'پرداخت'),
+    subtitle:Text(jdate(DateTime.parse(h['date'].toString()))),
+    trailing:Text(cash((h['amount'] as num).round()),style:const TextStyle(color:gold,fontSize:12)),
+   )),
+  ]);
+ }
  Widget reportCard(String t,num n)=>Container(margin:const EdgeInsets.only(top:9),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Row(children:[Expanded(child:Text(t,style:const TextStyle(color:muted))),Text(cash(n),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))]));
  Widget empty(String t)=>Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Center(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted))));
 }
