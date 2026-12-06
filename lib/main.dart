@@ -159,6 +159,7 @@ class _FinanceHomeState extends State<FinanceHome>{
  }
 
 
+ // Reuse an active sync future instead of failing duplicate callers.
  Future<void> syncCloud({bool showMessage=false}) {
   final running = _syncInFlight;
   if (running != null) return running;
