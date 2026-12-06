@@ -105,6 +105,7 @@ Deno.serve(async (req: Request) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 55_000);
     let openAiResponse: Response;
+    let responseText: string;
     try {
       openAiResponse = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -116,17 +117,17 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           model,
           reasoning: { effort },
-          instructions: `${SYSTEM_INSTRUCTIONS}\n\nوظیفه فعلی: ${taskGuidance[task]}\n\nخلاصه مالی ناشناس کاربر (داده را مبنا قرار بده): ${contextJson}`,
+          instructions: `${SYSTEM_INSTRUCTIONS}\\n\\nوظیفه فعلی: ${taskGuidance[task]}\\n\\nخلاصه مالی ناشناس کاربر (داده را مبنا قرار بده): ${contextJson}`,
           input: normalized,
           max_output_tokens: task === "chat" ? 1_200 : 2_000,
           store: false,
         }),
       });
+      responseText = await openAiResponse.text();
     } finally {
       clearTimeout(timeout);
     }
 
-    const responseText = await openAiResponse.text();
     if (!openAiResponse.ok) {
       // Do not return upstream details that could expose provider internals.
       console.error("OpenAI request failed", openAiResponse.status);
