@@ -45,3 +45,5 @@ jobs:
         with:
           name: sadi-finance-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+# WorkManager background-sync release validation.
