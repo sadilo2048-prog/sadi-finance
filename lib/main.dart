@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -134,6 +136,128 @@ class _FinanceHomeState extends State<FinanceHome>{
    },child:const Text('ذخیره تنظیمات'))]
   )));
  }
+
+ Future<void> backupData() async {
+  try {
+   final data = <String, dynamic>{
+    'app': 'sadi_finance',
+    'backupVersion': 1,
+    'exportedAt': DateTime.now().toIso8601String(),
+    'items': items,
+    'history': history,
+    'settings': {'remindersEnabled': remindersEnabled, 'reminderHour': reminderHour, 'reminderMinute': reminderMinute},
+   };
+   final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
+   final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
+   final saved = await FilePicker.saveFile(
+    dialogTitle: 'ذخیره نسخه پشتیبان',
+    fileName: 'sadi_finance_backup_$stamp.json',
+    bytes: bytes,
+    type: FileType.custom,
+    allowedExtensions: ['json'],
+   );
+   if (!mounted || saved == null) return;
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نسخه پشتیبان با موفقیت ذخیره شد.')));
+  } catch (e) {
+   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ساخت نسخه پشتیبان ناموفق بود: $e')));
+  }
+ }
+
+ Future<void> restoreData() async {
+  try {
+   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
+   if (file == null) return;
+   final bytes = await file.readAsBytes();
+   if (bytes.length > 20 * 1024 * 1024) throw const FormatException('حجم فایل پشتیبان بیش از حد مجاز است.');
+   final decoded = jsonDecode(utf8.decode(bytes));
+   if (decoded is! Map<String, dynamic> || decoded['app'] != 'sadi_finance' ||
+       decoded['backupVersion'] != 1 || decoded['items'] is! List || decoded['history'] is! List) {
+    throw const FormatException('ساختار فایل پشتیبان معتبر نیست.');
+   }
+   final restoredItems = <Map<String, dynamic>>[];
+   for (final raw in decoded['items'] as List) {
+    if (raw is! Map) throw const FormatException('یکی از ثبت‌ها ساختار نامعتبر دارد.');
+    final item = Map<String, dynamic>.from(raw);
+    if (item['id'] is! String || item['title'] is! String || item['amount'] is! num ||
+        item['paid'] is! num || item['due'] is! String || DateTime.tryParse(item['due']) == null ||
+        !['قسط', 'بدهی'].contains(item['type'])) {
+     throw const FormatException('اطلاعات یکی از ثبت‌ها ناقص یا نامعتبر است.');
+    }
+    restoredItems.add(item);
+   }
+   final restoredHistory = <Map<String, dynamic>>[];
+   for (final raw in decoded['history'] as List) {
+    if (raw is! Map) throw const FormatException('یکی از سوابق پرداخت ساختار نامعتبر دارد.');
+    final entry = Map<String, dynamic>.from(raw);
+    if (entry['id'] is! String || entry['title'] is! String || entry['amount'] is! num ||
+        entry['date'] is! String || DateTime.tryParse(entry['date']) == null) {
+     throw const FormatException('اطلاعات یکی از سوابق پرداخت ناقص یا نامعتبر است.');
+    }
+    restoredHistory.add(entry);
+   }
+   final settings = decoded['settings'] is Map
+       ? Map<String, dynamic>.from(decoded['settings'] as Map) : <String, dynamic>{};
+   final enabled = settings['remindersEnabled'] is bool ? settings['remindersEnabled'] as bool : remindersEnabled;
+   final hour = settings['reminderHour'] is int && settings['reminderHour'] >= 0 && settings['reminderHour'] <= 23
+       ? settings['reminderHour'] as int : reminderHour;
+   final minute = settings['reminderMinute'] is int && settings['reminderMinute'] >= 0 && settings['reminderMinute'] <= 59
+       ? settings['reminderMinute'] as int : reminderMinute;
+   if (!mounted) return;
+   final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+     backgroundColor: panel,
+     title: const Text('تأیید بازیابی پشتیبان'),
+     content: Text('این عملیات اطلاعات فعلی را با اطلاعات فایل جایگزین می‌کند.\n'
+      'ثبت‌ها: ${fa(restoredItems.length.toString())}\n'
+      'سوابق پرداخت: ${fa(restoredHistory.length.toString())}\n\n'
+      'قبل از ادامه مطمئن شو نسخه پشتیبان درستی انتخاب کرده‌ای.'),
+     actions: [
+      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+      FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('جایگزینی و بازیابی')),
+     ],
+    ),
+   );
+   if (confirmed != true || !mounted) return;
+   final prefs = await SharedPreferences.getInstance();
+   await prefs.setString('sf_items', jsonEncode(restoredItems));
+   await prefs.setString('sf_history', jsonEncode(restoredHistory));
+   await prefs.setBool('sf_reminders_enabled', enabled);
+   await prefs.setInt('sf_reminder_hour', hour);
+   await prefs.setInt('sf_reminder_minute', minute);
+   items = restoredItems;
+   history = restoredHistory;
+   remindersEnabled = enabled;
+   reminderHour = hour;
+   reminderMinute = minute;
+   await NotificationService.scheduleAll(items, hour: reminderHour, minute: reminderMinute, enabled: remindersEnabled);
+   if (mounted) {
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات با موفقیت بازیابی شد.')));
+   }
+  } catch (e) {
+   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('بازیابی انجام نشد؛ اطلاعات فعلی حفظ شد.\n$e')));
+  }
+ }
+
+ Future<void> backupRestoreMenu() async {
+  await showDialog<void>(
+   context: context,
+   builder: (dialogContext) => AlertDialog(
+    backgroundColor: panel,
+    title: const Text('پشتیبان‌گیری و بازیابی'),
+    content: const Text('نسخه پشتیبان فقط در محل انتخابی تو ذخیره می‌شود. بازیابی، اطلاعات فعلی را جایگزین می‌کند.'),
+    actions: [
+     TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن')),
+     OutlinedButton.icon(onPressed: () { Navigator.pop(dialogContext); restoreData(); },
+      icon: const Icon(Icons.restore), label: const Text('بازیابی از فایل')),
+     FilledButton.icon(onPressed: () { Navigator.pop(dialogContext); backupData(); },
+      icon: const Icon(Icons.save_alt), label: const Text('تهیه نسخه پشتیبان')),
+    ],
+   ),
+  );
+ }
+
  Future<void> add(String type)async{
  final name=TextEditingController(),amount=TextEditingController(),count=TextEditingController(text:'12');String category='شخصی',bank='بدون بانک';DateTime due=DateTime.now().add(const Duration(days:7));
  await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:Text(type=='قسط'?'ثبت اقساط':'ثبت بدهی'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -167,7 +291,7 @@ class _FinanceHomeState extends State<FinanceHome>{
  Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
  @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report()];return Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش')]));}
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
- Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))])),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
+ Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))])),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
  const SizedBox(height:22),Text('امروز  ${jdate(DateTime.now())}',style:const TextStyle(color:muted)),
  const SizedBox(height:12),Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF191919)]),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مجموع مانده بدهی'),const SizedBox(height:10),Text(cash(remaining),style:const TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:15),Row(children:[Expanded(child:Text('پرداخت‌شده\n${cash(paid)}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('اقساط باز\n${items.where((x)=>x['type']=='قسط'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('بدهی باز\n${items.where((x)=>x['type']=='بدهی'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12)))]) ])),
  const SizedBox(height:22),const Text('دسترسی سریع',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:10),Row(children:[quick(Icons.add_card,'ثبت قسط',()=>add('قسط')),const SizedBox(width:8),quick(Icons.add,'ثبت بدهی',()=>add('بدهی')),const SizedBox(width:8),quick(Icons.payments,'ثبت پرداخت',pay)]),
