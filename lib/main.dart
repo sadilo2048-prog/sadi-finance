@@ -156,6 +156,7 @@ Future<bool> _runBackgroundCloudSync() async {
   await prefs.setStringList('sf_deleted_item_ids', deletedIds.toList());
   await prefs.setInt('sf_last_background_sync_ms', DateTime.now().millisecondsSinceEpoch);
 
+  await prefs.reload();
   final currentRevision = prefs.getInt('sf_local_change_revision') ?? 0;
   if (currentRevision == revisionAtStart) {
     await prefs.setBool('sf_cloud_changes_pending', false);
@@ -503,13 +504,23 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  }
  Future<void> _refreshBackgroundSyncState() async {
   final prefs=await SharedPreferences.getInstance();
+  await prefs.reload();
   final pending=prefs.getBool('sf_cloud_changes_pending')??false;
   final completedAt=prefs.getInt('sf_last_background_sync_ms');
-  if(!pending && mounted){
-   setState(()=>_cloudChangesPending=false);
+  if(!pending){
+   final a=prefs.getString('sf_items');
+   final h=prefs.getString('sf_history');
+   final deleted=prefs.getStringList('sf_deleted_item_ids')??<String>[];
+   if(a!=null) items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));
+   if(h!=null) history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));
+   deletedItemIds=deleted.toSet();
+   items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));
   }
-  if(completedAt!=null && mounted){
-   setState(()=>lastSyncAt=DateTime.fromMillisecondsSinceEpoch(completedAt));
+  if(mounted){
+   setState((){
+    _cloudChangesPending=pending;
+    if(completedAt!=null) lastSyncAt=DateTime.fromMillisecondsSinceEpoch(completedAt);
+   });
   }
  }
  @override void dispose(){
