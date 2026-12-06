@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -119,6 +120,7 @@ class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@overrid
 class _FinanceHomeState extends State<FinanceHome>{
  bool authBusy=false; bool syncBusy=false;
  Future<void>? _syncInFlight;
+ Future<void> _notificationQueue = Future<void>.value();
  String? syncError;
  DateTime? lastSyncAt;
  int lastUploadedItems=0,lastUploadedPayments=0,lastDownloadedItems=0,lastDownloadedPayments=0;
@@ -345,7 +347,46 @@ class _FinanceHomeState extends State<FinanceHome>{
   setState((){deletedItemIds.add(id);items.removeWhere((x)=>x['id'].toString()==id);});
   await save();
  }
- Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await p.setStringList('sf_deleted_item_ids',deletedItemIds.toList());await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null){try{await syncCloud();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $e'),duration:const Duration(seconds:8)));}}}
+ Future<void> save() async {
+  // Persist locally first so the form never waits for notifications or network sync.
+  final p = await SharedPreferences.getInstance();
+  await p.setString('sf_items', jsonEncode(items));
+  await p.setString('sf_history', jsonEncode(history));
+  await p.setStringList('sf_deleted_item_ids', deletedItemIds.toList());
+
+  // Queue reminder refreshes in the background; do not block the save dialog.
+  _notificationQueue = _notificationQueue
+      .catchError((_) {})
+      .then((_) => NotificationService.scheduleAll(
+            List<Map<String, dynamic>>.from(
+              items.map((item) => Map<String, dynamic>.from(item)),
+            ),
+            hour: reminderHour,
+            minute: reminderMinute,
+            enabled: remindersEnabled,
+          ))
+      .catchError((Object error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('اطلاعات ذخیره شد؛ به‌روزرسانی یادآورها با خطا روبه‌رو شد.')),
+          );
+        }
+      });
+
+  // Cloud sync runs independently. Local saving and closing the form do not wait for it.
+  if (signedInUser != null) {
+    unawaited(syncCloud().catchError((Object error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $error'),
+            duration: const Duration(seconds: 8),
+          ),
+        );
+      }
+    }));
+  }
+}
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
@@ -373,21 +414,122 @@ class _FinanceHomeState extends State<FinanceHome>{
    },child:const Text('ذخیره تنظیمات'))]
   )));
  }
- Future<void> add(String type)async{
- final name=TextEditingController(),amount=TextEditingController(),count=TextEditingController(text:'12');String category='شخصی',bank='بدون بانک';DateTime due=DateTime.now().add(const Duration(days:7));
- await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:Text(type=='قسط'?'ثبت اقساط':'ثبت بدهی'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
- TextField(controller:name,decoration:const InputDecoration(labelText:'عنوان / نام طلبکار')),const SizedBox(height:10),
- TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:type=='قسط'?'مبلغ هر قسط (تومان)':'مبلغ بدهی (تومان)')),
- if(type=='قسط')... [const SizedBox(height:10),TextField(controller:count,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تعداد اقساط'))],
- const SizedBox(height:10),DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>bank=v??'بدون بانک')),
- const SizedBox(height:10),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:(v)=>refresh(()=>category=v??'شخصی')),
- ListTile(contentPadding:EdgeInsets.zero,title:const Text('اولین سررسید'),subtitle:Text(jdate(due)),leading:const Icon(Icons.calendar_month,color:gold),onTap:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);})
- ])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{
- final a=parseFaInt(amount.text),n=type=='قسط'?(parseFaInt(count.text)??0):1;
- if(name.text.trim().isEmpty||a==null||a<=0||n<1||n>600){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('اطلاعات واردشده معتبر نیست.')));return;}
- for(var i=0;i<n;i++){items.add({'id':'${DateTime.now().microsecondsSinceEpoch}_$i','title':type=='قسط'?'${name.text.trim()} - قسط ${i+1} از $n':name.text.trim(),'type':type,'amount':a,'paid':0,'due':DateTime(due.year,due.month+i,due.day).toIso8601String(),'category':category,'bank':bank});}
- await NotificationService.requestPermission();await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
- },child:const Text('ذخیره'))])));
+ Future<void> add(String type) async {
+  final name = TextEditingController();
+  final amount = TextEditingController();
+  final count = TextEditingController(text: '12');
+  String category = 'شخصی', bank = 'بدون بانک';
+  DateTime due = DateTime.now().add(const Duration(days: 7));
+  var submitting = false;
+
+  await showDialog(
+    context: context,
+    builder: (dc) => StatefulBuilder(
+      builder: (c, refresh) => AlertDialog(
+        backgroundColor: panel,
+        title: Text(type == 'قسط' ? 'ثبت اقساط' : 'ثبت بدهی'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'عنوان / نام طلبکار')),
+              const SizedBox(height: 10),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                inputFormatters: [ThousandsSeparatorInputFormatter()],
+                decoration: InputDecoration(labelText: type == 'قسط' ? 'مبلغ هر قسط (تومان)' : 'مبلغ بدهی (تومان)'),
+              ),
+              if (type == 'قسط') ...[
+                const SizedBox(height: 10),
+                TextField(controller: count, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'تعداد اقساط')),
+              ],
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: bank,
+                decoration: const InputDecoration(labelText: 'بانک'),
+                isExpanded: true,
+                items: banks.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                onChanged: submitting ? null : (v) => refresh(() => bank = v ?? 'بدون بانک'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: category,
+                decoration: const InputDecoration(labelText: 'نوع حساب'),
+                items: const [
+                  DropdownMenuItem(value: 'شخصی', child: Text('شخصی')),
+                  DropdownMenuItem(value: 'کاری', child: Text('کاری')),
+                ],
+                onChanged: submitting ? null : (v) => refresh(() => category = v ?? 'شخصی'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('اولین سررسید'),
+                subtitle: Text(jdate(due)),
+                leading: const Icon(Icons.calendar_month, color: gold),
+                onTap: submitting ? null : () async {
+                  final d = await pick(due);
+                  if (d != null && !submitting) refresh(() => due = d);
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: submitting ? null : () => Navigator.pop(dc),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: submitting ? null : () async {
+              if (submitting) return;
+              final a = parseFaInt(amount.text);
+              final n = type == 'قسط' ? (parseFaInt(count.text) ?? 0) : 1;
+              if (name.text.trim().isEmpty || a == null || a <= 0 || n < 1 || n > 600) {
+                ScaffoldMessenger.of(c).showSnackBar(
+                  const SnackBar(content: Text('اطلاعات واردشده معتبر نیست.')),
+                );
+                return;
+              }
+
+              // Lock immediately on the first tap to prevent duplicate records.
+              refresh(() => submitting = true);
+              try {
+                for (var i = 0; i < n; i++) {
+                  items.add({
+                    'id': '${DateTime.now().microsecondsSinceEpoch}_$i',
+                    'title': type == 'قسط' ? '${name.text.trim()} - قسط ${i + 1} از $n' : name.text.trim(),
+                    'type': type,
+                    'amount': a,
+                    'paid': 0,
+                    'due': DateTime(due.year, due.month + i, due.day).toIso8601String(),
+                    'category': category,
+                    'bank': bank,
+                  });
+                }
+                await save();
+                if (mounted) setState(() {});
+                if (dc.mounted) Navigator.pop(dc);
+              } catch (error) {
+                if (dc.mounted) refresh(() => submitting = false);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('ذخیره اطلاعات انجام نشد: $error')),
+                  );
+                }
+              }
+            },
+            child: submitting
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('ثبت'),
+          ),
+        ],
+      ),
+    ),
+  );
+  name.dispose();
+  amount.dispose();
+  count.dispose();
  }
  Future<void> editItem(Map<String,dynamic> x)async{
  final name=TextEditingController(text:x['title']?.toString()??'');
