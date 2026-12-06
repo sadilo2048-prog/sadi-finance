@@ -153,8 +153,6 @@ class _FinanceHomeState extends State<FinanceHome>{
     dialogTitle: 'ذخیره نسخه پشتیبان',
     fileName: 'sadi_finance_backup_$stamp.json',
     bytes: bytes,
-    type: FileType.custom,
-    allowedExtensions: ['json'],
    );
    if (!mounted || saved == null) return;
    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نسخه پشتیبان با موفقیت ذخیره شد.')));
