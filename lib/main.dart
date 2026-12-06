@@ -117,6 +117,7 @@ class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widge
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome>{
  bool authBusy=false; bool syncBusy=false;
+ Future<void>? _syncInFlight;
  String? syncError;
  DateTime? lastSyncAt;
  int lastUploadedItems=0,lastUploadedPayments=0,lastDownloadedItems=0,lastDownloadedPayments=0;
@@ -158,10 +159,19 @@ class _FinanceHomeState extends State<FinanceHome>{
  }
 
 
- Future<void> syncCloud({bool showMessage=false}) async {
+ Future<void> syncCloud({bool showMessage=false}) {
+  final running = _syncInFlight;
+  if (running != null) return running;
+  final operation = _performCloudSync(showMessage: showMessage);
+  _syncInFlight = operation;
+  return operation.whenComplete(() {
+   if (identical(_syncInFlight, operation)) _syncInFlight = null;
+  });
+ }
+
+ Future<void> _performCloudSync({bool showMessage=false}) async {
   if (!supabaseConfigured) throw StateError('تنظیمات اتصال Supabase کامل نیست.');
   if (signedInUser == null) throw StateError('حساب Google به Supabase متصل نیست.');
-  if (syncBusy) throw StateError('همگام‌سازی دیگری در حال اجراست.');
   syncBusy = true;
   syncError = null;
   if (mounted) setState(() {});
