@@ -117,10 +117,13 @@ class NotificationService {
 class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'Sadi Finance',debugShowCheckedModeBanner:false,theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:bg,colorScheme:const ColorScheme.dark(primary:gold,secondary:gold,surface:panel),useMaterial3:true,inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),home:const Directionality(textDirection:TextDirection.rtl,child:FinanceHome()));}
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
-class _FinanceHomeState extends State<FinanceHome>{
+class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  bool authBusy=false; bool syncBusy=false;
  Future<void>? _syncInFlight;
  bool _syncAgainRequested=false;
+ Timer? _autoSyncTimer;
+ bool _cloudChangesPending=false;
+ int _localChangeRevision=0;
  Future<void> _notificationQueue = Future<void>.value();
  String? syncError;
  DateTime? lastSyncAt;
@@ -209,6 +212,7 @@ class _FinanceHomeState extends State<FinanceHome>{
  }
 
  Future<void> _performCloudSync({bool showMessage=false}) async {
+  final revisionAtSyncStart = _localChangeRevision;
   if (!supabaseConfigured) throw StateError('تنظیمات اتصال Supabase کامل نیست.');
   if (signedInUser == null) throw StateError('حساب Google به Supabase متصل نیست.');
   syncBusy = true;
@@ -304,6 +308,7 @@ class _FinanceHomeState extends State<FinanceHome>{
    lastDownloadedItems = items.length;
    lastDownloadedPayments = remotePaymentList.length;
    lastSyncAt = DateTime.now();
+   if (_localChangeRevision == revisionAtSyncStart) _cloudChangesPending = false;
    if (mounted) setState(() {});
    if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content:Text('همگام‌سازی موفق. ارسال: $sentItems پرونده و $sentPayments پرداخت؛ بازیابی: ${items.length} پرونده و ${remotePaymentList.length} پرداخت.'),
@@ -319,7 +324,38 @@ class _FinanceHomeState extends State<FinanceHome>{
  }
 
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
- @override void initState(){super.initState();load();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.paused && _cloudChangesPending){
+   _autoSyncTimer?.cancel();
+   _autoSyncTimer=null;
+   unawaited(_runPendingAutoSync());
+  }
+ }
+ @override void dispose(){
+  WidgetsBinding.instance.removeObserver(this);
+  _autoSyncTimer?.cancel();
+  super.dispose();
+ }
+ void _scheduleAutoSync(){
+  _localChangeRevision++;
+  _cloudChangesPending=true;
+  _autoSyncTimer?.cancel();
+  if(signedInUser==null)return;
+  // Debounce bursts of edits/deletes: sync only after the user has been idle.
+  _autoSyncTimer=Timer(const Duration(seconds:45),(){unawaited(_runPendingAutoSync());});
+ }
+ Future<void> _runPendingAutoSync() async {
+  if(!_cloudChangesPending || signedInUser==null)return;
+  _autoSyncTimer?.cancel();
+  _autoSyncTimer=null;
+  try { await syncCloud(); }
+  catch(error){
+   if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی بعداً دوباره انجام می‌شود: $error'),
+    duration:const Duration(seconds:6)));
+  }
+ }
  Future<void> _showWhatsNewIfNeeded() async {
   final prefs = await SharedPreferences.getInstance();
   final seenVersion = prefs.getString('sf_whats_new_seen_version');
@@ -418,24 +454,8 @@ class _FinanceHomeState extends State<FinanceHome>{
         }
       });
 
-  // Let the save dialog close and the UI settle before starting automatic network work.
-  if (signedInUser != null) {
-    unawaited(Future<void>(() async {
-      await Future.delayed(const Duration(seconds: 2));
-      try {
-        await syncCloud();
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $error'),
-              duration: const Duration(seconds: 8),
-            ),
-          );
-        }
-      }
-    }));
-  }
+  // Keep edits local immediately; sync after an idle period or when leaving the app.
+  _scheduleAutoSync();
 }
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
