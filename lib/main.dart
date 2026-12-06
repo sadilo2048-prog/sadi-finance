@@ -29,7 +29,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.2.2+4';
+const appReleaseVersion = '0.2.3+5';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -243,7 +243,11 @@ class _FinanceHomeState extends State<FinanceHome>{
 
    // Soft-delete on the server; never physically erase financial records here.
    final deletedAt=DateTime.now().toUtc().toIso8601String();
-   for(final id in deletedItemIds) {
+   // Snapshot the set before awaiting network requests. The UI can add new
+   // tombstones while this loop is suspended; iterating the live Set throws
+   // Concurrent modification during iteration and interrupts deletion sync.
+   final deletedIdsToSync = List<String>.of(deletedItemIds);
+   for (final id in deletedIdsToSync) {
     await client.from('finance_items').update({'deleted_at':deletedAt}).eq('user_id',userId).eq('client_id',id);
    }
 
@@ -331,9 +335,13 @@ class _FinanceHomeState extends State<FinanceHome>{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۲.۲', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۲.۳', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 12),
-       Text('• جلوگیری از جا افتادن درخواست ثبت یا حذف هنگام همگام‌سازی قبلی'),
+       Text('• رفع خطای تغییر هم‌زمان فهرست حذف هنگام همگام‌سازی'),
+        SizedBox(height: 8),
+        Text('• اطمینان از ارسال همه درخواست‌های حذف به فضای ابری'),
+        SizedBox(height: 8),
+        Text('• جلوگیری از جا افتادن درخواست ثبت یا حذف هنگام همگام‌سازی قبلی'),
        SizedBox(height: 8),
        Text('• رفع خطای اجرای هم‌زمان همگام‌سازی ابری'),
        SizedBox(height: 8),
