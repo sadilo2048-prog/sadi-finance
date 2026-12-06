@@ -1329,8 +1329,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    ),
   ),
  );
-
- Future<void> showBankSummary(String bank, String type) async {
+ }
+Future<void> showBankSummary(String bank, String type) async {
   final bankItems = items.where((x) =>
    x['type'] == type && (x['bank']?.toString() ?? 'بدون بانک') == bank
   ).toList()..sort((a,b) => DateTime.parse(a['due'].toString()).compareTo(DateTime.parse(b['due'].toString())));
