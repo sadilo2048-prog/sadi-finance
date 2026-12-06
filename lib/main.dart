@@ -650,6 +650,23 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   );
   await prefs.setString('sf_whats_new_seen_version', appReleaseVersion);
  }
+ Future<void> _showMakerHintIfNeeded() async {
+  final prefs=await SharedPreferences.getInstance();
+  if(prefs.getBool('sf_maker_hint_seen')??false) return;
+  if(!mounted) return;
+  await Future<void>.delayed(const Duration(milliseconds:450));
+  if(!mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+   content:Row(children:[
+    Icon(Icons.touch_app_rounded,color:gold),
+    SizedBox(width:10),
+    Expanded(child:Text('برای ارتباط مستقیم با سازنده، عنوان SADI FINANCE بالای صفحه را لمس کنید.')),
+   ]),
+   duration:Duration(seconds:6),
+   behavior:SnackBarBehavior.floating,
+  ));
+  await prefs.setBool('sf_maker_hint_seen',true);
+ }
  Future<void> load()async{
   final p=await SharedPreferences.getInstance();
   remindersEnabled=p.getBool('sf_reminders_enabled')??true;
@@ -671,6 +688,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(mounted)setState(()=>loading=false);
   await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
   await _showWhatsNewIfNeeded();
+  await _showMakerHintIfNeeded();
   if(_cloudChangesPending && signedInUser!=null){
    unawaited(scheduleSadiFinanceBackgroundSync());
   }
@@ -1122,7 +1140,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  }
  @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:history)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
- Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(10),child:const Padding(padding:EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('درباره سازنده  •  لمس کنید',style:TextStyle(color:muted,fontSize:9))])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
+ Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:gold.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.28))),child:Row(children:[const Icon(Icons.touch_app_rounded,color:gold,size:17),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('ارتباط و پشتیبانی',style:TextStyle(color:muted,fontSize:10))])),const Icon(Icons.chevron_left_rounded,color:gold,size:19)])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
  Row(children:[
   Expanded(child:Text(syncBusy?'در حال همگام‌سازی...':lastSyncAt!=null?'آخرین همگام‌سازی موفق: ${jdate(lastSyncAt!)} ساعت ${fa(lastSyncAt!.hour.toString().padLeft(2,'0'))}:${fa(lastSyncAt!.minute.toString().padLeft(2,'0'))}':'وضعیت همگام‌سازی: هنوز انجام نشده',style:const TextStyle(color:muted,fontSize:11))),
   FilledButton.tonalIcon(onPressed:syncBusy?null:()async{try{await syncCloud(showMessage:true);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('همگام‌سازی ناموفق: $e'),duration:const Duration(seconds:8)));}},icon:syncBusy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.cloud_sync),label:const Text('همگام‌سازی')),
