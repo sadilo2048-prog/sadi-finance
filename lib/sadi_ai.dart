@@ -7,7 +7,7 @@ const _aiMuted = Color(0xFF9B9B9B);
 
 int _number(dynamic value) => value is num ? value.round() : int.tryParse(value?.toString() ?? '') ?? 0;
 DateTime? _date(dynamic value) => value == null ? null : DateTime.tryParse(value.toString());
-int _left(Map<String, dynamic> item) => (_number(item['amount']) - _number(item['paid'])).clamp(0, 1 << 60);
+int _left(Map<String, dynamic> item) => (_number(item['amount']) - _number(item['paid'])).clamp(0, 1 << 60).toInt();
 
 String _fa(String value) {
   const latin = '0123456789';
