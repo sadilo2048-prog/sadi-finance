@@ -343,7 +343,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   _autoSyncTimer?.cancel();
   if(signedInUser==null)return;
   // Debounce bursts of edits/deletes: sync only after the user has been idle.
-  _autoSyncTimer=Timer(const Duration(seconds:45),(){unawaited(_runPendingAutoSync());});
+  _autoSyncTimer=Timer(const Duration(minutes:2),(){unawaited(_runPendingAutoSync());});
  }
  Future<void> _runPendingAutoSync() async {
   if(!_cloudChangesPending || signedInUser==null)return;
