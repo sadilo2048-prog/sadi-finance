@@ -190,7 +190,7 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
       setState(() => _messages.add({'role': 'assistant', 'content': answer}));
       await _saveLocalState();
     } on FunctionException catch (error) {
-      _showMessage(_friendlyError(error.details?.toString() ?? error.reasonPhrase ?? ''));
+      _showMessage(_friendlyError(error.toString()));
     } catch (error) {
       _showMessage('ارتباط با دستیار برقرار نشد. اتصال اینترنت و ورود حساب را بررسی کن.');
     } finally {
