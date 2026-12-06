@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -1182,11 +1183,32 @@ class DonutBreakdown extends StatelessWidget {
    padding: EdgeInsets.all(14),
    child: Text('اطلاعاتی برای نمایش نمودار وجود ندارد.',style: TextStyle(color:muted,fontSize:12)),
   );
-  return Container(
-   margin: const EdgeInsets.only(top:10),
-   padding: const EdgeInsets.all(14),
-   decoration: BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),
-   child: Column(children:[
+  return ClipRRect(
+   borderRadius: BorderRadius.circular(20),
+   child: BackdropFilter(
+    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+    child: Container(
+     margin: const EdgeInsets.only(top:10),
+     padding: const EdgeInsets.all(14),
+     decoration: BoxDecoration(
+      color: Colors.white.withOpacity(0.055),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white.withOpacity(0.16), width: 1),
+      gradient: LinearGradient(
+       begin: Alignment.topLeft,
+       end: Alignment.bottomRight,
+       colors: [
+        Colors.white.withOpacity(0.13),
+        Colors.white.withOpacity(0.035),
+        gold.withOpacity(0.045),
+       ],
+      ),
+      boxShadow: [
+       BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 22, offset: const Offset(0, 8)),
+       BoxShadow(color: gold.withOpacity(0.045), blurRadius: 18, spreadRadius: -4),
+      ],
+     ),
+     child: Column(children:[
     LayoutBuilder(builder:(context,constraints) {
      const chartHeight = 180.0;
      return SizedBox(
@@ -1241,7 +1263,9 @@ class DonutBreakdown extends StatelessWidget {
       ]),
      ),
     )),
-   ]),
+     ]),
+    ),
+   ),
   );
  }
 }
