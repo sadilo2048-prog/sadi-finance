@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -11,11 +12,170 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:workmanager/workmanager.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+const sadiFinanceSyncTask = 'sadiFinanceCloudSync';
+const sadiFinanceSyncUniqueName = 'sadi-finance-cloud-sync';
+
+@pragma('vm:entry-point')
+void sadiFinanceBackgroundDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    if (task != sadiFinanceSyncTask) return true;
+    try {
+      return await _runBackgroundCloudSync();
+    } catch (_) {
+      // Returning false asks Android WorkManager to retry with backoff.
+      return false;
+    }
+  });
+}
+
+Future<bool> _runBackgroundCloudSync() async {
+  if (!supabaseConfigured) return false;
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabasePublishableKey);
+  final client = Supabase.instance.client;
+  final user = client.auth.currentUser;
+  if (user == null) return true;
+
+  final prefs = await SharedPreferences.getInstance();
+  if (!(prefs.getBool('sf_cloud_changes_pending') ?? false)) return true;
+  final revisionAtStart = prefs.getInt('sf_local_change_revision') ?? 0;
+  final rawItems = prefs.getString('sf_items');
+  final rawHistory = prefs.getString('sf_history');
+  var items = rawItems == null
+      ? <Map<String, dynamic>>[]
+      : List<Map<String, dynamic>>.from(
+          (jsonDecode(rawItems) as List).map((e) => Map<String, dynamic>.from(e)));
+  var history = rawHistory == null
+      ? <Map<String, dynamic>>[]
+      : List<Map<String, dynamic>>.from(
+          (jsonDecode(rawHistory) as List).map((e) => Map<String, dynamic>.from(e)));
+  final deletedIds = (prefs.getStringList('sf_deleted_item_ids') ?? <String>[]).toSet();
+  final userId = user.id;
+
+  final initialRemote = await client
+      .from('finance_items')
+      .select('client_id,deleted_at')
+      .eq('user_id', userId) as List;
+  for (final raw in initialRemote) {
+    final row = Map<String, dynamic>.from(raw as Map);
+    if (row['deleted_at'] != null) deletedIds.add(row['client_id'].toString());
+  }
+  items.removeWhere((x) => deletedIds.contains(x['id'].toString()));
+
+  final activeItems = items
+      .where((x) => !deletedIds.contains(x['id'].toString()))
+      .toList();
+  if (activeItems.isNotEmpty) {
+    final rows = activeItems.map((x) => <String, dynamic>{
+      'user_id': userId,
+      'client_id': x['id'].toString(),
+      'title': x['title'].toString(),
+      'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+      'amount': (x['amount'] as num).round(),
+      'paid': (x['paid'] as num).round(),
+      'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
+      'category': (x['category'] ?? 'شخصی').toString(),
+      'bank': (x['bank'] ?? 'بدون بانک').toString(),
+    }).toList();
+    await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
+  }
+
+  final deletedAt = DateTime.now().toUtc().toIso8601String();
+  for (final id in List<String>.of(deletedIds)) {
+    await client.from('finance_items').update({'deleted_at': deletedAt})
+        .eq('user_id', userId).eq('client_id', id);
+  }
+
+  final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
+  final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
+    final itemId = h['id'].toString();
+    final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
+    final amount = (h['amount'] as num).round();
+    final stableId = (h['cloud_id'] ?? '${itemId}_${date}_${amount}').toString();
+    h['cloud_id'] = stableId;
+    return <String, dynamic>{
+      'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
+      'title': h['title'].toString(), 'amount': amount, 'paid_at': date,
+    };
+  }).toList();
+  if (paymentRows.isNotEmpty) {
+    await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
+  }
+
+  final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
+  final mergedItems = <String, Map<String, dynamic>>{
+    for (final x in activeItems) x['id'].toString(): Map<String, dynamic>.from(x),
+  };
+  for (final raw in remoteItems as List) {
+    final r = Map<String, dynamic>.from(raw as Map);
+    final id = r['client_id'].toString();
+    if (r['deleted_at'] != null) {
+      deletedIds.add(id);
+      mergedItems.remove(id);
+      continue;
+    }
+    if (!deletedIds.contains(id)) {
+      mergedItems.putIfAbsent(id, () => {
+        'id': id, 'title': r['title'], 'type': r['item_type'],
+        'amount': r['amount'], 'paid': r['paid'],
+        'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
+        'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک',
+      });
+    }
+  }
+
+  final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
+  final mergedPayments = <String, Map<String, dynamic>>{};
+  for (final h in history) {
+    final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
+    mergedPayments[key] = Map<String, dynamic>.from(h)..['cloud_id'] = key;
+  }
+  for (final raw in remotePayments as List) {
+    final r = Map<String, dynamic>.from(raw as Map);
+    final key = r['client_id'].toString();
+    mergedPayments.putIfAbsent(key, () => {
+      'cloud_id': key, 'id': r['item_client_id'].toString(),
+      'title': r['title'], 'amount': r['amount'],
+      'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
+    });
+  }
+
+  items = mergedItems.values.toList();
+  history = mergedPayments.values.toList()
+    ..sort((a, b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+  await prefs.setString('sf_items', jsonEncode(items));
+  await prefs.setString('sf_history', jsonEncode(history));
+  await prefs.setStringList('sf_deleted_item_ids', deletedIds.toList());
+  await prefs.setInt('sf_last_background_sync_ms', DateTime.now().millisecondsSinceEpoch);
+
+  final currentRevision = prefs.getInt('sf_local_change_revision') ?? 0;
+  if (currentRevision == revisionAtStart) {
+    await prefs.setBool('sf_cloud_changes_pending', false);
+    return true;
+  }
+  await prefs.setBool('sf_cloud_changes_pending', true);
+  return false;
+}
+
+Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero}) async {
+  await Workmanager().registerOneOffTask(
+    sadiFinanceSyncUniqueName,
+    sadiFinanceSyncTask,
+    initialDelay: delay,
+    constraints: Constraints(networkType: NetworkType.connected),
+    existingWorkPolicy: ExistingWorkPolicy.replace,
+    backoffPolicy: BackoffPolicy.exponential,
+    backoffPolicyDelay: const Duration(seconds: 30),
+  );
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +186,7 @@ Future<void> main() async {
     await GoogleSignIn.instance.initialize(serverClientId: googleWebClientId);
   }
   await NotificationService.initialize();
+  await Workmanager().initialize(sadiFinanceBackgroundDispatcher);
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
@@ -308,7 +469,13 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    lastDownloadedItems = items.length;
    lastDownloadedPayments = remotePaymentList.length;
    lastSyncAt = DateTime.now();
-   if (_localChangeRevision == revisionAtSyncStart) _cloudChangesPending = false;
+   final prefs = await SharedPreferences.getInstance();
+   if (_localChangeRevision == revisionAtSyncStart) {
+    _cloudChangesPending = false;
+    await prefs.setBool('sf_cloud_changes_pending', false);
+   } else {
+    await prefs.setBool('sf_cloud_changes_pending', true);
+   }
    if (mounted) setState(() {});
    if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content:Text('همگام‌سازی موفق. ارسال: $sentItems پرونده و $sentPayments پرداخت؛ بازیابی: ${items.length} پرونده و ${remotePaymentList.length} پرداخت.'),
@@ -329,7 +496,21 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(state==AppLifecycleState.paused && _cloudChangesPending){
    _autoSyncTimer?.cancel();
    _autoSyncTimer=null;
-   unawaited(_runPendingAutoSync());
+   unawaited(scheduleSadiFinanceBackgroundSync());
+  }
+  if(state==AppLifecycleState.resumed){
+   unawaited(_refreshBackgroundSyncState());
+  }
+ }
+ Future<void> _refreshBackgroundSyncState() async {
+  final prefs=await SharedPreferences.getInstance();
+  final pending=prefs.getBool('sf_cloud_changes_pending')??false;
+  final completedAt=prefs.getInt('sf_last_background_sync_ms');
+  if(!pending && mounted){
+   setState(()=>_cloudChangesPending=false);
+  }
+  if(completedAt!=null && mounted){
+   setState(()=>lastSyncAt=DateTime.fromMillisecondsSinceEpoch(completedAt));
   }
  }
  @override void dispose(){
@@ -420,10 +601,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));
   final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];
   deletedItemIds=deleted.toSet();
+  _cloudChangesPending=p.getBool('sf_cloud_changes_pending')??false;
+  _localChangeRevision=p.getInt('sf_local_change_revision')??0;
   items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));
   if(mounted)setState(()=>loading=false);
   await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
   await _showWhatsNewIfNeeded();
+  if(_cloudChangesPending && signedInUser!=null){
+   unawaited(scheduleSadiFinanceBackgroundSync());
+  }
  }
  Future<void> deleteItem(Map<String,dynamic> item) async {
   final id=item['id'].toString();
@@ -443,6 +629,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   await p.setString('sf_items', jsonEncode(items));
   await p.setString('sf_history', jsonEncode(history));
   await p.setStringList('sf_deleted_item_ids', deletedItemIds.toList());
+  _localChangeRevision++;
+  await p.setInt('sf_local_change_revision',_localChangeRevision);
+  _cloudChangesPending=true;
+  await p.setBool('sf_cloud_changes_pending',true);
 
   // Queue reminder refreshes in the background; do not block the save dialog.
   _notificationQueue = _notificationQueue
