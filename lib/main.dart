@@ -166,11 +166,36 @@ class _FinanceHomeState extends State<FinanceHome>{
  Future<void> syncCloud({bool showMessage=false}) {
   final running = _syncInFlight;
   if (running != null) return running;
-  final operation = _performCloudSync(showMessage: showMessage);
+  final operation = _runCloudSyncWithRetry(showMessage: showMessage);
   _syncInFlight = operation;
   return operation.whenComplete(() {
    if (identical(_syncInFlight, operation)) _syncInFlight = null;
   });
+ }
+
+ // Retry transient network resets. Upserts use stable user/client IDs, so replaying
+ // a partially completed sync is safe and does not create duplicate finance rows.
+ Future<void> _runCloudSyncWithRetry({bool showMessage=false}) async {
+  const retryDelays = <int>[1, 2, 4];
+  for (var attempt = 0; ; attempt++) {
+   try {
+    await _performCloudSync(showMessage: showMessage);
+    return;
+   } catch (error) {
+    final message = error.toString().toLowerCase();
+    final isNetworkFailure =
+      message.contains('connection reset by peer') ||
+      message.contains('clientexception') ||
+      message.contains('socketexception') ||
+      message.contains('connection closed') ||
+      message.contains('failed host lookup') ||
+      message.contains('handshakeexception') ||
+      message.contains('timed out') ||
+      message.contains('network is unreachable');
+    if (!isNetworkFailure || attempt >= retryDelays.length) rethrow;
+    await Future.delayed(Duration(seconds: retryDelays[attempt]));
+   }
+  }
  }
 
  Future<void> _performCloudSync({bool showMessage=false}) async {
