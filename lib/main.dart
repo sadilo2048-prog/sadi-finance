@@ -1291,18 +1291,44 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  final urgency=Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;
  final bank=x['bank']?.toString()??'بدون بانک';
  final dueText=days==0?'امروز، موعد پرداخت':days>0?(fa(days.toString())+' روز تا سررسید'):(fa((-days).toString())+' روز تأخیر');
- return Card(color:panel,margin:const EdgeInsets.only(bottom:10),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>editItem(x),child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
- Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Text(x['title'],style:const TextStyle(fontWeight:FontWeight.bold)),
- Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
- Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
- ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
- const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text('مانده: '+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
- const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
- if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
- Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton.icon(onPressed:()=>deleteItem(x),icon:const Icon(Icons.delete_outline,size:16,color:Colors.redAccent),label:const Text('حذف',style:TextStyle(color:Colors.redAccent))),TextButton.icon(onPressed:()=>editItem(x),icon:const Icon(Icons.edit,size:16),label:const Text('ویرایش')),if(!done)TextButton.icon(onPressed:()=>payFor(x),icon:const Icon(Icons.payments,size:17),label:const Text('ثبت پرداخت'))])
- ]))));
- }
+ final isInstallment=x['type']=='قسط';
+ return Card(
+  color:isInstallment?gold.withOpacity(.055):panel,
+  elevation:0,
+  margin:const EdgeInsets.only(bottom:10),
+  shape:RoundedRectangleBorder(
+   borderRadius:BorderRadius.circular(15),
+   side:BorderSide(color:isInstallment?gold.withOpacity(.19):Colors.white.withOpacity(.055)),
+  ),
+  child:InkWell(
+   borderRadius:BorderRadius.circular(15),
+   onTap:()=>editItem(x),
+   child:Container(
+    decoration:BoxDecoration(
+     borderRadius:BorderRadius.circular(15),
+     gradient:isInstallment?LinearGradient(
+      begin:Alignment.topRight,end:Alignment.bottomLeft,
+      colors:[gold.withOpacity(.075),gold.withOpacity(.025),Colors.white.withOpacity(.012)],
+     ):null,
+    ),
+    child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
+     Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(x['title'],style:const TextStyle(fontWeight:FontWeight.bold)),
+      Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
+      Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
+     ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
+     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text('مانده: '+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
+     const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
+     if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
+     Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+      IconButton(tooltip:'حذف پرونده',visualDensity:VisualDensity.compact,onPressed:()=>deleteItem(x),icon:const Icon(Icons.delete_outline_rounded,size:20,color:Colors.redAccent)),
+      IconButton(tooltip:'ویرایش پرونده',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
+      if(!done)IconButton(tooltip:'ثبت پرداخت',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
+     ])
+    ])),
+   ),
+  ),
+ );
 
  Future<void> showBankSummary(String bank, String type) async {
   final bankItems = items.where((x) =>
