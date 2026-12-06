@@ -168,10 +168,20 @@ class _FinanceHomeState extends State<FinanceHome>{
   try {
    final userId = signedInUser!.id;
    final client = Supabase.instance.client;
+
+   // Read remote deletion markers first so stale devices cannot resurrect deleted records.
+   final initialRemote = await client.from('finance_items').select('client_id,deleted_at').eq('user_id', userId) as List;
+   for (final raw in initialRemote) {
+    final row=Map<String,dynamic>.from(raw as Map);
+    if(row['deleted_at']!=null) deletedItemIds.add(row['client_id'].toString());
+   }
+   items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));
+
    var sentItems = 0;
    var sentPayments = 0;
-   if (items.isNotEmpty) {
-    final rows = items.map((x) => <String, dynamic>{
+   final activeItems=items.where((x)=>!deletedItemIds.contains(x['id'].toString())).toList();
+   if (activeItems.isNotEmpty) {
+    final rows = activeItems.map((x) => <String, dynamic>{
      'user_id': userId, 'client_id': x['id'].toString(),
      'title': x['title'].toString(), 'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
      'amount': (x['amount'] as num).round(), 'paid': (x['paid'] as num).round(),
@@ -181,12 +191,19 @@ class _FinanceHomeState extends State<FinanceHome>{
     await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
     sentItems = rows.length;
    }
-   final itemIds = items.map((x) => x['id'].toString()).toSet();
+
+   // Soft-delete on the server; never physically erase financial records here.
+   final deletedAt=DateTime.now().toUtc().toIso8601String();
+   for(final id in deletedItemIds) {
+    await client.from('finance_items').update({'deleted_at':deletedAt}).eq('user_id',userId).eq('client_id',id);
+   }
+
+   final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
    final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
     final itemId = h['id'].toString();
     final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
     final amount = (h['amount'] as num).round();
-    final stableId = (h['cloud_id'] ?? '${itemId}_${date}_$amount').toString();
+    final stableId = (h['cloud_id'] ?? '${itemId}_${date}_${amount}').toString();
     h['cloud_id'] = stableId;
     return <String, dynamic>{'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
      'title': h['title'].toString(), 'amount': amount, 'paid_at': date};
@@ -199,12 +216,13 @@ class _FinanceHomeState extends State<FinanceHome>{
    final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
    final remoteItemList = remoteItems as List;
    final mergedItems = <String, Map<String, dynamic>>{
-    for (final x in items) x['id'].toString(): Map<String, dynamic>.from(x),
+    for (final x in activeItems) x['id'].toString(): Map<String, dynamic>.from(x),
    };
    for (final raw in remoteItemList) {
     final r = Map<String, dynamic>.from(raw as Map);
     final id = r['client_id'].toString();
-    mergedItems.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
+    if(r['deleted_at']!=null){deletedItemIds.add(id);mergedItems.remove(id);continue;}
+    if(!deletedItemIds.contains(id)) mergedItems.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
      'amount': r['amount'], 'paid': r['paid'], 'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
      'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک'});
    }
@@ -226,15 +244,16 @@ class _FinanceHomeState extends State<FinanceHome>{
    final prefs = await SharedPreferences.getInstance();
    await prefs.setString('sf_items', jsonEncode(items));
    await prefs.setString('sf_history', jsonEncode(history));
+   await prefs.setStringList('sf_deleted_item_ids',deletedItemIds.toList());
    await NotificationService.scheduleAll(items, hour: reminderHour, minute: reminderMinute, enabled: remindersEnabled);
    lastUploadedItems = sentItems;
    lastUploadedPayments = sentPayments;
-   lastDownloadedItems = remoteItemList.length;
+   lastDownloadedItems = items.length;
    lastDownloadedPayments = remotePaymentList.length;
    lastSyncAt = DateTime.now();
    if (mounted) setState(() {});
    if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content:Text('اتصال موفق. ارسال: $sentItems مورد و $sentPayments پرداخت؛ تعداد موجود در سرور: ${remoteItemList.length} مورد و ${remotePaymentList.length} پرداخت.'),
+    content:Text('همگام‌سازی موفق. ارسال: $sentItems پرونده و $sentPayments پرداخت؛ بازیابی: ${items.length} پرونده و ${remotePaymentList.length} پرداخت.'),
     duration:const Duration(seconds:6)));
   } catch (e) {
    syncError = e.toString();
@@ -245,10 +264,23 @@ class _FinanceHomeState extends State<FinanceHome>{
    if (mounted) setState(() {});
   }
  }
- int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[];
+
+ int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank;List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  @override void initState(){super.initState();load();}
- Future<void> load()async{final p=await SharedPreferences.getInstance();remindersEnabled=p.getBool('sf_reminders_enabled')??true;reminderHour=p.getInt('sf_reminder_hour')??9;reminderMinute=p.getInt('sf_reminder_minute')??0;final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
- Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null){try{await syncCloud();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $e'),duration:const Duration(seconds:8)));}}}
+ Future<void> load()async{final p=await SharedPreferences.getInstance();remindersEnabled=p.getBool('sf_reminders_enabled')??true;reminderHour=p.getInt('sf_reminder_hour')??9;reminderMinute=p.getInt('sf_reminder_minute')??0;final a=p.getString('sf_items');final h=p.getString('sf_history');if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];deletedItemIds=deleted.toSet();items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));if(mounted)setState(()=>loading=false);await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);}
+ Future<void> deleteItem(Map<String,dynamic> item) async {
+  final id=item['id'].toString();
+  final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   backgroundColor:panel,
+   title:const Text('حذف پرونده'),
+   content:Text('«${item['title']}» از فهرست حذف شود؟ این حذف روی دستگاه‌های دیگر همگام می‌شود.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))],
+  ));
+  if(confirmed!=true)return;
+  setState((){deletedItemIds.add(id);items.removeWhere((x)=>x['id'].toString()==id);});
+  await save();
+ }
+ Future<void> save()async{final p=await SharedPreferences.getInstance();await p.setString('sf_items',jsonEncode(items));await p.setString('sf_history',jsonEncode(history));await p.setStringList('sf_deleted_item_ids',deletedItemIds.toList());await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);if(signedInUser!=null){try{await syncCloud();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی ناموفق بود: $e'),duration:const Duration(seconds:8)));}}}
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
@@ -387,7 +419,7 @@ class _FinanceHomeState extends State<FinanceHome>{
  const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text('مانده: '+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
  const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
  if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
- Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton.icon(onPressed:()=>editItem(x),icon:const Icon(Icons.edit,size:16),label:const Text('ویرایش')),if(!done)TextButton.icon(onPressed:()=>payFor(x),icon:const Icon(Icons.payments,size:17),label:const Text('ثبت پرداخت'))])
+ Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton.icon(onPressed:()=>deleteItem(x),icon:const Icon(Icons.delete_outline,size:16,color:Colors.redAccent),label:const Text('حذف',style:TextStyle(color:Colors.redAccent))),TextButton.icon(onPressed:()=>editItem(x),icon:const Icon(Icons.edit,size:16),label:const Text('ویرایش')),if(!done)TextButton.icon(onPressed:()=>payFor(x),icon:const Icon(Icons.payments,size:17),label:const Text('ثبت پرداخت'))])
  ])));
  }
  Widget report(){int sumType(String t)=>items.where((x)=>x['type']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));int sumCat(String t)=>items.where((x)=>x['category']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));Map<String,int> byBank(String t){final m=<String,int>{};for(final x in items.where((x)=>x['type']==t)){final v=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);if(v>0){final k=x['bank']?.toString()??'بدون بانک';m[k]=(m[k]??0)+v;}}return m;}return ListView(padding:const EdgeInsets.all(18),children:[const Text('گزارش مالی',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),Text('بر اساس اطلاعات ثبت‌شده تا ${jdate(DateTime.now())}',style:const TextStyle(color:muted,fontSize:12)),const SizedBox(height:16),reportCard('مانده کل بدهی‌ها',remaining),reportCard('مانده اقساط',sumType('قسط')),reportCard('مانده بدهی‌های عادی',sumType('بدهی')),reportCard('مجموع پرداخت‌ها',paid),const SizedBox(height:10),const Text('تفکیک حساب‌ها',style:TextStyle(fontWeight:FontWeight.bold)),reportCard('شخصی',sumCat('شخصی')),reportCard('کاری',sumCat('کاری')),const SizedBox(height:16),const Text('تفکیک اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),DonutBreakdown(values:byBank('قسط')),const SizedBox(height:16),const Text('تفکیک بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),DonutBreakdown(values:byBank('بدهی')),const SizedBox(height:10),const Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold)),if(history.isEmpty)empty('هنوز پرداختی ثبت نشده است'),...history.take(50).map((h)=>ListTile(leading:const Icon(Icons.check_circle_outline,color:gold),title:Text(h['title']),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash(h['amount']),style:const TextStyle(color:gold,fontSize:12))))]);}
