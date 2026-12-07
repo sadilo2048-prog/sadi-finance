@@ -197,7 +197,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.3+13';
+const appReleaseVersion = '0.3.4+14';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -595,6 +595,14 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       SizedBox(height: 8),
+       Text('• اجباری‌شدن انتخاب تاریخ اولین قسط هنگام ثبت اقساط و بدهی‌ها'),
+       SizedBox(height: 8),
+       Text('• محاسبه سررسیدهای ماهانه از تاریخ انتخاب‌شده با مدیریت صحیح روزهای پایان ماه'),
+       SizedBox(height: 8),
+       Text('• حذف پرداخت‌های پرونده‌های حذف‌شده از مجموع پرداخت‌شده و گزارش‌ها'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۳.۳', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 8),
        Text('• افزودن دستیار مالی Sadi AI به‌صورت کاملاً رایگان و آفلاین، بدون اتصال به API پولی'),
@@ -739,7 +747,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   _scheduleAutoSync();
 }
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
- int get paid=>history.where((x)=>!deletedItemIds.contains(x['id']?.toString())).fold(0,(s,x)=>s+(x['amount'] as num).round());
+ // Only payments belonging to currently active cases contribute to totals and reports.
+ List<Map<String,dynamic>> get activePaymentHistory {
+  final activeIds=items.map((item)=>item['id']?.toString()).whereType<String>().toSet();
+  return history.where((entry){
+   final id=entry['id']?.toString();
+   return id!=null && activeIds.contains(id) && !deletedItemIds.contains(id);
+  }).toList();
+ }
+ int get paid=>activePaymentHistory.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
  Future<DateTime?> pick(DateTime d)=>showDatePicker(context:context,initialDate:d,firstDate:DateTime(2000),lastDate:DateTime(2100),builder:(c,w)=>Theme(data:Theme.of(c).copyWith(colorScheme:const ColorScheme.dark(primary:gold,surface:panel)),child:w!));
 
@@ -957,7 +973,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final count = TextEditingController(text: '12');
   String category = 'شخصی', bank = 'بدون بانک';
   String selectedType = type;
-  DateTime due = DateTime.now().add(const Duration(days: 7));
+  DateTime? due;
   var submitting = false;
 
   await showDialog(
@@ -1012,11 +1028,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('اولین سررسید'),
-                subtitle: Text(jdate(due)),
+                title: const Text('تاریخ شروع اولین قسط / سررسید *'),
+                subtitle: Text(due == null ? 'برای ثبت، انتخاب تاریخ الزامی است' : jdate(due!)),
                 leading: const Icon(Icons.calendar_month, color: gold),
                 onTap: submitting ? null : () async {
-                  final d = await pick(due);
+                  final d = await pick(due ?? DateTime.now().add(const Duration(days: 7)));
                   if (d != null && !submitting) refresh(() => due = d);
                 },
               ),
@@ -1033,7 +1049,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
               if (submitting) return;
               final a = parseFaInt(amount.text);
               final n = selectedType == 'قسط' ? (parseFaInt(count.text) ?? 0) : 1;
-              if (name.text.trim().isEmpty || a == null || a <= 0 || n < 1 || n > 600) {
+              if (name.text.trim().isEmpty || a == null || a <= 0 || due == null || n < 1 || n > 600) {
                 ScaffoldMessenger.of(c).showSnackBar(
                   const SnackBar(content: Text('اطلاعات واردشده معتبر نیست.')),
                 );
@@ -1043,14 +1059,20 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
               // Lock immediately on the first tap to prevent duplicate records.
               refresh(() => submitting = true);
               try {
+                final firstDue = due!;
                 for (var i = 0; i < n; i++) {
+                  final monthIndex = firstDue.month - 1 + i;
+                  final year = firstDue.year + monthIndex ~/ 12;
+                  final month = monthIndex % 12 + 1;
+                  final day = math.min(firstDue.day, DateTime(year, month + 1, 0).day);
+                  final installmentDue = DateTime(year, month, day);
                   items.add({
                     'id': '${DateTime.now().microsecondsSinceEpoch}_$i',
                     'title': selectedType == 'قسط' ? '${name.text.trim()} - قسط ${i + 1} از $n' : name.text.trim(),
                     'type': selectedType,
                     'amount': a,
                     'paid': 0,
-                    'due': DateTime(due.year, due.month + i, due.day).toIso8601String(),
+                    'due': installmentDue.toIso8601String(),
                     'category': category,
                     'bank': bank,
                   });
@@ -1138,7 +1160,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    )),
   );
  }
- @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:history)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+ @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
  Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:gold.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.28))),child:Row(children:[const Icon(Icons.touch_app_rounded,color:gold,size:17),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('ارتباط و پشتیبانی',style:TextStyle(color:muted,fontSize:10))])),const Icon(Icons.chevron_left_rounded,color:gold,size:19)])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
  Row(children:[
@@ -1392,7 +1414,7 @@ Future<void> showBankSummary(String bank, String type) async {
   else if(reportPeriod=='ماه قبل') { from=DateTime(now.year,now.month-1); until=DateTime(now.year,now.month); }
   else if(reportPeriod=='سال جاری') { from=DateTime(now.year); until=DateTime(now.year+1); }
   final rows=<Map<String,dynamic>>[];
-  for(final h in history) {
+  for(final h in activePaymentHistory) {
    final date=DateTime.tryParse(h['date']?.toString()??'');
    if(date==null) continue;
    if(from!=null && date.isBefore(from)) continue;
@@ -1407,7 +1429,7 @@ Future<void> showBankSummary(String bank, String type) async {
   final result=<({DateTime month,int total})>[];
   for(var offset=5;offset>=0;offset--) {
    final month=DateTime(now.year,now.month-offset);
-   final total=history.fold<int>(0,(sum,h) {
+   final total=activePaymentHistory.fold<int>(0,(sum,h) {
     final date=DateTime.tryParse(h['date']?.toString()??'');
     if(date==null || date.year!=month.year || date.month!=month.month) return sum;
     return sum+((h['amount'] as num?)?.round()??0);
