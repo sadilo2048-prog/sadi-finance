@@ -739,7 +739,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   _scheduleAutoSync();
 }
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
- int get paid=>history.fold(0,(s,x)=>s+(x['amount'] as num).round());
+ int get paid=>history.where((x)=>!deletedItemIds.contains(x['id']?.toString())).fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
  Future<DateTime?> pick(DateTime d)=>showDatePicker(context:context,initialDate:d,firstDate:DateTime(2000),lastDate:DateTime(2100),builder:(c,w)=>Theme(data:Theme.of(c).copyWith(colorScheme:const ColorScheme.dark(primary:gold,surface:panel)),child:w!));
 
