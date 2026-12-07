@@ -595,7 +595,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۳.۵', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('نسخه ۰.۳.۶', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• حفظ روز سررسید بر اساس ماه‌های شمسی'),
        SizedBox(height: 8),
