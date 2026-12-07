@@ -1264,18 +1264,92 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   amount.dispose();
   count.dispose();
  }
- Future<void> editItem(Map<String,dynamic> x)async{
- final name=TextEditingController(text:x['title']?.toString()??'');
- final amount=TextEditingController(text:(x['amount'] as num).round().toString());
- String bank=x['bank']?.toString()??'بدون بانک',category=x['category']?.toString()??'شخصی';
- DateTime due=DateTime.parse(x['due']);
- await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ویرایش مورد'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
- TextField(controller:name,decoration:const InputDecoration(labelText:'عنوان')),
- const SizedBox(height:10),TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ کل (تومان)')),
- const SizedBox(height:10),DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>bank=v??'بدون بانک')),
- const SizedBox(height:10),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:(v)=>refresh(()=>category=v??'شخصی')),
- ListTile(title:const Text('سررسید'),subtitle:Text(jdate(due)),onTap:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);})
- ])),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{final a=parseFaInt(amount.text);if(name.text.trim().isEmpty||a==null||a<=0||a<(x['paid'] as num).round()){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ باید معتبر و حداقل برابر پرداخت‌های قبلی باشد.')));return;}x['title']=name.text.trim();x['amount']=a;x['bank']=bank;x['category']=category;x['due']=due.toIso8601String();await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);},child:const Text('ذخیره تغییرات'))])));
+ Future<void> editItem(Map<String,dynamic> x) async {
+  final name=TextEditingController(text:x['title']?.toString()??'');
+  final amount=TextEditingController(text:(x['amount'] as num).round().toString());
+  var bank=x['bank']?.toString()??'بدون بانک',category=x['category']?.toString()??'شخصی';
+  var due=DateTime.parse(x['due'].toString());
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+   backgroundColor:panel,title:const Text('ویرایش فقط همین قسط / بدهی'),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:name,decoration:const InputDecoration(labelText:'عنوان همین مورد')),
+    const SizedBox(height:10),
+    TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ همین مورد (تومان)')),
+    const SizedBox(height:10),
+    DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>bank=v??bank)),
+    const SizedBox(height:10),
+    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:(v)=>refresh(()=>category=v??category)),
+    ListTile(title:const Text('سررسید همین قسط'),subtitle:Text(jdate(due)),onTap:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);})
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{
+    final a=parseFaInt(amount.text),paid=(x['paid'] as num).round();
+    if(name.text.trim().isEmpty||a==null||a<paid||a<=0){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ باید معتبر و حداقل برابر پرداخت‌های همین مورد باشد.')));return;}
+    x['title']=name.text.trim();x['amount']=a;x['bank']=bank;x['category']=category;x['due']=due.toIso8601String();
+    await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
+   },child:const Text('ذخیره فقط همین مورد'))]
+  )));
+  name.dispose();amount.dispose();
+ }
+ Future<void> editCase(Map<String,dynamic> source) async {
+  _ensureCaseIds();
+  final caseId=source['caseId'].toString(),group=_caseItems(source['caseId'].toString());
+  if(group.isEmpty)return;
+  final first=group.first;
+  final title=TextEditingController(text:_caseTitle(first));
+  final amount=TextEditingController(text:(first['amount'] as num).round().toString());
+  final count=TextEditingController(text:group.length.toString());
+  var bank=first['bank']?.toString()??'بدون بانک',category=first['category']?.toString()??'شخصی';
+  var due=DateTime.parse(first['due'].toString()),busy=false;
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+   backgroundColor:panel,title:Text('ویرایش کامل پرونده '+_caseTitle(first)),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان اصلی پرونده')),
+    const SizedBox(height:10),
+    TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:first['type']=='قسط'?'مبلغ هر قسط (تومان)':'مبلغ بدهی (تومان)')),
+    if(first['type']=='قسط')...[
+     const SizedBox(height:10),
+     TextField(controller:count,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تعداد کل اقساط')),
+    ],
+    const SizedBox(height:10),
+    DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:busy?null:(v)=>refresh(()=>bank=v??bank)),
+    const SizedBox(height:10),
+    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:busy?null:(v)=>refresh(()=>category=v??category)),
+    ListTile(title:const Text('تاریخ اولین سررسید'),subtitle:Text(jdate(due)),onTap:busy?null:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);}),
+    const SizedBox(height:6),
+    const Text('این تغییرات روی تمام اقساط همین پرونده اعمال می‌شود. برای تغییر مستقل، گزینه ویرایش همان قسط را انتخاب کن.',style:TextStyle(color:muted,fontSize:11,height:1.6))
+   ])),
+   actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:busy?null:()async{
+    final a=parseFaInt(amount.text),n=first['type']=='قسط'?(parseFaInt(count.text)??0):1;
+    if(title.text.trim().isEmpty||a==null||a<=0||n<1||n>600){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('عنوان، مبلغ و تعداد اقساط را بررسی کنید.')));return;}
+    final ordered=_caseItems(caseId);
+    if(ordered.any((item)=>(item['paid'] as num).round()>a)){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ هر قسط نمی‌تواند کمتر از پرداخت‌های ثبت‌شده همان قسط باشد.')));return;}
+    if(n<ordered.length && ordered.skip(n).any((item)=>(item['paid'] as num).round()>0)){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('تعداد را نمی‌توان کمتر از اقساط انتهایی دارای پرداخت کرد.')));return;}
+    refresh(()=>busy=true);
+    try{
+     final j=Jalali.fromDateTime(due),keep=math.min(n,ordered.length);
+     for(var i=0;i<keep;i++){
+      final month=Jalali(j.year,j.month,1).addMonths(i),next=month.addMonths(1).toDateTime(),start=month.toDateTime();
+      final length=next.difference(start).inDays,nextDue=Jalali(month.year,month.month,math.min(j.day,length)).toDateTime();
+      final item=ordered[i];
+      item['caseTitle']=title.text.trim();item['bankTitle']=title.text.trim();
+      item['title']=first['type']=='قسط'?title.text.trim()+' - قسط '+(i+1).toString()+' از '+n.toString():title.text.trim();
+      item['amount']=a;item['bank']=bank;item['category']=category;item['due']=nextDue.toIso8601String();
+     }
+     if(n>ordered.length){
+      for(var i=ordered.length;i<n;i++){
+       final month=Jalali(j.year,j.month,1).addMonths(i),next=month.addMonths(1).toDateTime(),start=month.toDateTime();
+       final length=next.difference(start).inDays,nextDue=Jalali(month.year,month.month,math.min(j.day,length)).toDateTime();
+       items.add({'id':DateTime.now().microsecondsSinceEpoch.toString()+'_'+i.toString(),'caseId':caseId,'caseTitle':title.text.trim(),'bankTitle':title.text.trim(),'title':title.text.trim()+' - قسط '+(i+1).toString()+' از '+n.toString(),'type':'قسط','amount':a,'paid':0,'due':nextDue.toIso8601String(),'category':category,'bank':bank});
+      }
+     }else if(n<ordered.length){
+      final removed=ordered.skip(n).map((item)=>item['id'].toString()).toSet();
+      deletedItemIds.addAll(removed);items.removeWhere((item)=>removed.contains(item['id'].toString()));
+     }
+     await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
+    }catch(error){if(dc.mounted)refresh(()=>busy=false);if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('ویرایش پرونده انجام نشد: '+error.toString())));}
+   },child:busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Text('اعمال تغییرات روی پرونده'))]
+  )));
+  title.dispose();amount.dispose();count.dispose();
  }
  Future<void> payFor(Map<String,dynamic> x)async{final ctrl=TextEditingController();final left=(x['amount'] as num).round()-(x['paid'] as num).round();await showDialog(context:context,builder:(dc)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['title'] as String),Text('مانده: ${cash(left)}',style:const TextStyle(color:gold)),TextField(controller:ctrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ پرداختی')),TextButton(onPressed:()=>ctrl.text=left.toString(),child:const Text('پرداخت کامل'))]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{final a=parseFaInt(ctrl.text);if(a==null||a<=0||a>left)return;x['paid']=(x['paid'] as num).round()+a;history.insert(0,{'title':x['title'],'amount':a,'date':DateTime.now().toIso8601String(),'id':x['id']});await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);},child:const Text('ثبت پرداخت'))]));}
  Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
