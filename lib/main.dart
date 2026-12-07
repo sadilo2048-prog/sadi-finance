@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
@@ -197,7 +199,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.4+14';
+const appReleaseVersion = '0.3.5+15';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -308,6 +310,12 @@ class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widge
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  bool authBusy=false; bool syncBusy=false;
+ final AudioPlayer _musicPlayer = AudioPlayer();
+ late final Uint8List _ambientMusicBytes = _buildAmbientMusicWav();
+ bool _musicEnabled = false;
+ bool _musicVolumePanelOpen = false;
+ bool _musicWasPlayingBeforePause = false;
+ double _musicVolume = 0.10;
  Future<void>? _syncInFlight;
  bool _syncAgainRequested=false;
  Timer? _autoSyncTimer;
@@ -521,8 +529,16 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank, selectedDebtBank; String reportPeriod='همه';
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);unawaited(_musicPlayer.setReleaseMode(ReleaseMode.loop));load();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.paused){
+   _musicWasPlayingBeforePause = _musicEnabled;
+   if (_musicEnabled) unawaited(_musicPlayer.stop());
+  }
+  if(state==AppLifecycleState.resumed && _musicWasPlayingBeforePause && _musicEnabled){
+   _musicWasPlayingBeforePause = false;
+   unawaited(_startAmbientMusic());
+  }
   if(state==AppLifecycleState.paused && _cloudChangesPending){
    _autoSyncTimer?.cancel();
    _autoSyncTimer=null;
@@ -556,6 +572,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _autoSyncTimer?.cancel();
+  unawaited(_musicPlayer.dispose());
   super.dispose();
  }
  void _scheduleAutoSync(){
@@ -595,6 +612,14 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۵', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       SizedBox(height: 8),
+       Text('• افزودن موسیقی آرام و آفلاین با کنترل شناور در همه صفحات'),
+       SizedBox(height: 8),
+       Text('• لمس کوتاه برای پخش/توقف و نگه‌داشتن آیکون نت برای تنظیم سریع صدا'),
+       SizedBox(height: 8),
+       Text('• توقف موسیقی در پس‌زمینه و حفظ میزان صدای انتخاب‌شده'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۳.۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 8),
        Text('• اجباری‌شدن انتخاب تاریخ اولین قسط هنگام ثبت اقساط و بدهی‌ها'),
@@ -678,6 +703,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  Future<void> load()async{
   final p=await SharedPreferences.getInstance();
   remindersEnabled=p.getBool('sf_reminders_enabled')??true;
+  _musicVolume=(p.getDouble('sf_ambient_music_volume')??0.10).clamp(0.0,1.0);
   installmentBankOrder=p.getStringList('sf_installment_bank_order')??<String>[];
   debtBankOrder=p.getStringList('sf_debt_bank_order')??<String>[];
   reminderHour=p.getInt('sf_reminder_hour')??9;
@@ -1166,7 +1192,150 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    )),
   );
  }
- @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:pages[tab]),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+ @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:Stack(children:[Positioned.fill(child:pages[tab]),Positioned(left:16,bottom:16,child:_musicControl())])),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+
+ Uint8List _buildAmbientMusicWav() {
+  const sampleRate = 16000;
+  const seconds = 12;
+  const samples = sampleRate * seconds;
+  final bytes = Uint8List(44 + samples * 2);
+  final header = ByteData.sublistView(bytes);
+  void ascii(int offset, String value) {
+   for (var i = 0; i < value.length; i++) { bytes[offset + i] = value.codeUnitAt(i); }
+  }
+  ascii(0, 'RIFF');
+  header.setUint32(4, 36 + samples * 2, Endian.little);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  header.setUint32(16, 16, Endian.little);
+  header.setUint16(20, 1, Endian.little);
+  header.setUint16(22, 1, Endian.little);
+  header.setUint32(24, sampleRate, Endian.little);
+  header.setUint32(28, sampleRate * 2, Endian.little);
+  header.setUint16(32, 2, Endian.little);
+  header.setUint16(34, 16, Endian.little);
+  ascii(36, 'data');
+  header.setUint32(40, samples * 2, Endian.little);
+  const chords = <List<double>>[
+   [130.81, 164.81, 196.00, 246.94],
+   [110.00, 130.81, 164.81, 196.00],
+   [87.31, 110.00, 130.81, 164.81],
+   [98.00, 146.83, 164.81, 220.00],
+  ];
+  for (var i = 0; i < samples; i++) {
+   final time = i / sampleRate;
+   final chord = chords[(time ~/ 3) % chords.length];
+   final edge = math.min(1.0, math.min(time / .65, (seconds - time) / .65));
+   final swell = .82 + .18 * math.sin(2 * math.pi * time / 8);
+   var sample = 0.0;
+   for (var n = 0; n < chord.length; n++) {
+    sample += math.sin(2 * math.pi * chord[n] * time + n * .17) * (.075 / (1 + n * .12));
+   }
+   sample *= edge * swell * .42;
+   final pcm = (sample * 32767).round().clamp(-32768, 32767);
+   header.setInt16(44 + i * 2, pcm, Endian.little);
+  }
+  return bytes;
+ }
+ Future<void> _startAmbientMusic() async {
+  await _musicPlayer.setReleaseMode(ReleaseMode.loop);
+  await _musicPlayer.setVolume(_musicVolume);
+  await _musicPlayer.play(BytesSource(_ambientMusicBytes), volume: _musicVolume);
+ }
+ Future<void> _toggleAmbientMusic() async {
+  if (_musicEnabled) {
+   setState(() => _musicEnabled = false);
+   await _musicPlayer.stop();
+   return;
+  }
+  try {
+   await _startAmbientMusic();
+   if (mounted) setState(() => _musicEnabled = true);
+  } catch (error) {
+   if (mounted) {
+    setState(() => _musicEnabled = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+     SnackBar(content: Text('پخش موسیقی آغاز نشد: $error')),
+    );
+   }
+  }
+ }
+ Future<void> _changeMusicVolume(double value) async {
+  setState(() => _musicVolume = value);
+  await _musicPlayer.setVolume(value);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setDouble('sf_ambient_music_volume', value);
+ }
+ Widget _musicControl() {
+  return Column(
+   mainAxisSize: MainAxisSize.min,
+   crossAxisAlignment: CrossAxisAlignment.start,
+   children: [
+    if (_musicVolumePanelOpen)
+     Container(
+      width: 224,
+      padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
+      decoration: BoxDecoration(
+       color: const Color(0xFF202020),
+       borderRadius: BorderRadius.circular(17),
+       border: Border.all(color: gold.withOpacity(.48)),
+       boxShadow: [BoxShadow(color: Colors.black.withOpacity(.42), blurRadius: 18, offset: const Offset(0, 7))],
+      ),
+      child: Column(
+       mainAxisSize: MainAxisSize.min,
+       children: [
+        Row(children: [
+         const Icon(Icons.volume_down_rounded, color: gold, size: 18),
+         const SizedBox(width: 7),
+         const Expanded(child: Text('میزان صدای موسیقی', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+         Text('${(_musicVolume * 100).round()}٪', style: const TextStyle(color: gold, fontSize: 11)),
+        ]),
+        SliderTheme(
+         data: SliderTheme.of(context).copyWith(
+          activeTrackColor: gold, inactiveTrackColor: Colors.white12,
+          thumbColor: gold, overlayColor: gold.withOpacity(.14), trackHeight: 3,
+         ),
+         child: Slider(
+          min: 0, max: 1, value: _musicVolume,
+          onChanged: _changeMusicVolume,
+         ),
+        ),
+        Row(children: [
+         const Expanded(child: Text('با نگه‌داشتن نت موسیقی این کنترل باز می‌شود', style: TextStyle(color: muted, fontSize: 9))),
+         TextButton(
+          onPressed: () => setState(() => _musicVolumePanelOpen = false),
+          child: const Text('بستن', style: TextStyle(color: gold, fontSize: 11)),
+         ),
+        ]),
+       ],
+      ),
+     ),
+    const SizedBox(height: 9),
+    GestureDetector(
+     onTap: _toggleAmbientMusic,
+     onLongPress: () => setState(() => _musicVolumePanelOpen = !_musicVolumePanelOpen),
+     child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 52, height: 52,
+      decoration: BoxDecoration(
+       shape: BoxShape.circle,
+       gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: _musicEnabled
+         ? [const Color(0xFFE7C574), const Color(0xFF9B7430)]
+         : [const Color(0xFF34302A), const Color(0xFF171717)],
+       ),
+       border: Border.all(color: gold.withOpacity(_musicEnabled ? .95 : .55), width: 1.2),
+       boxShadow: [BoxShadow(color: gold.withOpacity(_musicEnabled ? .24 : .08), blurRadius: 13, offset: const Offset(0, 4))],
+      ),
+      child: Icon(_musicEnabled ? Icons.music_note_rounded : Icons.music_note_outlined,
+       color: _musicEnabled ? bg : gold, size: 27),
+     ),
+    ),
+   ],
+  );
+ }
+
  Widget dashboard()=>ListView(padding:const EdgeInsets.all(18),children:[
  Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:gold.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.28))),child:Row(children:[const Icon(Icons.touch_app_rounded,color:gold,size:17),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('ارتباط و پشتیبانی',style:TextStyle(color:muted,fontSize:10))])),const Icon(Icons.chevron_left_rounded,color:gold,size:19)])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
  Row(children:[
