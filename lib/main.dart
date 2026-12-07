@@ -1049,9 +1049,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
               if (submitting) return;
               final a = parseFaInt(amount.text);
               final n = selectedType == 'قسط' ? (parseFaInt(count.text) ?? 0) : 1;
-              if (name.text.trim().isEmpty || a == null || a <= 0 || due == null || n < 1 || n > 600) {
+              if (due == null) {
                 ScaffoldMessenger.of(c).showSnackBar(
-                  const SnackBar(content: Text('اطلاعات واردشده معتبر نیست.')),
+                  const SnackBar(content: Text('لطفاً تاریخ شروع اولین قسط یا سررسید را انتخاب کنید.')),
+                );
+                return;
+              }
+              if (name.text.trim().isEmpty || a == null || a <= 0 || n < 1 || n > 600) {
+                ScaffoldMessenger.of(c).showSnackBar(
+                  const SnackBar(content: Text('عنوان، مبلغ و تعداد اقساط را بررسی کنید.')),
                 );
                 return;
               }
