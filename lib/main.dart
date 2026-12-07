@@ -197,7 +197,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.6+16';
+const appReleaseVersion = '0.3.7+17';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -595,6 +595,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۷', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• باز شدن مستقیم تقویم شمسی هنگام انتخاب تاریخ سررسید و اولین سررسید'),
+       SizedBox(height: 8),
        Text('نسخه ۰.۳.۶', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• حفظ روز سررسید بر اساس ماه‌های شمسی'),
        SizedBox(height: 8),
@@ -766,7 +769,133 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  }
  int get paid=>activePaymentHistory.fold(0,(s,x)=>s+(x['amount'] as num).round());
  List<Map<String,dynamic>> get open=>items.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList();
- Future<DateTime?> pick(DateTime d)=>showDatePicker(context:context,initialDate:d,firstDate:DateTime(2000),lastDate:DateTime(2100),builder:(c,w)=>Theme(data:Theme.of(c).copyWith(colorScheme:const ColorScheme.dark(primary:gold,surface:panel)),child:w!));
+ Future<DateTime?> pick(DateTime initial) async {
+  const monthNames = [
+    'فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور',
+    'مهر','آبان','آذر','دی','بهمن','اسفند',
+  ];
+  final initialJalali = Jalali.fromDateTime(initial);
+  var visibleMonth = Jalali(initialJalali.year, initialJalali.month, 1);
+  return showDialog<DateTime>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, refreshCalendar) {
+        final monthStart = Jalali(visibleMonth.year, visibleMonth.month, 1);
+        final monthStartDate = monthStart.toDateTime();
+        final monthLength = monthStart.addMonths(1).toDateTime()
+            .difference(monthStartDate).inDays;
+        final leadingEmptyDays = (monthStartDate.weekday + 1) % 7;
+        final cellCount = leadingEmptyDays + monthLength;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: panel,
+            titlePadding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
+            contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            title: Row(
+              children: [
+                IconButton(
+                  tooltip: 'ماه قبل',
+                  onPressed: visibleMonth.year > 1200
+                      ? () => refreshCalendar(() => visibleMonth = visibleMonth.addMonths(-1))
+                      : null,
+                  icon: const Icon(Icons.chevron_right, color: gold),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      '${monthNames[visibleMonth.month - 1]} ${fa(visibleMonth.year.toString())}',
+                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'ماه بعد',
+                  onPressed: visibleMonth.year < 1600
+                      ? () => refreshCalendar(() => visibleMonth = visibleMonth.addMonths(1))
+                      : null,
+                  icon: const Icon(Icons.chevron_left, color: gold),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 310,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: ['ش','ی','د','س','چ','پ','ج'].map((day) =>
+                      Expanded(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(day, style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ),
+                    ).toList(),
+                  ),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: cellCount,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      childAspectRatio: 1.12,
+                    ),
+                    itemBuilder: (context, index) {
+                      if (index < leadingEmptyDays) return const SizedBox.shrink();
+                      final day = index - leadingEmptyDays + 1;
+                      final isSelected = day == initialJalali.day &&
+                          visibleMonth.year == initialJalali.year &&
+                          visibleMonth.month == initialJalali.month;
+                      final today = Jalali.now();
+                      final isToday = day == today.day &&
+                          visibleMonth.year == today.year &&
+                          visibleMonth.month == today.month;
+                      return Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Material(
+                          color: isSelected ? gold : (isToday ? gold.withOpacity(.16) : Colors.transparent),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.of(dialogContext).pop(
+                              Jalali(visibleMonth.year, visibleMonth.month, day).toDateTime(),
+                            ),
+                            child: Center(
+                              child: Text(
+                                fa(day.toString()),
+                                style: TextStyle(
+                                  color: isSelected ? Colors.black : (isToday ? gold : Colors.white),
+                                  fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('انصراف'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(Jalali.now().toDateTime()),
+                child: const Text('امروز'),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+ }
 
  Future<void> notificationSettings() async {
   var enabled=remindersEnabled;
@@ -1095,7 +1224,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
                     'bank': bank,
                     'bankTitle': name.text.trim(),
                   });
-                }
                 }
                 await save();
                 if (mounted) setState(() {});
