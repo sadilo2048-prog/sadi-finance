@@ -82,7 +82,7 @@ Future<bool> _runBackgroundCloudSync() async {
     if (title.isEmpty) {
       title = (item['title']?.toString() ?? '').replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*$'), '');
     }
-    item['caseId'] = 'legacy_' + base64Url.encode(utf8.encode(type + '|' + bank + '|' + title));
+    item['caseId'] = 'legacy_' + Uri.encodeComponent(type + '|' + bank + '|' + title);
     item['caseTitle'] = title;
     item['bankTitle'] = title;
   }
@@ -1138,7 +1138,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     final type=item['type']?.toString()??'بدهی',bank=item['bank']?.toString()??'بدون بانک';
     var title=item['bankTitle']?.toString().trim()??'';
     if(title.isEmpty){title=item['title']?.toString()??'';title=title.replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*$'),'');}
-    item['caseId']='legacy_'+base64Url.encode(utf8.encode(type+'|'+bank+'|'+title));
+    item['caseId']='legacy_'+Uri.encodeComponent(type+'|'+bank+'|'+title);
     item['caseTitle']=title;item['bankTitle']=title;
    }
   }
@@ -1980,9 +1980,3 @@ class BankInstallmentsOverview extends StatelessWidget {
 }
 
 // Parent-case identity is stored in finance_items.case_id for cross-device sync.
-), '');
-    }
-    item['caseId'] = 'legacy_' + base64Url.encode(utf8.encode(type + '|' + bank + '|' + title));
-    item['caseTitle'] = title;
-    item['bankTitle'] = title;
-  }
