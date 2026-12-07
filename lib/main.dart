@@ -198,7 +198,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.7+17';
+const appReleaseVersion = '0.3.8+18';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -597,6 +597,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۸', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• جداسازی پرونده‌های مختلف یک بانک؛ هر پرونده ستون مستقل و قابل‌تکثیر دارد'),
+       SizedBox(height: 8),
+       Text('• ویرایش جداگانه هر قسط و ویرایش کامل پرونده مادر برای همه اقساط'),
+       SizedBox(height: 8),
+       Text('• افزودن، کاهش و تنظیم تعداد اقساط از ویرایش پرونده مادر با حفظ سوابق پرداخت'),
+       SizedBox(height: 8),
+       Text('• صفحه تمام‌صفحه جزئیات هر پرونده همراه با وضعیت پرداخت، سررسیدها و نمودار تراکنش‌ها'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۳.۷', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• باز شدن مستقیم تقویم شمسی هنگام انتخاب تاریخ سررسید و اولین سررسید'),
        SizedBox(height: 8),
