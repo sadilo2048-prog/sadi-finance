@@ -80,7 +80,7 @@ Future<bool> _runBackgroundCloudSync() async {
     final bank = item['bank']?.toString() ?? 'بدون بانک';
     var title = item['bankTitle']?.toString().trim() ?? '';
     if (title.isEmpty) {
-      title = (item['title']?.toString() ?? '').replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*;
+      title = (item['title']?.toString() ?? '').replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*$'), '');
     }
     item['caseId'] = 'legacy_' + base64Url.encode(utf8.encode(type + '|' + bank + '|' + title));
     item['caseTitle'] = title;
