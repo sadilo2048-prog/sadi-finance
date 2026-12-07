@@ -1597,7 +1597,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    ]))
   ]);
  }
- Widget tile(Map<String,dynamic> x){ Widget tile(Map<String,dynamic> x){
+ Widget tile(Map<String,dynamic> x){
  final total=(x['amount'] as num).round(),p=(x['paid'] as num).round(),left=total-p,d=DateTime.parse(x['due']);
  final now=DateTime.now(),today=DateTime(now.year,now.month,now.day),due=DateTime(d.year,d.month,d.day);
  final days=due.difference(today).inDays,done=left<=0,late=!done&&days<0;
@@ -1615,7 +1615,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   ),
   child:InkWell(
    borderRadius:BorderRadius.circular(15),
-   onTap:()=>editItem(x),
+   onTap:()=>showCaseDetails(x),
    child:Container(
     decoration:BoxDecoration(
      borderRadius:BorderRadius.circular(15),
@@ -1634,8 +1634,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
      const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
      if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
-      IconButton(tooltip:'حذف پرونده',visualDensity:VisualDensity.compact,onPressed:()=>deleteItem(x),icon:const Icon(Icons.delete_outline_rounded,size:20,color:Colors.redAccent)),
-      IconButton(tooltip:'ویرایش پرونده',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
+      IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
+      IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
+      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
       if(!done)IconButton(tooltip:'ثبت پرداخت',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
@@ -1786,7 +1787,11 @@ Future<void> showBankSummary(String bank, String type) async {
    reportCard('شخصی',sumCat('شخصی')),
    reportCard('کاری',sumCat('کاری')),
    const SizedBox(height:16),
-   const Text('تفکیک مانده اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
+   const Text('پرونده‌های اقساط • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
+    ...installmentCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:bankLogo(item['bank']?.toString()??'بدون بانک',size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
+    const Text('پرونده‌های بدهی • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
+    ...debtCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:bankLogo(item['bank']?.toString()??'بدون بانک',size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
+    const Text('تفکیک مانده اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
    DonutBreakdown(values:byBank('قسط'),onSelect:(bank)=>showBankSummary(bank,'قسط')),
    const SizedBox(height:16),
    const Text('تفکیک مانده بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
