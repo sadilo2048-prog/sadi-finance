@@ -74,7 +74,19 @@ Future<bool> _runBackgroundCloudSync() async {
   }
   items.removeWhere((x) => deletedIds.contains(x['id'].toString()));
 
-  final activeItems = items
+    for (final item in items) {
+    if ((item['caseId']?.toString() ?? '').isNotEmpty) continue;
+    final type = item['type']?.toString() ?? 'بدهی';
+    final bank = item['bank']?.toString() ?? 'بدون بانک';
+    var title = item['bankTitle']?.toString().trim() ?? '';
+    if (title.isEmpty) {
+      title = (item['title']?.toString() ?? '').replaceFirst(RegExp(r'\\s*-\\s*قسط\\s+\\d+\\s+از\\s+\\d+\\s*$'), '');
+    }
+    item['caseId'] = 'legacy_' + base64Url.encode(utf8.encode(type + '|' + bank + '|' + title));
+    item['caseTitle'] = title;
+    item['bankTitle'] = title;
+  }
+final activeItems = items
       .where((x) => !deletedIds.contains(x['id'].toString()))
       .toList();
   if (activeItems.isNotEmpty) {
@@ -89,6 +101,7 @@ Future<bool> _runBackgroundCloudSync() async {
       'category': (x['category'] ?? 'شخصی').toString(),
       'bank': (x['bank'] ?? 'بدون بانک').toString(),
       'case_id': (x['caseId'] ?? '').toString(),
+      'case_title': (x['caseTitle'] ?? x['bankTitle'] ?? '').toString(),
     }).toList();
     await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
   }
@@ -132,7 +145,7 @@ Future<bool> _runBackgroundCloudSync() async {
         'id': id, 'title': r['title'], 'type': r['item_type'],
         'amount': r['amount'], 'paid': r['paid'],
         'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
-        'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک', 'caseId': (r['case_id'] ?? '').toString(),
+        'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک', 'caseId': (r['case_id'] ?? '').toString(), 'caseTitle': (r['case_title'] ?? '').toString(),
       });
     }
   }
@@ -422,6 +435,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
 
    var sentItems = 0;
    var sentPayments = 0;
+   _ensureCaseIds();
    final activeItems=items.where((x)=>!deletedItemIds.contains(x['id'].toString())).toList();
    if (activeItems.isNotEmpty) {
     final rows = activeItems.map((x) => <String, dynamic>{
@@ -431,6 +445,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
      'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
      'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
       'case_id': (x['caseId'] ?? '').toString(),
+      'case_title': (x['caseTitle'] ?? x['bankTitle'] ?? '').toString(),
     }).toList();
     await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
     sentItems = rows.length;
@@ -1141,7 +1156,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   List<Map<String,dynamic>> _casesForType(String type) {
    _ensureCaseIds();final seen=<String>{},result=<Map<String,dynamic>>[];
    for(final item in items.where((x)=>x['type']==type)){final id=item['caseId']?.toString()??'';if(id.isNotEmpty&&seen.add(id))result.add(item);}
-   result.sort((a,b){final bank=(a['bank']?.toString()??'').compareTo(b['bank']?.toString()??'');return bank!=0?bank:_caseTitle(a).compareTo(_caseTitle(b));});
+   final bankOrder=_orderedBanks(type);
+   result.sort((a,b){final ai=bankOrder.indexOf(a['bank']?.toString()??'بدون بانک'),bi=bankOrder.indexOf(b['bank']?.toString()??'بدون بانک');if(ai!=bi)return ai.compareTo(bi);return _caseTitle(a).compareTo(_caseTitle(b));});
    return result;
   }
   List<Map<String,dynamic>> get installmentCases=>_casesForType('قسط');
@@ -1543,9 +1559,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    ListTile(leading:const Icon(Icons.edit,color:gold),title:const Text('ویرایش کامل پرونده مادر'),onTap:()=>Navigator.pop(c,'edit')),
    ListTile(leading:const Icon(Icons.drive_file_rename_outline,color:gold),title:const Text('تغییر عنوان پرونده'),onTap:()=>Navigator.pop(c,'rename')),
    ListTile(leading:const Icon(Icons.analytics_outlined,color:gold),title:const Text('مشاهده جزئیات و نمودارها'),onTap:()=>Navigator.pop(c,'details')),
+   ListTile(leading:const Icon(Icons.swap_vert,color:gold),title:const Text('تغییر ترتیب بانک‌ها'),onTap:()=>Navigator.pop(c,'reorder')),
    ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('حذف کامل این پرونده'),onTap:()=>Navigator.pop(c,'delete'))
   ])));
-  if(action=='edit'){await editCase(first);return;}if(action=='details'){await showCaseDetails(first);return;}
+  if(action=='edit'){await editCase(first);return;}if(action=='details'){await showCaseDetails(first);return;}if(action=='reorder'){await _editBankOrder(type);return;}
   if(action=='rename'){
    final ctrl=TextEditingController(text:_caseTitle(first));
    final nextName=await showDialog<String>(context:context,builder:(c)=>AlertDialog(backgroundColor:panel,title:const Text('تغییر عنوان پرونده'),content:TextField(controller:ctrl,decoration:const InputDecoration(labelText:'عنوان نمایشی جدید')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,ctrl.text.trim()),child:const Text('ذخیره'))]));
