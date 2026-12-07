@@ -1961,3 +1961,5 @@ class BankInstallmentsOverview extends StatelessWidget {
   ]))));
  }
 }
+
+// Parent-case identity is stored in finance_items.case_id for cross-device sync.
