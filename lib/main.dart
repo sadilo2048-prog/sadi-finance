@@ -197,7 +197,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.3.4+14';
+const appReleaseVersion = '0.3.5+15';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -595,6 +595,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۳.۵', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       SizedBox(height: 8),
+       Text('• انتقال خودکار قسط‌های تسویه‌شده به انتهای فهرست اقساط'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۳.۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        SizedBox(height: 8),
        Text('• اجباری‌شدن انتخاب تاریخ اولین قسط هنگام ثبت اقساط و بدهی‌ها'),
@@ -1286,7 +1290,13 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final available=installmentBanks;
   if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بانک‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز قسطی برای هیچ بانکی ثبت نشده است.\nبا ثبت اولین قسط، پرونده آن بانک اینجا ساخته می‌شود.')]);
   final selected=available.contains(selectedInstallmentBank)?selectedInstallmentBank!:available.first;
-  final bankItems=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==selected).toList()..sort((a,b)=>DateTime.parse(a['due']).compareTo(DateTime.parse(b['due'])));
+  final bankItems=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==selected).toList()
+   ..sort((a,b){
+    final aDone=(a['paid'] as num).round()>=(a['amount'] as num).round();
+    final bDone=(b['paid'] as num).round()>=(b['amount'] as num).round();
+    if(aDone!=bDone)return aDone?1:-1;
+    return DateTime.parse(a['due']).compareTo(DateTime.parse(b['due']));
+   });
   final ids=bankItems.map((x)=>x['id']?.toString()??'').toSet();
   final payments=history.where((h)=>ids.contains(h['id']?.toString())).toList();
   final total=bankItems.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
