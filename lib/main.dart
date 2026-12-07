@@ -703,7 +703,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  Future<void> load()async{
   final p=await SharedPreferences.getInstance();
   remindersEnabled=p.getBool('sf_reminders_enabled')??true;
-  _musicVolume=(p.getDouble('sf_ambient_music_volume')??0.10).clamp(0.0,1.0);
+  _musicVolume=(p.getDouble('sf_ambient_music_volume')??0.10).clamp(0.0,1.0).toDouble();
   installmentBankOrder=p.getStringList('sf_installment_bank_order')??<String>[];
   debtBankOrder=p.getStringList('sf_debt_bank_order')??<String>[];
   reminderHour=p.getInt('sf_reminder_hour')??9;
@@ -1225,14 +1225,14 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   for (var i = 0; i < samples; i++) {
    final time = i / sampleRate;
    final chord = chords[(time ~/ 3) % chords.length];
-   final edge = math.min(1.0, math.min(time / .65, (seconds - time) / .65));
+   final edge = math.min(1.0, math.min(time / .65, (seconds - time) / .65)).toDouble();
    final swell = .82 + .18 * math.sin(2 * math.pi * time / 8);
    var sample = 0.0;
    for (var n = 0; n < chord.length; n++) {
     sample += math.sin(2 * math.pi * chord[n] * time + n * .17) * (.075 / (1 + n * .12));
    }
    sample *= edge * swell * .42;
-   final pcm = (sample * 32767).round().clamp(-32768, 32767);
+   final pcm = (sample * 32767).round().clamp(-32768, 32767).toInt();
    header.setInt16(44 + i * 2, pcm, Endian.little);
   }
   return bytes;
