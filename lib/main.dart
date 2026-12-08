@@ -335,6 +335,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  final AudioPlayer _musicPlayer=AudioPlayer();
  bool musicEnabled=false;
  double musicVolume=0.18;
+ int _musicFadeToken=0;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
 
  Future<void> signInWithGoogle() async {
@@ -544,12 +545,14 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
   if(state==AppLifecycleState.paused && _cloudChangesPending){
    _autoSyncTimer?.cancel();
    _autoSyncTimer=null;
    unawaited(scheduleSadiFinanceBackgroundSync());
   }
   if(state==AppLifecycleState.resumed){
+   if(musicEnabled)unawaited(_musicPlayer.resume());
    unawaited(_refreshBackgroundSyncState());
   }
  }
@@ -594,8 +597,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    final encoded=await rootBundle.loadString('assets/audio/sadi_ambient.ogg.b64');
    final bytes=base64Decode(encoded.trim());
    await _musicPlayer.setReleaseMode(ReleaseMode.loop);
-   await _musicPlayer.setVolume(musicVolume);
+   await _musicPlayer.setVolume(0);
    await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/ogg'));
+   await _fadeMusic(0,musicVolume);
   } catch(error) {
    musicEnabled=false;
    final prefs=await SharedPreferences.getInstance();
@@ -604,12 +608,21 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    if(mounted)setState((){});
   }
  }
+ Future<void> _fadeMusic(double from,double to) async {
+  final token=++_musicFadeToken;
+  for(var step=1;step<=8;step++){
+   if(token!=_musicFadeToken)return;
+   final value=(from+(to-from)*step/8).clamp(0.0,1.0).toDouble();
+   await _musicPlayer.setVolume(value);
+   await Future<void>.delayed(const Duration(milliseconds:35));
+  }
+ }
  Future<void> _toggleMusic() async {
   final next=!musicEnabled;
   setState(()=>musicEnabled=next);
   final prefs=await SharedPreferences.getInstance();
   await prefs.setBool('sf_music_enabled',next);
-  if(next){await _startMusic();}else{await _musicPlayer.pause();}
+  if(next){await _startMusic();}else{await _fadeMusic(musicVolume,0);await _musicPlayer.pause();await _musicPlayer.setVolume(musicVolume);}
  }
  Future<void> _showMusicVolumeControl() async {
   var value=musicVolume;
