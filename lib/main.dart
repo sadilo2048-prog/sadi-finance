@@ -1912,7 +1912,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   }
  }
  Future<void> _openInstallmentBanksOverview() async {
-  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_openCaseFromChart(caseId,'قسط');});})));
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,debtCases:debtCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId,type){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_openCaseFromChart(caseId,type);});})));
  }
  Widget bankDebtListing(){
   final available=debtCases;if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بدهی‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز بدهی بانکی ثبت نشده است.')]);
@@ -2417,9 +2417,6 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
  String _title(Map<String,dynamic> item){
   final value=(item['caseTitle']??item['bankTitle']??item['title']??'پرونده').toString().trim();
   return value.replaceFirst(RegExp(r'\\s*-\\s*قسط\\s+\\d+\\s+از\\s+\\d+\\s*$'),'');
- }
- Widget _brickTab({required bool selected,required IconData icon,required String title,required VoidCallback onTap}){
-  return Expanded(child,);
  }
  @override Widget build(BuildContext context){
   final currentCases=cases;
