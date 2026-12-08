@@ -185,7 +185,7 @@ class _SadiAiScreenState extends State<SadiAiScreen> {
       );
       final data = Map<String, dynamic>.from(response.data as Map);
       final answer = data['answer']?.toString().trim() ?? '';
-      if (answer.isEmpty) throw Exception(_friendlyError(data['error']?.toString()));
+      if (answer.isEmpty) throw Exception(_friendlyError(data['error']?.toString() ?? ''));
       if (!mounted) return;
       setState(() => _messages.add({'role': 'assistant', 'content': answer}));
       await _saveLocalState();
