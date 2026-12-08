@@ -42,6 +42,24 @@ class FinanceDashboardMetrics {
   static int _remaining(Map<String, dynamic> item) =>
       (_number(item['amount']) - _number(item['paid'])).clamp(0, 1 << 60).toInt();
 
+  static List<Map<String, dynamic>> upcomingOpenItems({
+    required List<Map<String, dynamic>> items,
+    required DateTime today,
+    int days = 3,
+  }) {
+    final start = DateTime(today.year, today.month, today.day);
+    final end = start.add(Duration(days: days));
+    final result = items.where((item) {
+      if (_remaining(item) <= 0) return false;
+      final due = _date(item['due']);
+      if (due == null) return false;
+      final day = DateTime(due.year, due.month, due.day);
+      return !day.isBefore(start) && !day.isAfter(end);
+    }).toList();
+    result.sort((a, b) => _date(a['due'])!.compareTo(_date(b['due'])!));
+    return result;
+  }
+
   factory FinanceDashboardMetrics.calculate({
     required List<Map<String, dynamic>> items,
     required List<Map<String, dynamic>> paymentHistory,
@@ -70,9 +88,14 @@ class FinanceDashboardMetrics {
       return !day.isBefore(monthStartDate) && day.isBefore(nextMonthDate);
     }).toList();
 
+    final normalizedToday = DateTime(today.year, today.month, today.day);
     final datedOpenItems = openItems
         .map((item) => (item: item, due: _date(item['due'])))
-        .where((entry) => entry.due != null)
+        .where((entry) {
+          if (entry.due == null) return false;
+          final day = DateTime(entry.due!.year, entry.due!.month, entry.due!.day);
+          return !day.isBefore(normalizedToday);
+        })
         .toList()
       ..sort((a, b) {
         final dateCompare = a.due!.compareTo(b.due!);
@@ -96,7 +119,6 @@ class FinanceDashboardMetrics {
             .first;
 
     final nearestEntry = datedOpenItems.isEmpty ? null : datedOpenItems.first;
-    final normalizedToday = DateTime(today.year, today.month, today.day);
     final nearestDay = nearestEntry?.due == null
         ? null
         : DateTime(nearestEntry!.due!.year, nearestEntry.due!.month, nearestEntry.due!.day);
