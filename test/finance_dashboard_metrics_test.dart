@@ -33,10 +33,25 @@ void main() {
       expect(metrics.paidTotal, 1800);
       expect(metrics.currentMonthInstallmentRemaining, 800);
       expect(metrics.currentMonthInstallmentCount, 1);
-      expect(metrics.nearestDueItem?['id'], 'c');
-      expect(metrics.nearestDueIsOverdue, isTrue);
+      expect(metrics.nearestDueItem?['id'], 'a');
+      expect(metrics.nearestDueIsOverdue, isFalse);
       expect(metrics.largestCommitmentItem?['id'], 'b');
       expect(metrics.largestCommitmentRemaining, 1500);
+    });
+
+
+    test('lists only unpaid items due today through the next three days', () {
+      final rows = FinanceDashboardMetrics.upcomingOpenItems(
+        items: [
+          {'id': 'late', 'amount': 100, 'paid': 0, 'due': '2026-12-07T00:00:00.000'},
+          {'id': 'today', 'amount': 100, 'paid': 0, 'due': '2026-12-08T00:00:00.000'},
+          {'id': 'three-days', 'amount': 100, 'paid': 0, 'due': '2026-12-11T00:00:00.000'},
+          {'id': 'four-days', 'amount': 100, 'paid': 0, 'due': '2026-12-12T00:00:00.000'},
+          {'id': 'paid', 'amount': 100, 'paid': 100, 'due': '2026-12-09T00:00:00.000'},
+        ],
+        today: today,
+      );
+      expect(rows.map((row) => row['id']).toList(), ['today', 'three-days']);
     });
 
     test('returns empty-safe metrics when there are no open records', () {
@@ -63,7 +78,7 @@ void main() {
     });
   });
 
-  testWidgets('renders monthly installments, overdue nearest due and largest commitment', (tester) async {
+  testWidgets('renders monthly installments, next future due and largest commitment', (tester) async {
     final metrics = FinanceDashboardMetrics.calculate(
       items: [
         {'id': 'a', 'title': 'قسط ماه جاری', 'type': 'قسط', 'amount': 1000, 'paid': 200, 'due': '2026-12-10T00:00:00.000'},
@@ -92,8 +107,8 @@ void main() {
     expect(find.text('اقساط ماه جاری'), findsOneWidget);
     expect(find.text('800 تومان'), findsOneWidget);
     expect(find.text('۱ قسط باز'), findsOneWidget);
-    expect(find.text('بدهی فروشگاه'), findsOneWidget);
-    expect(find.text('۱۴۰۵/۰۹/۰۵ • عقب‌افتاده'), findsOneWidget);
+    expect(find.text('قسط ماه جاری'), findsOneWidget);
+    expect(find.text('۱۴۰۵/۰۹/۰۵ • سررسید بعدی'), findsOneWidget);
     expect(find.text('قسط خودرو'), findsOneWidget);
     expect(find.text('1500 تومان'), findsOneWidget);
   });
