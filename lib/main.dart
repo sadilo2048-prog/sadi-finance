@@ -1639,7 +1639,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    )),
   );
  }
-  List<ThirdOverdueRisk> get thirdOverdueRisks=>calculateThirdOverdueRisks(items:items,today:DateTime.now());
+  List<ThirdOverdueRisk> get thirdOverdueRisks { _ensureCaseIds(); return calculateThirdOverdueRisks(items:items,today:DateTime.now()); }
  Future<void> _showThirdOverdueRiskIfNeeded() async {
   if(_riskDialogShown||!mounted)return;
   final risks=thirdOverdueRisks;
