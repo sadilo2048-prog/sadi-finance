@@ -1055,10 +1055,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   try {
    final data = <String, dynamic>{
     'app': 'sadi_finance',
-    'backupVersion': 2,
+    'backupVersion': 3,
     'exportedAt': DateTime.now().toIso8601String(),
     'items': items,
     'history': history,
+    'sections': financeSections.map((section)=>section.toJson()).toList(),
     'deletedItemIds': deletedItemIds.toList(),
     'settings': {
      'remindersEnabled': remindersEnabled,
@@ -1098,7 +1099,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    final decoded = jsonDecode(utf8.decode(bytes));
    if (decoded is! Map<String, dynamic> ||
        decoded['app'] != 'sadi_finance' ||
-       ![1, 2].contains(decoded['backupVersion']) ||
+       ![1, 2, 3].contains(decoded['backupVersion']) ||
        decoded['items'] is! List ||
        decoded['history'] is! List) {
     throw const FormatException('ساختار فایل پشتیبان معتبر نیست.');
@@ -1141,6 +1142,30 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
        : Set<String>.from(deletedItemIds);
    restoredItems.removeWhere((item) => restoredDeletedIds.contains(item['id'].toString()));
 
+   final restoredSections=<FinanceSection>[];
+   if(decoded['sections'] is List){
+    final sectionIds=<String>{};
+    final sectionNames=<String>{};
+    final rawSections=decoded['sections'] as List;
+    if(rawSections.length>100)throw const FormatException('تعداد بخش‌های فایل پشتیبان بیش از حد مجاز است.');
+    for(final raw in rawSections){
+     if(raw is! Map)throw const FormatException('ساختار یکی از بخش‌های مالی نامعتبر است.');
+     final section=FinanceSection.fromJson(Map<String,dynamic>.from(raw));
+     if(!sectionIds.add(section.id) || !sectionNames.add(section.name.trim().toLowerCase())){
+      throw const FormatException('بخش‌های تکراری در فایل پشتیبان وجود دارد.');
+     }
+     restoredSections.add(section);
+    }
+   }
+   if(restoredSections.isEmpty)restoredSections.addAll(financeSections);
+   final restoredSectionNames=restoredSections.map((section)=>section.name).toSet();
+   for(final item in restoredItems){
+    final category=(item['category']??'شخصی').toString().trim();
+    if(category.isNotEmpty && restoredSectionNames.add(category)){
+     restoredSections.add(FinanceSection(id:'legacy_${category.codeUnits.join('_')}',name:category,iconKey:'folder'));
+    }
+   }
+
    final settings = decoded['settings'] is Map
        ? Map<String, dynamic>.from(decoded['settings'] as Map)
        : <String, dynamic>{};
@@ -1179,13 +1204,49 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    );
    if (confirmed != true || !mounted) return;
 
-   items = restoredItems;
-   history = restoredHistory;
-   deletedItemIds = restoredDeletedIds;
-   remindersEnabled = enabled;
-   reminderHour = hour;
-   reminderMinute = minute;
-   await save(); // Local-first save also queues the existing cloud sync safely.
+   final originalItems=items;
+   final originalHistory=history;
+   final originalDeletedIds=deletedItemIds;
+   final originalSections=financeSections;
+   final originalRemindersEnabled=remindersEnabled;
+   final originalReminderHour=reminderHour;
+   final originalReminderMinute=reminderMinute;
+   final prefs=await SharedPreferences.getInstance();
+   final originalSectionsJson=prefs.getString('sf_finance_sections_v1');
+   try{
+    await prefs.setString('sf_finance_sections_v1',jsonEncode(restoredSections.map((section)=>section.toJson()).toList()));
+    items = restoredItems;
+    history = restoredHistory;
+    deletedItemIds = restoredDeletedIds;
+    financeSections = restoredSections;
+    remindersEnabled = enabled;
+    reminderHour = hour;
+    reminderMinute = minute;
+    await prefs.setBool('sf_reminders_enabled',enabled);
+    await prefs.setInt('sf_reminder_hour',hour);
+    await prefs.setInt('sf_reminder_minute',minute);
+    await save(); // Local-first save also queues the existing cloud sync safely.
+    await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
+   }catch(error){
+    items=originalItems;
+    history=originalHistory;
+    deletedItemIds=originalDeletedIds;
+    financeSections=originalSections;
+    remindersEnabled=originalRemindersEnabled;
+    reminderHour=originalReminderHour;
+    reminderMinute=originalReminderMinute;
+    try{
+     await prefs.setString('sf_items',jsonEncode(originalItems));
+     await prefs.setString('sf_history',jsonEncode(originalHistory));
+     await prefs.setStringList('sf_deleted_item_ids',originalDeletedIds.toList());
+     if(originalSectionsJson==null){await prefs.remove('sf_finance_sections_v1');}
+     else{await prefs.setString('sf_finance_sections_v1',originalSectionsJson);}
+     await prefs.setBool('sf_reminders_enabled',originalRemindersEnabled);
+     await prefs.setInt('sf_reminder_hour',originalReminderHour);
+     await prefs.setInt('sf_reminder_minute',originalReminderMinute);
+    }catch(_){}
+    rethrow;
+   }
    if (mounted) {
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
