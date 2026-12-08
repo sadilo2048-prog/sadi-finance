@@ -38,6 +38,8 @@ jobs:
         run: flutter test test/finance_dashboard_metrics_test.dart
       - name: Run finance section model tests
         run: flutter test test/finance_section_test.dart
+      - name: Run finance section manager tests
+        run: flutter test test/finance_sections_manager_test.dart
       - name: Run Flutter tests
         run: flutter test
       - name: Analyze
