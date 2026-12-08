@@ -224,6 +224,7 @@ Future<bool> _runBackgroundCloudSync() async {
   }
 
   items = mergedItems.values.toList();
+  _ensureParentCaseIds(items);
   history = mergedPayments.values.toList()
     ..sort((a, b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
 
@@ -574,6 +575,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String()});
    }
    items = mergedItems.values.toList();
+  _ensureParentCaseIds(items);
    history = mergedPayments.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
    final prefs = await SharedPreferences.getInstance();
    await prefs.setString('sf_items', jsonEncode(items));
