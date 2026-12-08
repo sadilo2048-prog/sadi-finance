@@ -37,7 +37,7 @@ void main() {
     test('answers balance and priority questions in Persian', () {
       expect(engine.answer('مانده کل بدهی من چقدر است؟'), contains('۱.۳۰۰.۰۰۰'));
       expect(engine.answer('کدام را اول پرداخت کنم؟'), contains('بدهی فروشگاه'));
-      expect(engine.answer('کدام موارد تأخیر دارند؟'), contains('۱ مورد'));
+      expect(engine.answer('کدام موارد تأخیر دارند؟'), contains('تعداد موارد دارای تأخیر: ۱'));
     });
 
     test('monthly payment totals use payment history dates', () {
