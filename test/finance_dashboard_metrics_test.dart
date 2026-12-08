@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:sadi_finance/finance_dashboard_metrics.dart';
+import 'package:sadi_finance/finance_dashboard_summary.dart';
 
 void main() {
   group('FinanceDashboardMetrics', () {
@@ -30,6 +32,7 @@ void main() {
       expect(metrics.remainingBalance, 2800);
       expect(metrics.paidTotal, 1800);
       expect(metrics.currentMonthInstallmentRemaining, 800);
+      expect(metrics.currentMonthInstallmentCount, 1);
       expect(metrics.nearestDueItem?['id'], 'c');
       expect(metrics.nearestDueIsOverdue, isTrue);
       expect(metrics.largestCommitmentItem?['id'], 'b');
@@ -58,5 +61,40 @@ void main() {
       expect(metrics.largestCommitmentRemaining, 0);
       expect(metrics.nearestDueIsOverdue, isFalse);
     });
+  });
+
+  testWidgets('renders monthly installments, overdue nearest due and largest commitment', (tester) async {
+    final metrics = FinanceDashboardMetrics.calculate(
+      items: [
+        {'id': 'a', 'title': 'قسط ماه جاری', 'type': 'قسط', 'amount': 1000, 'paid': 200, 'due': '2026-12-10T00:00:00.000'},
+        {'id': 'b', 'title': 'قسط خودرو', 'type': 'قسط', 'amount': 2000, 'paid': 500, 'due': '2027-01-01T00:00:00.000'},
+        {'id': 'c', 'title': 'بدهی فروشگاه', 'type': 'بدهی', 'amount': 600, 'paid': 100, 'due': '2026-12-05T00:00:00.000'},
+      ],
+      paymentHistory: const [],
+      monthStart: DateTime(2026, 12, 1),
+      nextMonthStart: DateTime(2027, 1, 1),
+      today: DateTime(2026, 12, 8),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: FinanceDashboardSummary(
+            metrics: metrics,
+            formatMoney: (value) => '${value.toInt()} تومان',
+            formatDate: (_) => '۱۴۰۵/۰۹/۰۵',
+            formatDigits: (value) => value.replaceAll('1', '۱'),
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('اقساط ماه جاری'), findsOneWidget);
+    expect(find.text('۸۰۰ تومان'), findsOneWidget);
+    expect(find.text('۱ قسط باز'), findsOneWidget);
+    expect(find.text('بدهی فروشگاه'), findsOneWidget);
+    expect(find.text('۱۴۰۵/۰۹/۰۵ • عقب‌افتاده'), findsOneWidget);
+    expect(find.text('قسط خودرو'), findsOneWidget);
+    expect(find.text('۱۵۰۰ تومان'), findsOneWidget);
   });
 }
