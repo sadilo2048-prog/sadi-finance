@@ -1839,6 +1839,16 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    ]))),_thirdOverdueRiskBanner()])
   )));
  }
+ Future<void> _openCaseFromChart(String caseId,String type) async {
+  _ensureCaseIds();
+  final candidates=type=='قسط'?installmentCases:debtCases;
+  final matches=candidates.where((item)=>item['caseId']?.toString()==caseId).toList();
+  if(matches.isEmpty){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('پرونده مربوط به این نمودار پیدا نشد.')));
+   return;
+  }
+  await showCaseDetails(matches.first);
+ }
  Future<void> _showBankTabMenu(String caseId,String type) async {
   final group=_caseItems(caseId);if(group.isEmpty)return;final first=group.first;
   final action=await showModalBottomSheet<String>(context:context,backgroundColor:panel,builder:(c)=>SafeArea(child:Wrap(children:[
@@ -1860,7 +1870,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   }
  }
  Future<void> _openInstallmentBanksOverview() async {
-  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId){final found=installmentCases.where((x)=>x['caseId'].toString()==caseId);Navigator.pop(context);if(found.isNotEmpty)WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)showCaseDetails(found.first);});})));
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_openCaseFromChart(caseId,'قسط');});})));
  }
  Widget bankDebtListing(){
   final available=debtCases;if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بدهی‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز بدهی بانکی ثبت نشده است.')]);
@@ -1904,7 +1914,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:gold.withOpacity(.38)),boxShadow:[BoxShadow(color:gold.withOpacity(.08),blurRadius:15,offset:const Offset(0,5))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[caseBankLogo(bank,_caseTitle(selected),size:42),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),Text(bank,style:const TextStyle(color:muted,fontSize:10))])),Text(fa(bankItems.length.toString())+' قسط',style:const TextStyle(color:gold,fontSize:11))]),
       const SizedBox(height:14),Row(children:[bankMetric('مجموع اقساط',total),const SizedBox(width:6),bankMetric('پرداخت‌شده',paidAmount),const SizedBox(width:6),bankMetric('مانده',left)]),
-      const SizedBox(height:12),Row(children:[const Icon(Icons.bar_chart_rounded,color:gold,size:17),const SizedBox(width:6),const Text('نمودار میله‌ای اقساط این پرونده',style:TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.bold))]),const SizedBox(height:6),MiniInstallmentBars(items:bankItems,onTap:()=>showCaseDetails(selected)),
+      const SizedBox(height:12),Row(children:[const Icon(Icons.bar_chart_rounded,color:gold,size:17),const SizedBox(width:6),const Text('نمودار میله‌ای اقساط این پرونده',style:TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.bold))]),const SizedBox(height:6),MiniInstallmentBars(items:bankItems,onTap:()=>_openCaseFromChart(caseId,'قسط')),
       const SizedBox(height:9),Row(children:[const Icon(Icons.pending_actions,color:gold,size:15),const SizedBox(width:5),Text(fa(openCount.toString())+' قسط باز',style:const TextStyle(color:Colors.white70,fontSize:11)),const Spacer(),Text(fa(payments.length.toString())+' تراکنش',style:const TextStyle(color:muted,fontSize:10))]),
       Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده')))
      ])),
@@ -2135,10 +2145,10 @@ Future<void> showBankSummary(String bank, String type) async {
     const Text('پرونده‌های بدهی • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
     ...debtCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:caseBankLogo(item['bank']?.toString()??'بدون بانک',_caseTitle(item),size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
     const Text('تفکیک مانده هر پرونده اقساط • بدون ادغام بانک‌ها',style:TextStyle(fontWeight:FontWeight.bold)),
-   DonutBreakdown(values:byCase('قسط'),labels:caseLabels('قسط'),colors:caseColors('قسط'),onSelect:(caseId){final found=installmentCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
+   DonutBreakdown(values:byCase('قسط'),labels:caseLabels('قسط'),colors:caseColors('قسط'),onSelect:(caseId)=>_openCaseFromChart(caseId,'قسط')),
    const SizedBox(height:16),
    const Text('تفکیک مانده هر پرونده بدهی • بدون ادغام نام‌ها',style:TextStyle(fontWeight:FontWeight.bold)),
-   DonutBreakdown(values:byCase('بدهی'),labels:caseLabels('بدهی'),colors:caseColors('بدهی'),onSelect:(caseId){final found=debtCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
+   DonutBreakdown(values:byCase('بدهی'),labels:caseLabels('بدهی'),colors:caseColors('بدهی'),onSelect:(caseId)=>_openCaseFromChart(caseId,'بدهی')),
    const SizedBox(height:12),
    Row(children:[const Expanded(child:Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Text('${fa(payments.length.toString())} مورد',style:const TextStyle(color:muted,fontSize:10))]),
    if(payments.isEmpty)empty('در این بازه پرداختی ثبت نشده است.'),
