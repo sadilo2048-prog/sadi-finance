@@ -2434,7 +2434,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     const SizedBox(height:18),
     Text('نمودار میله‌ای مانده همه پرونده‌های $groupLabel • لمس هر میله برای جزئیات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.bold)),
     const SizedBox(height:8),
-    if(currentCases.isEmpty)empty('هنوز پرونده‌ای ثبت نشده است.') else SizedBox(height:142,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:currentCases.map((item){
+    if(currentCases.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:28),child:Center(child:Text('هنوز پرونده‌ای ثبت نشده است.',style:TextStyle(color:Colors.white70)))) else SizedBox(height:142,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:currentCases.map((item){
      final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),amount=_remaining(id),due=_nextDue(id),now=DateTime.now();
      final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
      final barColor=due==null?Colors.grey:Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??widget.bankColor(bank);
