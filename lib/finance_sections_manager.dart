@@ -40,94 +40,13 @@ class _FinanceSectionsManagerState extends State<FinanceSectionsManager> {
 
   Future<void> _editSection([int? index]) async {
     final current = index == null ? null : _sections[index];
-    final controller = TextEditingController(text: current?.name ?? '');
-    var iconKey = current?.iconKey ?? 'category';
-
     final result = await showDialog<FinanceSection>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, refresh) => AlertDialog(
-          backgroundColor: _sectionPanel,
-          title: Text(current == null ? 'افزودن بخش مالی' : 'ویرایش بخش مالی'),
-          content: SizedBox(
-            width: 340,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    key: const ValueKey('finance-section-name'),
-                    controller: controller,
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'نام بخش'),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('انتخاب نماد', style: TextStyle(fontSize: 12, color: _sectionGold)),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: financeSectionIconCatalog.entries.map((entry) {
-                      final selected = iconKey == entry.key;
-                      return InkWell(
-                        key: ValueKey('finance-section-icon-${entry.key}'),
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => refresh(() => iconKey = entry.key),
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: selected ? _sectionGold.withOpacity(.16) : Colors.white.withOpacity(.035),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: selected ? _sectionGold : Colors.white12),
-                          ),
-                          child: Icon(entry.value, color: selected ? _sectionGold : Colors.white70, size: 21),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('انصراف')),
-            FilledButton(
-              key: const ValueKey('confirm-finance-section'),
-              onPressed: () {
-                final name = controller.text.trim();
-                if (name.isEmpty) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(content: Text('نام بخش را وارد کنید.')),
-                  );
-                  return;
-                }
-                final duplicate = _sections.any((section) =>
-                    section.id != current?.id && section.name.trim().toLowerCase() == name.toLowerCase());
-                if (duplicate) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(content: Text('این نام قبلاً استفاده شده است.')),
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  FinanceSection(
-                    id: current?.id ?? 'custom_${DateTime.now().microsecondsSinceEpoch}',
-                    name: name,
-                    iconKey: iconKey,
-                  ),
-                );
-              },
-              child: const Text('تأیید'),
-            ),
-          ],
-        ),
+      builder: (_) => _FinanceSectionEditorDialog(
+        current: current,
+        existingSections: _sections,
       ),
     );
-    controller.dispose();
-
     if (result == null || !mounted) return;
     setState(() {
       if (index == null) {
@@ -224,6 +143,121 @@ class _FinanceSectionsManagerState extends State<FinanceSectionsManager> {
           child: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('ذخیره'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FinanceSectionEditorDialog extends StatefulWidget {
+  const _FinanceSectionEditorDialog({
+    required this.current,
+    required this.existingSections,
+  });
+
+  final FinanceSection? current;
+  final List<FinanceSection> existingSections;
+
+  @override
+  State<_FinanceSectionEditorDialog> createState() => _FinanceSectionEditorDialogState();
+}
+
+class _FinanceSectionEditorDialogState extends State<_FinanceSectionEditorDialog> {
+  late final TextEditingController _controller;
+  late String _iconKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.current?.name ?? '');
+    _iconKey = widget.current?.iconKey ?? 'category';
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('نام بخش را وارد کنید.')),
+      );
+      return;
+    }
+    final duplicate = widget.existingSections.any((section) =>
+        section.id != widget.current?.id && section.name.trim().toLowerCase() == name.toLowerCase());
+    if (duplicate) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('این نام قبلاً استفاده شده است.')),
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      FinanceSection(
+        id: widget.current?.id ?? 'custom_${DateTime.now().microsecondsSinceEpoch}',
+        name: name,
+        iconKey: _iconKey,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: _sectionPanel,
+      title: Text(widget.current == null ? 'افزودن بخش مالی' : 'ویرایش بخش مالی'),
+      content: SizedBox(
+        width: 340,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                key: const ValueKey('finance-section-name'),
+                controller: _controller,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'نام بخش'),
+              ),
+              const SizedBox(height: 16),
+              const Text('انتخاب نماد', style: TextStyle(fontSize: 12, color: _sectionGold)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: financeSectionIconCatalog.entries.map((entry) {
+                  final selected = _iconKey == entry.key;
+                  return InkWell(
+                    key: ValueKey('finance-section-icon-${entry.key}'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _iconKey = entry.key),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: selected ? _sectionGold.withOpacity(.16) : Colors.white.withOpacity(.035),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: selected ? _sectionGold : Colors.white12),
+                      ),
+                      child: Icon(entry.value, color: selected ? _sectionGold : Colors.white70, size: 21),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+        FilledButton(
+          key: const ValueKey('confirm-finance-section'),
+          onPressed: _confirm,
+          child: const Text('تأیید'),
         ),
       ],
     );
