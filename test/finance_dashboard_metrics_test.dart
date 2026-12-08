@@ -10,7 +10,7 @@ void main() {
     test('calculates balances and counts only unpaid installments inside Jalali month bounds', () {
       final metrics = FinanceDashboardMetrics.calculate(
         items: [
-          {'id': 'a', 'type': 'قسط', 'amount': 1000, 'paid': 200, 'due': '2026-12-01T00:00:00.000'},
+          {'id': 'a', 'type': 'قسط', 'amount': 1000, 'paid': 200, 'due': '2026-12-10T00:00:00.000'},
           {'id': 'b', 'type': 'قسط', 'amount': 2000, 'paid': 500, 'due': '2027-01-01T00:00:00.000'},
           {'id': 'c', 'type': 'بدهی', 'amount': 600, 'paid': 100, 'due': '2026-12-05T00:00:00.000'},
           {'id': 'd', 'type': 'قسط', 'amount': 1000, 'paid': 1000, 'due': '2026-12-10T00:00:00.000'},
