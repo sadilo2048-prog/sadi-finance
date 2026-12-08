@@ -20,6 +20,8 @@ import 'package:workmanager/workmanager.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
 import 'finance_dashboard_summary.dart';
+import 'finance_section.dart';
+import 'finance_sections_manager.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -214,7 +216,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.0+20';
+const appReleaseVersion = '0.4.1+21';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -545,6 +547,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank, selectedDebtBank; String reportPeriod='همه';
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
+ List<FinanceSection> financeSections=FinanceSection.defaults();
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
@@ -687,6 +690,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۴.۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• امکان ساخت، تغییر نام، انتخاب نماد و مرتب‌سازی بخش‌های مالی با حفظ پرونده‌های قبلی'),
+       SizedBox(height: 8),
        Text('نسخه ۰.۴.۰', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• افزودن مرکز کنترل مالی با نمایش اقساط ماه جاری، نزدیک‌ترین سررسید و بزرگ‌ترین تعهد باز'),
        SizedBox(height: 8),
@@ -803,10 +809,25 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   debtBankOrder=p.getStringList('sf_debt_bank_order')??<String>[];
   reminderHour=p.getInt('sf_reminder_hour')??9;
   reminderMinute=p.getInt('sf_reminder_minute')??0;
+  final storedSections=p.getString('sf_finance_sections_v1');
+  if(storedSections!=null){
+   try{
+    final decoded=jsonDecode(storedSections) as List;
+    final loaded=decoded.map((e)=>FinanceSection.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+    if(loaded.isNotEmpty)financeSections=loaded;
+   }catch(_){financeSections=FinanceSection.defaults();}
+  }
   final a=p.getString('sf_items');
   final h=p.getString('sf_history');
   if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));
   if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));
+  final knownSectionNames=financeSections.map((section)=>section.name).toSet();
+  for(final item in items){
+   final category=(item['category']??'شخصی').toString().trim();
+   if(category.isNotEmpty && knownSectionNames.add(category)){
+    financeSections.add(FinanceSection(id:'legacy_${category.codeUnits.join('_')}',name:category,iconKey:'folder'));
+   }
+  }
    _ensureCaseIds();
   final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];
   deletedItemIds=deleted.toSet();
@@ -1249,7 +1270,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final name = TextEditingController();
   final amount = TextEditingController();
   final count = TextEditingController(text: '12');
-  String category = 'شخصی', bank = 'بدون بانک';
+  String category = financeSections.isNotEmpty ? financeSections.first.name : 'شخصی', bank = 'بدون بانک';
   String selectedType = type;
   DateTime? due;
   var submitting = false;
@@ -1298,11 +1319,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
               DropdownButtonFormField<String>(
                 value: category,
                 decoration: const InputDecoration(labelText: 'نوع حساب'),
-                items: const [
-                  DropdownMenuItem(value: 'شخصی', child: Text('شخصی')),
-                  DropdownMenuItem(value: 'کاری', child: Text('کاری')),
-                ],
-                onChanged: submitting ? null : (v) => refresh(() => category = v ?? 'شخصی'),
+                isExpanded: true,
+                items: _sectionDropdownItems(),
+                onChanged: submitting ? null : (v) => refresh(() => category = v ?? category),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1407,7 +1426,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     const SizedBox(height:10),
     DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>bank=v??bank)),
     const SizedBox(height:10),
-    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:(v)=>refresh(()=>category=v??category)),
+    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),isExpanded:true,items:_sectionDropdownItems(),onChanged:(v)=>refresh(()=>category=v??category)),
     ListTile(title:const Text('سررسید همین قسط'),subtitle:Text(jdate(due)),onTap:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);})
    ])),
    actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{
@@ -1442,7 +1461,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     const SizedBox(height:10),
     DropdownButtonFormField<String>(value:bank,decoration:const InputDecoration(labelText:'بانک'),isExpanded:true,items:banks.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:busy?null:(v)=>refresh(()=>bank=v??bank)),
     const SizedBox(height:10),
-    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),items:const [DropdownMenuItem(value:'شخصی',child:Text('شخصی')),DropdownMenuItem(value:'کاری',child:Text('کاری'))],onChanged:busy?null:(v)=>refresh(()=>category=v??category)),
+    DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),isExpanded:true,items:_sectionDropdownItems(),onChanged:busy?null:(v)=>refresh(()=>category=v??category)),
     ListTile(title:const Text('تاریخ اولین سررسید'),subtitle:Text(jdate(due)),onTap:busy?null:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);}),
     const SizedBox(height:6),
     const Text('این تغییرات روی تمام اقساط همین پرونده اعمال می‌شود. برای تغییر مستقل، گزینه ویرایش همان قسط را انتخاب کن.',style:TextStyle(color:muted,fontSize:11,height:1.6))
@@ -1543,7 +1562,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  if(syncError!=null) Padding(padding:const EdgeInsets.only(top:5),child:Text('آخرین خطا: $syncError',style:const TextStyle(color:Colors.redAccent,fontSize:10))),
  const SizedBox(height:22),Text('امروز  ${jdate(DateTime.now())}',style:const TextStyle(color:muted)),
  const SizedBox(height:12),Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF191919)]),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مجموع مانده بدهی'),const SizedBox(height:10),Text(cash(dashboardMetrics.remainingBalance),style:const TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:15),Row(children:[Expanded(child:Text('پرداخت‌شده\n${cash(dashboardMetrics.paidTotal)}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('اقساط باز\n${items.where((x)=>x['type']=='قسط'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('بدهی باز\n${items.where((x)=>x['type']=='بدهی'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12)))]) ])),
- const SizedBox(height:14),FinanceDashboardSummary(metrics:dashboardMetrics,formatMoney:(value)=>cash(value.round()),formatDate:jdate,formatDigits:fa),const SizedBox(height:22),const Text('دسترسی سریع',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:10),Row(children:[quick(Icons.add_card,'ثبت قسط',()=>add('قسط')),const SizedBox(width:8),quick(Icons.add,'ثبت بدهی',()=>add('بدهی')),const SizedBox(width:8),quick(Icons.payments,'ثبت پرداخت',pay)]),
+ const SizedBox(height:14),FinanceDashboardSummary(metrics:dashboardMetrics,formatMoney:(value)=>cash(value.round()),formatDate:jdate,formatDigits:fa),const SizedBox(height:22),Row(children:[const Expanded(child:Text('دسترسی سریع',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))),IconButton(tooltip:'مدیریت بخش‌های مالی',onPressed:_manageFinanceSections,icon:const Icon(Icons.tune_rounded,color:gold))]),const SizedBox(height:10),Row(children:[quick(Icons.add_card,'ثبت قسط',()=>add('قسط')),const SizedBox(width:8),quick(Icons.add,'ثبت بدهی',()=>add('بدهی')),const SizedBox(width:8),quick(Icons.payments,'ثبت پرداخت',pay)]),
  const SizedBox(height:22),const Text('سررسیدهای پیش‌رو',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),...open.take(4).map(tile),if(open.isEmpty)empty('هنوز موردی ثبت نشده است'),const SizedBox(height:12),const Text('اطلاعات به‌صورت محلی روی گوشی ذخیره می‌شود.',style:TextStyle(color:muted,fontSize:12))
  ]);
 }
@@ -1559,6 +1578,28 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  }
  List<String> get installmentBanks=>_orderedBanks('قسط');
  List<String> get debtBanks=>_orderedBanks('بدهی');
+ List<DropdownMenuItem<String>> _sectionDropdownItems()=>financeSections.map((section)=>DropdownMenuItem<String>(value:section.name,child:Row(children:[Icon(financeSectionIcon(section.iconKey),color:gold,size:17),const SizedBox(width:8),Text(section.name)]))).toList();
+ Future<void> _manageFinanceSections() async {
+  await showDialog<void>(context:context,builder:(dialogContext)=>FinanceSectionsManager(initialSections:financeSections,onSave:_saveFinanceSections));
+ }
+ Future<void> _saveFinanceSections(List<FinanceSection> updated) async {
+  final previous=List<FinanceSection>.of(financeSections);
+  final oldByName={for(final section in previous)section.name:section};
+  final newById={for(final section in updated)section.id:section};
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setString('sf_finance_sections_v1',jsonEncode(updated.map((section)=>section.toJson()).toList()));
+  financeSections=List<FinanceSection>.of(updated);
+  var recordsChanged=false;
+  for(final item in items){
+   final oldName=(item['category']??'شخصی').toString();
+   final oldSection=oldByName[oldName];
+   if(oldSection==null)continue;
+   final newSection=newById[oldSection.id];
+   if(newSection!=null && newSection.name!=oldName){item['category']=newSection.name;recordsChanged=true;}
+  }
+  if(recordsChanged)await save();
+  if(mounted)setState((){});
+ }
  Future<void> _saveBankOrder(String type,List<String> order) async {
   final prefs=await SharedPreferences.getInstance();
   if(type=='قسط'){installmentBankOrder=List<String>.of(order);await prefs.setStringList('sf_installment_bank_order',installmentBankOrder);}
