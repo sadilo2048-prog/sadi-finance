@@ -247,7 +247,7 @@ Widget caseBankLogo(String bank,String title,{double size=42}) {
  return Container(width:size,height:size,padding:const EdgeInsets.all(3),alignment:Alignment.center,
   decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF5A4724),Color(0xFF211B11)]),borderRadius:BorderRadius.circular(size*.28),border:Border.all(color:gold.withOpacity(.65))),
   child:Text(title.isEmpty?'بدون بانک':title,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,
-   style:TextStyle(color:gold,fontSize:(size*.17).clamp(7.0,10.0),fontWeight:FontWeight.bold,height:1.05)));
+   style:TextStyle(color:gold,fontSize:(size*.17).clamp(7.0,10.0).toDouble(),fontWeight:FontWeight.bold,height:1.05)));
 }
 String fa(String s){const a='0123456789',b='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.replaceAll(a[i],b[i]);}return s;}
 String cash(num n){final s=n.round().toString();final b=StringBuffer();for(var i=0;i<s.length;i++){b.write(s[i]);final x=s.length-i-1;if(x>0&&x%3==0)b.write('.');}return '${fa(b.toString())} تومان';}
@@ -2043,7 +2043,22 @@ Future<void> showBankSummary(String bank, String type) async {
    }
    return result;
   }
-  Map<String,String> caseLabels(String type)=>{for(final item in casesFor(type)) item['caseId'].toString():'${_caseTitle(item)} • ${item['bank']??'بدون بانک'}'};
+  Map<String,String> caseLabels(String type){
+   final result=<String,String>{};
+   final cases=casesFor(type),counts=<String,int>{};
+   final totals=<String,int>{};
+   for(final item in cases){
+    final base='${_caseTitle(item)} • ${item['bank']??'بدون بانک'}';
+    totals[base]=(totals[base]??0)+1;
+   }
+   for(final item in cases){
+    final base='${_caseTitle(item)} • ${item['bank']??'بدون بانک'}';
+    counts[base]=(counts[base]??0)+1;
+    final suffix=(totals[base]??0)>1?' • پرونده ${fa(counts[base].toString())}':'';
+    result[item['caseId'].toString()]=base+suffix;
+   }
+   return result;
+  }
   Map<String,Color> caseColors(String type){
    final result=<String,Color>{};final cases=casesFor(type);
    for(var i=0;i<cases.length;i++)result[cases[i]['caseId'].toString()]=bankColors[i%bankColors.length];
@@ -2099,10 +2114,10 @@ Future<void> showBankSummary(String bank, String type) async {
     ...installmentCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:caseBankLogo(item['bank']?.toString()??'بدون بانک',_caseTitle(item),size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
     const Text('پرونده‌های بدهی • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
     ...debtCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:caseBankLogo(item['bank']?.toString()??'بدون بانک',_caseTitle(item),size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
-    const Text('تفکیک مانده اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
+    const Text('تفکیک مانده هر پرونده اقساط • بدون ادغام بانک‌ها',style:TextStyle(fontWeight:FontWeight.bold)),
    DonutBreakdown(values:byCase('قسط'),labels:caseLabels('قسط'),colors:caseColors('قسط'),onSelect:(caseId){final found=installmentCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
    const SizedBox(height:16),
-   const Text('تفکیک مانده بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
+   const Text('تفکیک مانده هر پرونده بدهی • بدون ادغام نام‌ها',style:TextStyle(fontWeight:FontWeight.bold)),
    DonutBreakdown(values:byCase('بدهی'),labels:caseLabels('بدهی'),colors:caseColors('بدهی'),onSelect:(caseId){final found=debtCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
    const SizedBox(height:12),
    Row(children:[const Expanded(child:Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Text('${fa(payments.length.toString())} مورد',style:const TextStyle(color:muted,fontSize:10))]),
