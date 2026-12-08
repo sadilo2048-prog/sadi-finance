@@ -1807,7 +1807,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   await Navigator.push(context,MaterialPageRoute(builder:(routeContext)=>Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(_caseTitle(source),maxLines:1,overflow:TextOverflow.ellipsis),actions:[IconButton(tooltip:'ویرایش کامل پرونده',onPressed:(){Navigator.pop(routeContext);editCase(source);},icon:const Icon(Icons.edit_note,color:gold))]),
-   body:ListView(padding:const EdgeInsets.all(16),children:[
+   body:Stack(children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:thirdOverdueRisks.isEmpty?0:48),child:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))]))])),
     const SizedBox(height:12),Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)]),
     const SizedBox(height:16),Text('پیشرفت پرداخت پرونده • '+(total==0?'۰':fa((paid*100/total).round().toString()))+'٪',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
@@ -1817,7 +1817,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     const SizedBox(height:18),const Text('نمودار پرداخت‌ها و سوابق تراکنش',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
     if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
     ...payments.map((h){final a=(h['amount'] as num).round(),ratio=total==0?0.0:(a/total).clamp(0.0,1.0);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(cash(a),style:const TextStyle(color:gold,fontSize:11))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:gold,backgroundColor:Colors.white10)),Text(jdate(DateTime.parse(h['date'].toString())),style:const TextStyle(color:muted,fontSize:10))]));})
-   ])
+   ]))),_thirdOverdueRiskBanner()])
   )));
  }
  Future<void> _showBankTabMenu(String caseId,String type) async {
@@ -1841,7 +1841,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   }
  }
  Future<void> _openInstallmentBanksOverview() async {
-  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,onSelected:(caseId){if(mounted)setState(()=>selectedInstallmentBank=caseId);Navigator.pop(context);})));
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId){if(mounted)setState(()=>selectedInstallmentBank=caseId);Navigator.pop(context);})));
  }
  Widget bankDebtListing(){
   final available=debtCases;if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بدهی‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز بدهی بانکی ثبت نشده است.')]);
@@ -2255,8 +2255,10 @@ class BankInstallmentsOverview extends StatelessWidget {
  final List<Map<String,dynamic>> cases;
  final List<Map<String,dynamic>> items;
  final Color Function(String) bankColor;
+ final bool hasRisk;
+ final Widget Function() riskBannerBuilder;
  final ValueChanged<String> onSelected;
- const BankInstallmentsOverview({super.key,required this.cases,required this.items,required this.bankColor,required this.onSelected});
+ const BankInstallmentsOverview({super.key,required this.cases,required this.items,required this.bankColor,required this.hasRisk,required this.riskBannerBuilder,required this.onSelected});
 
  List<Map<String,dynamic>> _caseItems(String caseId)=>items.where((item)=>item['caseId']?.toString()==caseId).toList();
  int _remaining(String caseId)=>_caseItems(caseId).fold<int>(0,(sum,item)=>sum+((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60).toInt());
@@ -2273,7 +2275,7 @@ class BankInstallmentsOverview extends StatelessWidget {
   return Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:const Text('همه پرونده‌های اقساط'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(context))),
-   body:SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   body:SafeArea(child:Stack(children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?48:0),child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('انتخاب پرونده',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
     const SizedBox(height:12),
     GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.55,
@@ -2309,7 +2311,7 @@ class BankInstallmentsOverview extends StatelessWidget {
       Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:3,right:116),child:Text(cash(amount),style:const TextStyle(fontSize:9,color:muted)))),
      ])));
     }),
-   ]))),
+   ])))),riskBannerBuilder()]),
   );
  }
 }
