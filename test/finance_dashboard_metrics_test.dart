@@ -90,11 +90,11 @@ void main() {
     ));
 
     expect(find.text('اقساط ماه جاری'), findsOneWidget);
-    expect(find.text('۸۰۰ تومان'), findsOneWidget);
+    expect(find.text('800 تومان'), findsOneWidget);
     expect(find.text('۱ قسط باز'), findsOneWidget);
     expect(find.text('بدهی فروشگاه'), findsOneWidget);
     expect(find.text('۱۴۰۵/۰۹/۰۵ • عقب‌افتاده'), findsOneWidget);
     expect(find.text('قسط خودرو'), findsOneWidget);
-    expect(find.text('۱۵۰۰ تومان'), findsOneWidget);
+    expect(find.text('1500 تومان'), findsOneWidget);
   });
 }
