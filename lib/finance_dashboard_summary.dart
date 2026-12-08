@@ -46,11 +46,11 @@ class FinanceDashboardSummary extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _metricCard(
-                  icon: metrics.nearestDueIsOverdue ? Icons.warning_amber_rounded : Icons.event_available_rounded,
-                  title: 'نزدیک‌ترین سررسید',
+                  icon: Icons.event_available_rounded,
+                  title: 'نزدیک‌ترین سررسید آینده',
                   value: nearestTitle,
                   detail: nearestDetail,
-                  warning: metrics.nearestDueIsOverdue,
+                  warning: false,
                 ),
               ),
             ],
