@@ -635,7 +635,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     const Text('برای تغییر صدا، نشان موسیقی را چند لحظه نگه دار.',style:TextStyle(color:muted,fontSize:11)),
    ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))],
-  ))));
+  )));
   musicVolume=value;
   final prefs=await SharedPreferences.getInstance();
   await prefs.setDouble('sf_music_volume',value);
