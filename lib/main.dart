@@ -83,7 +83,7 @@ void _ensureParentCaseIds(List<Map<String, dynamic>> sourceItems) {
       final startsNewCase = firstItemId == null || installmentNumber <= previousInstallment;
       if (startsNewCase) { firstItemId = row['itemId'] as String; previousInstallment = 0; }
       final item = row['item'] as Map<String, dynamic>;
-      item['caseId'] = 'recovered_case_' + Uri.encodeComponent(firstItemId!);
+      item['caseId'] = 'recovered_case_' + Uri.encodeComponent(firstItemId);
       item['caseTitle'] = row['title'];
       item['bankTitle'] = row['title'];
       previousInstallment = installmentNumber;
