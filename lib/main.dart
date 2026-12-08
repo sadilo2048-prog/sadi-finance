@@ -22,6 +22,7 @@ import 'finance_dashboard_metrics.dart';
 import 'finance_dashboard_summary.dart';
 import 'finance_section.dart';
 import 'finance_sections_manager.dart';
+import 'finance_case_risk.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -216,7 +217,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.1+21';
+const appReleaseVersion = '0.4.2+22';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -240,6 +241,13 @@ Widget bankLogo(String bank,{double size=42}) {
   ? Icon(Icons.account_balance,color:bankColor(bank),size:size*.66)
   : SvgPicture.asset('assets/banks/$asset.svg',fit:BoxFit.contain,
       placeholderBuilder:(_)=>Icon(Icons.account_balance,color:bankColor(bank),size:size*.66)));
+}
+Widget caseBankLogo(String bank,String title,{double size=42}) {
+ if(bank!='بدون بانک') return bankLogo(bank,size:size);
+ return Container(width:size,height:size,padding:const EdgeInsets.all(3),alignment:Alignment.center,
+  decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF5A4724),Color(0xFF211B11)]),borderRadius:BorderRadius.circular(size*.28),border:Border.all(color:gold.withOpacity(.65))),
+  child:Text(title.isEmpty?'بدون بانک':title,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,
+   style:TextStyle(color:gold,fontSize:(size*.17).clamp(7.0,10.0),fontWeight:FontWeight.bold,height:1.05)));
 }
 String fa(String s){const a='0123456789',b='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.replaceAll(a[i],b[i]);}return s;}
 String cash(num n){final s=n.round().toString();final b=StringBuffer();for(var i=0;i<s.length;i++){b.write(s[i]);final x=s.length-i-1;if(x>0&&x%3==0)b.write('.');}return '${fa(b.toString())} تومان';}
@@ -325,7 +333,7 @@ class NotificationService {
 class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'Sadi Finance',debugShowCheckedModeBanner:false,theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:bg,colorScheme:const ColorScheme.dark(primary:gold,secondary:gold,surface:panel),useMaterial3:true,inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),home:const Directionality(textDirection:TextDirection.rtl,child:FinanceHome()));}
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
-class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
+class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, TickerProviderStateMixin{
  bool authBusy=false; bool syncBusy=false;
  Future<void>? _syncInFlight;
  bool _syncAgainRequested=false;
@@ -340,6 +348,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  bool musicEnabled=false;
  double musicVolume=0.18;
  int _musicFadeToken=0;
+ late final AnimationController _riskBannerController;
+ bool _riskDialogShown=false;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
 
  Future<void> signInWithGoogle() async {
@@ -496,7 +506,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     if(r['deleted_at']!=null){deletedItemIds.add(id);mergedItems.remove(id);continue;}
     if(!deletedItemIds.contains(id)) mergedItems.putIfAbsent(id, () => {'id': id, 'title': r['title'], 'type': r['item_type'],
      'amount': r['amount'], 'paid': r['paid'], 'due': DateTime.parse(r['due_at'].toString()).toLocal().toIso8601String(),
-     'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک'});
+     'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک',
+     'caseId': (r['case_id'] ?? '').toString(), 'caseTitle': (r['case_title'] ?? '').toString()});
    }
    final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
    final remotePaymentList = remotePayments as List;
@@ -548,7 +559,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  List<FinanceSection> financeSections=FinanceSection.defaults();
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_riskBannerController=AnimationController(vsync:this,duration:const Duration(seconds:8))..repeat();load();_loadMusicSettings();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
   if(state==AppLifecycleState.paused && _cloudChangesPending){
@@ -586,6 +597,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   WidgetsBinding.instance.removeObserver(this);
   _autoSyncTimer?.cancel();
   unawaited(_musicPlayer.dispose());
+  _riskBannerController.dispose();
   super.dispose();
  }
  Future<void> _loadMusicSettings() async {
@@ -690,6 +702,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۴.۲', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• جداسازی مستقل هر پرونده در ستون‌ها و نمودارها؛ جلوگیری از تجمیع پرونده‌های هم‌بانک یا هم‌نام'),
+       SizedBox(height: 8),
+       Text('• نمایش عنوان پرونده داخل نشان پرونده‌های بدون بانک'),
+       SizedBox(height: 8),
+       Text('• نمایش فقط سررسیدهای بازِ سه روز آینده در صفحه اصلی، بدون موارد معوق'),
+       SizedBox(height: 8),
+       Text('• هشدار ویژه پیش از سومین قسط معوق، به‌صورت تمام‌صفحه و نوار متحرک در همه صفحات'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۴.۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• امکان ساخت، تغییر نام، انتخاب نماد و مرتب‌سازی بخش‌های مالی با حفظ پرونده‌های قبلی'),
        SizedBox(height: 8),
@@ -840,6 +861,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
   await _showWhatsNewIfNeeded();
   await _showMakerHintIfNeeded();
+  await _showThirdOverdueRiskIfNeeded();
   if(_cloudChangesPending && signedInUser!=null){
    unawaited(scheduleSadiFinanceBackgroundSync());
   }
@@ -1606,9 +1628,43 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    )),
   );
  }
- @override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:Stack(fit:StackFit.expand,children:[pages[tab],_musicFloatingControl()])),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+  List<ThirdOverdueRisk> get thirdOverdueRisks=>calculateThirdOverdueRisks(items:items,today:DateTime.now());
+ Future<void> _showThirdOverdueRiskIfNeeded() async {
+  if(_riskDialogShown||!mounted)return;
+  final risks=thirdOverdueRisks;
+  if(risks.isEmpty)return;
+  _riskDialogShown=true;
+  await _showThirdOverdueRiskDialog(risks);
+ }
+ Future<void> _showThirdOverdueRiskDialog([List<ThirdOverdueRisk>? supplied]) async {
+  final risks=supplied??thirdOverdueRisks;
+  if(risks.isEmpty||!mounted)return;
+  await showDialog<void>(context:context,barrierDismissible:false,builder:(dialogContext)=>Dialog.fullscreen(child:Scaffold(backgroundColor:bg,
+   appBar:AppBar(automaticallyImplyLeading:false,backgroundColor:panel,title:const Text('هشدار مهم بانکی',style:TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),actions:[IconButton(onPressed:()=>Navigator.pop(dialogContext),icon:const Icon(Icons.close))]),
+   body:ListView(padding:const EdgeInsets.all(18),children:[
+    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.redAccent.withOpacity(.10),borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.redAccent.withOpacity(.55))),child:const Text('بانک ممکن است با رسیدن تعداد اقساط معوق هر پرونده به سه مورد، حساب را مسدود کند. برای جلوگیری از رسیدن به این وضعیت، پرونده‌های زیر را بررسی کن.',style:TextStyle(height:1.8,fontWeight:FontWeight.w600))),
+    const SizedBox(height:16),
+    ...risks.map((risk)=>Card(color:panel,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:BorderSide(color:Colors.redAccent.withOpacity(.55))),child:ListTile(contentPadding:const EdgeInsets.all(12),leading:const Icon(Icons.warning_amber_rounded,color:Colors.redAccent,size:32),title:Text(risk.caseTitle,style:const TextStyle(fontWeight:FontWeight.bold)),
+     subtitle:Text(risk.alreadyAtThreshold?'${risk.bank} • ${fa(risk.overdueCount.toString())} قسط معوق؛ حد خطر رد شده است':'${risk.bank} • دو قسط معوق؛ سررسید سوم ${risk.daysUntilThirdDue==0?'امروز':'تا '+fa(risk.daysUntilThirdDue.toString())+' روز دیگر'}'),
+     trailing:const Icon(Icons.chevron_left,color:gold),onTap:(){Navigator.pop(dialogContext);WidgetsBinding.instance.addPostFrameCallback((_){final found=items.where((item)=>item['caseId']?.toString()==risk.caseId);if(mounted&&found.isNotEmpty)showCaseDetails(found.first);});}))),
+   ]),
+   bottomNavigationBar:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg,padding:const EdgeInsets.symmetric(vertical:15)),onPressed:()=>Navigator.pop(dialogContext),icon:const Icon(Icons.check_circle_outline),label:const Text('متوجه شدم؛ بررسی می‌کنم')))),
+  )));
+ }
+ Widget _thirdOverdueRiskBanner(){
+  final risks=thirdOverdueRisks;
+  if(risks.isEmpty)return const SizedBox.shrink();
+  final first=risks.first;
+  final message=first.alreadyAtThreshold?'هشدار فوری: ${first.caseTitle} • ${first.bank} • سه قسط یا بیشتر معوق':'هشدار بانکی: ${first.caseTitle} • ${first.bank} • سررسید سوم تا ${fa(first.daysUntilThirdDue.toString())} روز دیگر';
+  return Positioned(top:3,left:8,right:8,height:42,child:Material(color:const Color(0xFF4A1717),borderRadius:BorderRadius.circular(12),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>_showThirdOverdueRiskDialog(risks),
+   child:Row(children:[const Padding(padding:EdgeInsets.symmetric(horizontal:10),child:Icon(Icons.warning_amber_rounded,color:Colors.orangeAccent,size:21)),
+    Expanded(child:ClipRect(child:SlideTransition(position:Tween<Offset>(begin:const Offset(1,0),end:const Offset(-1,0)).animate(CurvedAnimation(parent:_riskBannerController,curve:Curves.linear)),child:Text(message,maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12))))),
+    const Padding(padding:EdgeInsets.symmetric(horizontal:9),child:Icon(Icons.touch_app_rounded,color:Colors.white70,size:18))]))));
+ }
+@override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];final hasRisk=thirdOverdueRisks.isNotEmpty;return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?48:0),child:pages[tab])),_thirdOverdueRiskBanner(),_musicFloatingControl()])),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
  Widget dashboard(){
  final now=DateTime.now();
+ final upcomingDue=FinanceDashboardMetrics.upcomingOpenItems(items:items,today:now,days:3);
  final jalaliMonth=Jalali.fromDateTime(now);
  final monthStart=Jalali(jalaliMonth.year,jalaliMonth.month,1).toDateTime();
  final nextMonthStart=Jalali(jalaliMonth.year,jalaliMonth.month,1).addMonths(1).toDateTime();
@@ -1624,7 +1680,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  const SizedBox(height:22),Text('امروز  ${jdate(DateTime.now())}',style:const TextStyle(color:muted)),
  const SizedBox(height:12),Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF191919)]),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مجموع مانده بدهی'),const SizedBox(height:10),Text(cash(dashboardMetrics.remainingBalance),style:const TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:15),Row(children:[Expanded(child:Text('پرداخت‌شده\n${cash(dashboardMetrics.paidTotal)}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('اقساط باز\n${items.where((x)=>x['type']=='قسط'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12))),Expanded(child:Text('بدهی باز\n${items.where((x)=>x['type']=='بدهی'&&(x['amount'] as num)>(x['paid'] as num)).length}',style:const TextStyle(color:Colors.white70,fontSize:12)))]) ])),
  const SizedBox(height:14),FinanceDashboardSummary(metrics:dashboardMetrics,formatMoney:(value)=>cash(value.round()),formatDate:jdate,formatDigits:fa),const SizedBox(height:22),Row(children:[const Expanded(child:Text('دسترسی سریع',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))),IconButton(tooltip:'مدیریت بخش‌های مالی',onPressed:_manageFinanceSections,icon:const Icon(Icons.tune_rounded,color:gold))]),const SizedBox(height:10),Row(children:[quick(Icons.add_card,'ثبت قسط',()=>add('قسط')),const SizedBox(width:8),quick(Icons.add,'ثبت بدهی',()=>add('بدهی')),const SizedBox(width:8),quick(Icons.payments,'ثبت پرداخت',pay)]),
- const SizedBox(height:22),const Text('سررسیدهای پیش‌رو',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),...open.take(4).map(tile),if(open.isEmpty)empty('هنوز موردی ثبت نشده است'),const SizedBox(height:12),const Text('اطلاعات به‌صورت محلی روی گوشی ذخیره می‌شود.',style:TextStyle(color:muted,fontSize:12))
+ const SizedBox(height:22),const Text('سررسیدهای سه روز آینده',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),...upcomingDue.map(tile),if(upcomingDue.isEmpty)empty('در سه روز آینده سررسید بازی وجود ندارد'),const SizedBox(height:12),const Text('اطلاعات به‌صورت محلی روی گوشی ذخیره می‌شود.',style:TextStyle(color:muted,fontSize:12))
  ]);
 }
 Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f,borderRadius:BorderRadius.circular(14),child:Container(padding:const EdgeInsets.symmetric(vertical:17,horizontal:3),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Column(children:[Icon(i,color:gold),const SizedBox(height:8),Text(t,style:const TextStyle(fontSize:11))]))));
@@ -1752,7 +1808,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(_caseTitle(source),maxLines:1,overflow:TextOverflow.ellipsis),actions:[IconButton(tooltip:'ویرایش کامل پرونده',onPressed:(){Navigator.pop(routeContext);editCase(source);},icon:const Icon(Icons.edit_note,color:gold))]),
    body:ListView(padding:const EdgeInsets.all(16),children:[
-    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[bankLogo(bank,size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))]))])),
+    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))]))])),
     const SizedBox(height:12),Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)]),
     const SizedBox(height:16),Text('پیشرفت پرداخت پرونده • '+(total==0?'۰':fa((paid*100/total).round().toString()))+'٪',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
     const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:paid/total,minHeight:12,color:gold,backgroundColor:Colors.white12)),
@@ -1785,7 +1841,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   }
  }
  Future<void> _openInstallmentBanksOverview() async {
-  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(banks:installmentBanks,items:items,bankColor:bankColor,bankMark:bankMark,onSelected:(bank){final found=installmentCases.where((x)=>(x['bank']?.toString()??'بدون بانک')==bank).toList();if(mounted&&found.isNotEmpty)setState(()=>selectedInstallmentBank=found.first['caseId'].toString());Navigator.pop(context);})));
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,items:items,bankColor:bankColor,onSelected:(caseId){if(mounted)setState(()=>selectedInstallmentBank=caseId);Navigator.pop(context);})));
  }
  Widget bankDebtListing(){
   final available=debtCases;if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[const Text('پرونده بدهی‌ها',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),const SizedBox(height:14),empty('هنوز بدهی بانکی ثبت نشده است.')]);
@@ -1794,7 +1850,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:Row(children:[const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده بدهی‌ها',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),Text('هر پرونده مستقل، حتی در یک بانک مشترک',style:TextStyle(color:muted,fontSize:11))])),const Icon(Icons.wallet,color:gold,size:27)])),Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankDebtRailTab(item,item['caseId'].toString()==caseId)).toList())),
    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
-    Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[bankLogo(bank,size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)))]),const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),Text('مانده کل: '+cash(bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt())),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))])),
+    Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)))]),const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),Text('مانده کل: '+cash(bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt())),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))])),
     const SizedBox(height:14),...bankItems.map(tile),
     const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.take(30).map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash((h['amount'] as num).round()),style:const TextStyle(color:gold,fontSize:11))))
    ]))
@@ -1803,7 +1859,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
   final bank=item['bank']?.toString()??'بدون بانک',caseId=item['caseId'].toString();
   final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length,color=bankColor(bank);
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedDebtBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'بدهی'),child:Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.15):panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:selected?gold:color.withOpacity(.3))),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(color:color.withOpacity(.2),borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.55))),child:Center(child:bankLogo(bank,size:43))),const SizedBox(height:6),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:selected?gold:Colors.white70)),const SizedBox(height:5),Text(fa(count.toString()),style:const TextStyle(color:gold,fontSize:10))]))));
+  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedDebtBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'بدهی'),child:Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.15):panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:selected?gold:color.withOpacity(.3))),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(color:color.withOpacity(.2),borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.55))),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),const SizedBox(height:6),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:selected?gold:Colors.white70)),const SizedBox(height:5),Text(fa(count.toString()),style:const TextStyle(color:gold,fontSize:10))]))));
  }
  String bankMark(String bank) {
   const marks={'بدون بانک':'—','بانک ملی':'مل','بانک ملت':'مت','بانک تجارت':'تج','بانک سپه':'سپ','بانک صادرات':'صا','بانک رفاه':'رف','بانک مسکن':'مس','بانک کشاورزی':'کش','بانک پاسارگاد':'پا','بانک پارسیان':'پر','بانک سامان':'سا','بانک اقتصاد نوین':'ان','بانک شهر':'شه','بانک دی':'دی','بانک آینده':'آی','بانک گردشگری':'گر','بانک سینا':'سی','بانک سرمایه':'سر','بانک کارآفرین':'کا','بانک خاورمیانه':'خم','بانک قرض‌الحسنه مهر ایران':'مه','بانک قرض‌الحسنه رسالت':'رس','پست بانک ایران':'پب','بانک توسعه تعاون':'تت','بانک صنعت و معدن':'صم','بانک توسعه صادرات':'تص'};
@@ -1812,7 +1868,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  Widget bankRailTab(Map<String,dynamic> item,bool selected) {
   final bank=item['bank']?.toString()??'بدون بانک',caseId=item['caseId'].toString();
   final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length,color=bankColor(bank);
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedInstallmentBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'قسط'),child:AnimatedContainer(duration:const Duration(milliseconds:190),curve:Curves.easeOutCubic,padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:selected?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:selected?gold.withOpacity(.95):color.withOpacity(.28),width:selected?1.5:1),boxShadow:[BoxShadow(color:selected?gold.withOpacity(.22):Colors.black.withOpacity(.45),blurRadius:selected?13:7,offset:Offset(0,selected?4:3))]),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.28)]),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white.withOpacity(.18)),boxShadow:[BoxShadow(color:color.withOpacity(.20),blurRadius:8,offset:const Offset(0,3))]),child:Center(child:bankLogo(bank,size:43))),const SizedBox(height:7),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.bold:FontWeight.w500,color:selected?gold:Colors.white70,height:1.2)),const SizedBox(height:6),Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),decoration:BoxDecoration(color:count>0?gold.withOpacity(.16):Colors.white10,borderRadius:BorderRadius.circular(20)),child:Text(fa(count.toString()),style:TextStyle(fontSize:10,color:count>0?gold:muted,fontWeight:FontWeight.bold)))]))));
+  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedInstallmentBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'قسط'),child:AnimatedContainer(duration:const Duration(milliseconds:190),curve:Curves.easeOutCubic,padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:selected?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:selected?gold.withOpacity(.95):color.withOpacity(.28),width:selected?1.5:1),boxShadow:[BoxShadow(color:selected?gold.withOpacity(.22):Colors.black.withOpacity(.45),blurRadius:selected?13:7,offset:Offset(0,selected?4:3))]),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.28)]),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white.withOpacity(.18)),boxShadow:[BoxShadow(color:color.withOpacity(.20),blurRadius:8,offset:const Offset(0,3))]),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),const SizedBox(height:7),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.bold:FontWeight.w500,color:selected?gold:Colors.white70,height:1.2)),const SizedBox(height:6),Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),decoration:BoxDecoration(color:count>0?gold.withOpacity(.16):Colors.white10,borderRadius:BorderRadius.circular(20)),child:Text(fa(count.toString()),style:TextStyle(fontSize:10,color:count>0?gold:muted,fontWeight:FontWeight.bold)))]))));
  }
  Widget bankMetric(String label,int value) => Expanded(child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:10),decoration:BoxDecoration(color:Colors.black.withOpacity(.20),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(label,style:const TextStyle(color:Colors.white60,fontSize:10),textAlign:TextAlign.center),const SizedBox(height:5),Text(cash(value),style:const TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.bold),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)])));
  Widget bankInstallmentListing(){
@@ -1827,7 +1883,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankRailTab(item,item['caseId'].toString()==caseId)).toList())),
     Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
      Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(19),border:Border.all(color:gold.withOpacity(.38)),boxShadow:[BoxShadow(color:gold.withOpacity(.08),blurRadius:15,offset:const Offset(0,5))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:bankColor(bank).withOpacity(.20),borderRadius:BorderRadius.circular(13),border:Border.all(color:bankColor(bank).withOpacity(.6))),child:Center(child:bankLogo(bank,size:42))),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),Text(bank,style:const TextStyle(color:muted,fontSize:10))])),Text(fa(bankItems.length.toString())+' قسط',style:const TextStyle(color:gold,fontSize:11))]),
+      Row(children:[caseBankLogo(bank,_caseTitle(selected),size:42),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),Text(bank,style:const TextStyle(color:muted,fontSize:10))])),Text(fa(bankItems.length.toString())+' قسط',style:const TextStyle(color:gold,fontSize:11))]),
       const SizedBox(height:14),Row(children:[bankMetric('مجموع اقساط',total),const SizedBox(width:6),bankMetric('پرداخت‌شده',paidAmount),const SizedBox(width:6),bankMetric('مانده',left)]),
       const SizedBox(height:9),Row(children:[const Icon(Icons.pending_actions,color:gold,size:15),const SizedBox(width:5),Text(fa(openCount.toString())+' قسط باز',style:const TextStyle(color:Colors.white70,fontSize:11)),const Spacer(),Text(fa(payments.length.toString())+' تراکنش',style:const TextStyle(color:muted,fontSize:10))]),
       Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده')))
@@ -1977,13 +2033,21 @@ Future<void> showBankSummary(String bank, String type) async {
  Widget report(){
   int sumType(String t)=>items.where((x)=>x['type']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
   int sumCat(String t)=>items.where((x)=>x['category']==t).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
-  Map<String,int> byBank(String t){
-   final m=<String,int>{};
-   for(final x in items.where((x)=>x['type']==t)){
-    final v=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);
-    if(v>0){final k=x['bank']?.toString()??'بدون بانک';m[k]=(m[k]??0)+v;}
+  List<Map<String,dynamic>> casesFor(String type)=>type=='قسط'?installmentCases:debtCases;
+  Map<String,int> byCase(String type){
+   final result=<String,int>{};
+   for(final item in casesFor(type)){
+    final id=item['caseId'].toString();
+    final value=_caseItems(id).fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt());
+    if(value>0)result[id]=value;
    }
-   return m;
+   return result;
+  }
+  Map<String,String> caseLabels(String type)=>{for(final item in casesFor(type)) item['caseId'].toString():'${_caseTitle(item)} • ${item['bank']??'بدون بانک'}'};
+  Map<String,Color> caseColors(String type){
+   final result=<String,Color>{};final cases=casesFor(type);
+   for(var i=0;i<cases.length;i++)result[cases[i]['caseId'].toString()]=bankColors[i%bankColors.length];
+   return result;
   }
   final payments=filteredReportPayments;
   final periodPaid=payments.fold<int>(0,(s,h)=>s+((h['amount'] as num?)?.round()??0));
@@ -2032,14 +2096,14 @@ Future<void> showBankSummary(String bank, String type) async {
    reportCard('کاری',sumCat('کاری')),
    const SizedBox(height:16),
    const Text('پرونده‌های اقساط • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
-    ...installmentCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:bankLogo(item['bank']?.toString()??'بدون بانک',size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
+    ...installmentCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:caseBankLogo(item['bank']?.toString()??'بدون بانک',_caseTitle(item),size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
     const Text('پرونده‌های بدهی • لمس نام برای مشاهده جزئیات کامل',style:TextStyle(fontWeight:FontWeight.bold)),
-    ...debtCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:bankLogo(item['bank']?.toString()??'بدون بانک',size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
+    ...debtCases.map((item)=>ListTile(contentPadding:EdgeInsets.zero,leading:caseBankLogo(item['bank']?.toString()??'بدون بانک',_caseTitle(item),size:34),title:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.w600)),subtitle:Text(item['bank']?.toString()??'بدون بانک',style:const TextStyle(color:muted,fontSize:11)),trailing:const Icon(Icons.chevron_left,color:gold),onTap:()=>showCaseDetails(item))),
     const Text('تفکیک مانده اقساط بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
-   DonutBreakdown(values:byBank('قسط'),onSelect:(bank)=>showBankSummary(bank,'قسط')),
+   DonutBreakdown(values:byCase('قسط'),labels:caseLabels('قسط'),colors:caseColors('قسط'),onSelect:(caseId){final found=installmentCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
    const SizedBox(height:16),
    const Text('تفکیک مانده بدهی‌ها بر اساس بانک',style:TextStyle(fontWeight:FontWeight.bold)),
-   DonutBreakdown(values:byBank('بدهی'),onSelect:(bank)=>showBankSummary(bank,'بدهی')),
+   DonutBreakdown(values:byCase('بدهی'),labels:caseLabels('بدهی'),colors:caseColors('بدهی'),onSelect:(caseId){final found=debtCases.where((x)=>x['caseId'].toString()==caseId);if(found.isNotEmpty)showCaseDetails(found.first);}),
    const SizedBox(height:12),
    Row(children:[const Expanded(child:Text('تاریخچه پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Text('${fa(payments.length.toString())} مورد',style:const TextStyle(color:muted,fontSize:10))]),
    if(payments.isEmpty)empty('در این بازه پرداختی ثبت نشده است.'),
@@ -2058,8 +2122,10 @@ Future<void> showBankSummary(String bank, String type) async {
 
 class DonutBreakdown extends StatefulWidget {
  final Map<String,int> values;
+ final Map<String,String> labels;
+ final Map<String,Color> colors;
  final ValueChanged<String> onSelect;
- const DonutBreakdown({super.key,required this.values,required this.onSelect});
+ const DonutBreakdown({super.key,required this.values,this.labels=const {},this.colors=const {},required this.onSelect});
  @override State<DonutBreakdown> createState()=>_DonutBreakdownState();
 }
 class _DonutBreakdownState extends State<DonutBreakdown>{
@@ -2129,7 +2195,7 @@ class _DonutBreakdownState extends State<DonutBreakdown>{
        child: CustomPaint(
         painter: DonutPainter(
          entries.map((e)=>e.value.toDouble()).toList(),
-         entries.map((e)=>bankColor(e.key)).toList(),
+         entries.map((e)=>widget.colors[e.key]??bankColor(e.key)).toList(),
          entries.indexWhere((e)=>e.key==selectedBank),
         ),
         child: Center(child: Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2146,10 +2212,10 @@ class _DonutBreakdownState extends State<DonutBreakdown>{
      borderRadius:BorderRadius.circular(8),
      child:Padding(
       padding:const EdgeInsets.symmetric(vertical:6,horizontal:4),
-      child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:selectedBank==e.key?bankColor(e.key).withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(9),border:selectedBank==e.key?Border.all(color:bankColor(e.key).withOpacity(.65)):null),child:Row(children:[
-       Container(width:12,height:12,decoration:BoxDecoration(color:bankColor(e.key),shape:BoxShape.circle)),
+      child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:selectedBank==e.key?(widget.colors[e.key]??bankColor(e.key)).withOpacity(.16):Colors.transparent,borderRadius:BorderRadius.circular(9),border:selectedBank==e.key?Border.all(color:(widget.colors[e.key]??bankColor(e.key)).withOpacity(.65)):null),child:Row(children:[
+       Container(width:12,height:12,decoration:BoxDecoration(color:widget.colors[e.key]??bankColor(e.key),shape:BoxShape.circle)),
        const SizedBox(width:8),
-       Expanded(child:Text(e.key,style:const TextStyle(fontSize:12))),
+       Expanded(child:Text(widget.labels[e.key]??e.key,style:const TextStyle(fontSize:12))),
        Text(fa((e.value*100/total).toStringAsFixed(1))+'٪  ',style:const TextStyle(color:muted,fontSize:11)),
        Text(cash(e.value),style:const TextStyle(fontSize:11)),
        const SizedBox(width:4),
@@ -2183,7 +2249,7 @@ class BankInstallmentsOverview extends StatelessWidget {
   final maxAmount=banks.fold<int>(1,(m,b){final value=remaining(b);return value>m?value:m;});
   return Scaffold(backgroundColor:bg,appBar:AppBar(backgroundColor:panel,title:const Text('همه بانک‌های دارای قسط'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(context))),body:SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    const Text('انتخاب بانک',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:12),
-   GridView.count(crossAxisCount:4,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:.82,children:banks.map((bank){final color=bankColor(bank);final count=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==bank).length;return InkWell(onTap:()=>onSelected(bank),borderRadius:BorderRadius.circular(14),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:color.withOpacity(.4))),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:42,height:42,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.22)]),borderRadius:BorderRadius.circular(13)),child:Center(child:bankLogo(bank,size:42))),const SizedBox(height:7),Text(bank.replaceFirst('بانک ','').replaceFirst('ایران',''),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w600)),Text('${fa(count.toString())} قسط',style:TextStyle(fontSize:9,color:color))])));}).toList()),
+   GridView.count(crossAxisCount:4,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:.82,children:banks.map((bank){final color=bankColor(bank);final count=items.where((x)=>x['type']=='قسط'&&(x['bank']?.toString()??'بدون بانک')==bank).length;return InkWell(onTap:()=>onSelected(bank),borderRadius:BorderRadius.circular(14),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:color.withOpacity(.4))),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:42,height:42,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.22)]),borderRadius:BorderRadius.circular(13)),child:Center(child:caseBankLogo(bank,_caseTitle(selected),size:42))),const SizedBox(height:7),Text(bank.replaceFirst('بانک ','').replaceFirst('ایران',''),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w600)),Text('${fa(count.toString())} قسط',style:TextStyle(fontSize:9,color:color))])));}).toList()),
    const SizedBox(height:22),const Text('نمودار مانده و اولویت سررسید بانک‌ها',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),const SizedBox(height:5),const Text('رنگ هر میله بر اساس نزدیک‌ترین سررسید از سبز تا قرمز تغییر می‌کند.',style:TextStyle(color:muted,fontSize:10)),const SizedBox(height:12),
    ...banks.map((bank){final due=nextDue(bank);final now=DateTime.now();final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;final urgency=due==null?Colors.grey:Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;final amount=remaining(bank);final ratio=amount/maxAmount;final label=due==null?'تسویه':days<0?'${fa((-days).toString())} روز تأخیر':days==0?'امروز':'${fa(days.toString())} روز مانده';return Padding(padding:const EdgeInsets.only(bottom:13),child:InkWell(onTap:()=>onSelected(bank),child:Column(children:[Row(children:[SizedBox(width:88,child:Text(bank.replaceFirst('بانک ','').replaceFirst('ایران',''),style:const TextStyle(fontSize:10),maxLines:1,overflow:TextOverflow.ellipsis)),Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:ratio,minHeight:12,color:urgency,backgroundColor:Colors.white10))),const SizedBox(width:8),SizedBox(width:88,child:Text(label,textAlign:TextAlign.end,style:TextStyle(fontSize:9,color:urgency)))]),Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:3,right:90),child:Text(cash(amount),style:const TextStyle(fontSize:9,color:muted))))])));})
   ]))));
