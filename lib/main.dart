@@ -821,13 +821,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final h=p.getString('sf_history');
   if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));
   if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));
-  final knownSectionNames=financeSections.map((section)=>section.name).toSet();
-  for(final item in items){
-   final category=(item['category']??'شخصی').toString().trim();
-   if(category.isNotEmpty && knownSectionNames.add(category)){
-    financeSections.add(FinanceSection(id:'legacy_${category.codeUnits.join('_')}',name:category,iconKey:'folder'));
-   }
-  }
    _ensureCaseIds();
   final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];
   deletedItemIds=deleted.toSet();
@@ -836,6 +829,13 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   final lastSyncMs=p.getInt('sf_last_background_sync_ms');
   lastSyncAt=lastSyncMs==null?null:DateTime.fromMillisecondsSinceEpoch(lastSyncMs);
   items.removeWhere((x)=>deletedItemIds.contains(x['id'].toString()));
+  final knownSectionNames=financeSections.map((section)=>section.name).toSet();
+  for(final item in items){
+   final category=(item['category']??'شخصی').toString().trim();
+   if(category.isNotEmpty && knownSectionNames.add(category)){
+    financeSections.add(FinanceSection(id:'legacy_${category.codeUnits.join('_')}',name:category,iconKey:'folder'));
+   }
+  }
   if(mounted)setState(()=>loading=false);
   await NotificationService.scheduleAll(items,hour:reminderHour,minute:reminderMinute,enabled:remindersEnabled);
   await _showWhatsNewIfNeeded();
@@ -1584,22 +1584,41 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  }
  Future<void> _saveFinanceSections(List<FinanceSection> updated) async {
   final previous=List<FinanceSection>.of(financeSections);
+  final originalItems=items.map((item)=>Map<String,dynamic>.from(item)).toList();
   final oldByName={for(final section in previous)section.name:section};
   final newById={for(final section in updated)section.id:section};
   final prefs=await SharedPreferences.getInstance();
-  await prefs.setString('sf_finance_sections_v1',jsonEncode(updated.map((section)=>section.toJson()).toList()));
-  financeSections=List<FinanceSection>.of(updated);
+  final previousSectionsJson=jsonEncode(previous.map((section)=>section.toJson()).toList());
+  final previousItemsJson=jsonEncode(originalItems);
+  final updatedSectionsJson=jsonEncode(updated.map((section)=>section.toJson()).toList());
+  final updatedItems=originalItems.map((item)=>Map<String,dynamic>.from(item)).toList();
   var recordsChanged=false;
-  for(final item in items){
+  for(final item in updatedItems){
    final oldName=(item['category']??'شخصی').toString();
    final oldSection=oldByName[oldName];
    if(oldSection==null)continue;
    final newSection=newById[oldSection.id];
    if(newSection!=null && newSection.name!=oldName){item['category']=newSection.name;recordsChanged=true;}
   }
-  if(recordsChanged)await save();
-  if(mounted)setState((){});
+  try{
+   await prefs.setString('sf_finance_sections_v1',updatedSectionsJson);
+   if(recordsChanged){
+    items=updatedItems;
+    await save();
+   }
+   financeSections=List<FinanceSection>.of(updated);
+   if(mounted)setState((){});
+  }catch(error){
+   financeSections=previous;
+   items=originalItems;
+   try{
+    await prefs.setString('sf_finance_sections_v1',previousSectionsJson);
+    await prefs.setString('sf_items',previousItemsJson);
+   }catch(_){}
+   rethrow;
+  }
  }
+
  Future<void> _saveBankOrder(String type,List<String> order) async {
   final prefs=await SharedPreferences.getInstance();
   if(type=='قسط'){installmentBankOrder=List<String>.of(order);await prefs.setStringList('sf_installment_bank_order',installmentBankOrder);}
