@@ -2358,6 +2358,22 @@ class BankInstallmentsOverview extends StatelessWidget {
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:const Text('همه پرونده‌های اقساط'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(context))),
    body:SafeArea(child:Stack(children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?48:0),child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('نمودار میله‌ای مانده پرونده‌ها • لمس هر میله برای خلاصه پرونده',style:TextStyle(fontSize:15,fontWeight:FontWeight.bold)),
+    const SizedBox(height:8),
+    SizedBox(height:142,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:cases.map((item){
+     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),amount=_remaining(id),due=_nextDue(id),now=DateTime.now();
+     final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
+     final barColor=due==null?Colors.grey:Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??bankColor(bank);
+     final ratio=(amount/maxAmount).clamp(.035,1.0);
+     return Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:InkWell(onTap:()=>onSelected(id),borderRadius:BorderRadius.circular(10),child:SizedBox(width:76,height:138,child:Column(children:[
+      SizedBox(height:15,child:Text(cash(amount),maxLines:1,overflow:TextOverflow.fade,softWrap:false,style:const TextStyle(color:gold,fontSize:8))),
+      Expanded(child:Align(alignment:Alignment.bottomCenter,child:FractionallySizedBox(heightFactor:ratio,widthFactor:.58,child:Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[barColor,barColor.withOpacity(.35)]),borderRadius:const BorderRadius.vertical(top:Radius.circular(6)),boxShadow:[BoxShadow(color:barColor.withOpacity(.18),blurRadius:6,offset:const Offset(0,2))]))))),
+      const SizedBox(height:5),
+      Text(title,maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w600)),
+      Text(bank.replaceFirst('بانک ','').replaceFirst('ایران',''),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:8))
+     ]))));
+    }).toList()))),
+    const SizedBox(height:16),
     const Text('انتخاب پرونده',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
     const SizedBox(height:12),
     GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.55,
