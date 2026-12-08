@@ -77,19 +77,16 @@ void _ensureParentCaseIds(List<Map<String, dynamic>> sourceItems) {
       return (a['position'] as int).compareTo(b['position'] as int);
     });
     var previousInstallment = 0;
-    int? previousCreatedAt;
     String? firstItemId;
     for (final row in rows) {
       final installmentNumber = row['number'] as int;
-      final createdAt = row['createdAt'] as int?;
-      final startsNewCase = firstItemId == null || installmentNumber <= previousInstallment || (createdAt != null && previousCreatedAt != null && createdAt - previousCreatedAt > 5000000);
+      final startsNewCase = firstItemId == null || installmentNumber <= previousInstallment;
       if (startsNewCase) { firstItemId = row['itemId'] as String; previousInstallment = 0; }
       final item = row['item'] as Map<String, dynamic>;
       item['caseId'] = 'recovered_case_' + Uri.encodeComponent(firstItemId!);
       item['caseTitle'] = row['title'];
       item['bankTitle'] = row['title'];
       previousInstallment = installmentNumber;
-      previousCreatedAt = createdAt;
     }
   }
 }
