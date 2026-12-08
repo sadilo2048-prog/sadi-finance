@@ -32,6 +32,65 @@ bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.
 const sadiFinanceSyncTask = 'sadiFinanceCloudSync';
 const sadiFinanceSyncUniqueName = 'sadi-finance-cloud-sync';
 
+void _ensureParentCaseIds(List<Map<String, dynamic>> sourceItems) {
+  final installmentGroups = <String, List<Map<String, dynamic>>>{};
+  for (var position = 0; position < sourceItems.length; position++) {
+    final item = sourceItems[position];
+    final currentId = (item['caseId'] ?? '').toString();
+    if (currentId.isNotEmpty && !currentId.startsWith('legacy_')) continue;
+    final type = (item['type'] ?? 'بدهی').toString();
+    final bank = (item['bank'] ?? 'بدون بانک').toString();
+    final savedTitle = (item['bankTitle'] ?? item['caseTitle'] ?? '').toString().trim();
+    final originalTitle = (item['title'] ?? 'پرونده').toString().trim();
+    final suffix = RegExp(r'\s*-\s*قسط\s+(\d+)\s+از\s+(\d+)\s*$');
+    final match = suffix.firstMatch(originalTitle);
+    final title = savedTitle.isNotEmpty ? savedTitle : originalTitle.replaceFirst(suffix, '').trim();
+    if (type != 'قسط' || match == null) {
+      final itemId = (item['id'] ?? 'row_$position').toString();
+      item['caseId'] = 'recovered_case_' + Uri.encodeComponent(itemId);
+      item['caseTitle'] = title;
+      item['bankTitle'] = title;
+      continue;
+    }
+    final installmentNumber = int.tryParse(match.group(1) ?? '') ?? 0;
+    final installmentCount = int.tryParse(match.group(2) ?? '') ?? 0;
+    if (installmentNumber < 1 || installmentCount < installmentNumber) {
+      final itemId = (item['id'] ?? 'row_$position').toString();
+      item['caseId'] = 'recovered_case_' + Uri.encodeComponent(itemId);
+      item['caseTitle'] = title;
+      item['bankTitle'] = title;
+      continue;
+    }
+    final groupKey = jsonEncode([type, bank, title, installmentCount]);
+    final id = (item['id'] ?? '').toString();
+    final idMatch = RegExp(r'^(\d+)_\d+$').firstMatch(id);
+    final createdAt = idMatch == null ? null : int.tryParse(idMatch.group(1) ?? '');
+    installmentGroups.putIfAbsent(groupKey, () => []).add({'item': item, 'position': position, 'number': installmentNumber, 'createdAt': createdAt, 'itemId': id.isEmpty ? 'row_$position' : id, 'title': title});
+  }
+  for (final rows in installmentGroups.values) {
+    final allHaveCreationTime = rows.every((row) => row['createdAt'] != null);
+    rows.sort((a, b) {
+      if (allHaveCreationTime) {
+        final compare = (a['createdAt'] as int).compareTo(b['createdAt'] as int);
+        if (compare != 0) return compare;
+      }
+      return (a['position'] as int).compareTo(b['position'] as int);
+    });
+    var previousInstallment = 0;
+    String? firstItemId;
+    for (final row in rows) {
+      final installmentNumber = row['number'] as int;
+      final startsNewCase = firstItemId == null || installmentNumber <= previousInstallment;
+      if (startsNewCase) { firstItemId = row['itemId'] as String; previousInstallment = 0; }
+      final item = row['item'] as Map<String, dynamic>;
+      item['caseId'] = 'recovered_case_' + Uri.encodeComponent(firstItemId);
+      item['caseTitle'] = row['title'];
+      item['bankTitle'] = row['title'];
+      previousInstallment = installmentNumber;
+    }
+  }
+}
+
 @pragma('vm:entry-point')
 void sadiFinanceBackgroundDispatcher() {
   Workmanager().executeTask((task, inputData) async {
@@ -80,19 +139,8 @@ Future<bool> _runBackgroundCloudSync() async {
   }
   items.removeWhere((x) => deletedIds.contains(x['id'].toString()));
 
-    for (final item in items) {
-    if ((item['caseId']?.toString() ?? '').isNotEmpty) continue;
-    final type = item['type']?.toString() ?? 'بدهی';
-    final bank = item['bank']?.toString() ?? 'بدون بانک';
-    var title = item['bankTitle']?.toString().trim() ?? '';
-    if (title.isEmpty) {
-      title = (item['title']?.toString() ?? '').replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*$'), '');
-    }
-    item['caseId'] = 'legacy_' + Uri.encodeComponent(type + '|' + bank + '|' + title);
-    item['caseTitle'] = title;
-    item['bankTitle'] = title;
-  }
-final activeItems = items
+  _ensureParentCaseIds(items);
+  final activeItems = items
       .where((x) => !deletedIds.contains(x['id'].toString()))
       .toList();
   if (activeItems.isNotEmpty) {
@@ -173,6 +221,7 @@ final activeItems = items
   }
 
   items = mergedItems.values.toList();
+  _ensureParentCaseIds(items);
   history = mergedPayments.values.toList()
     ..sort((a, b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
 
@@ -523,6 +572,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String()});
    }
    items = mergedItems.values.toList();
+  _ensureParentCaseIds(items);
    history = mergedPayments.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
    final prefs = await SharedPreferences.getInstance();
    await prefs.setString('sf_items', jsonEncode(items));
@@ -1337,16 +1387,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   );
  }
 
-  void _ensureCaseIds() {
-   for (final item in items) {
-    if ((item['caseId']?.toString() ?? '').isNotEmpty) continue;
-    final type=item['type']?.toString()??'بدهی',bank=item['bank']?.toString()??'بدون بانک';
-    var title=item['bankTitle']?.toString().trim()??'';
-    if(title.isEmpty){title=item['title']?.toString()??'';title=title.replaceFirst(RegExp(r'\s*-\s*قسط\s+\d+\s+از\s+\d+\s*$'),'');}
-    item['caseId']='legacy_'+Uri.encodeComponent(type+'|'+bank+'|'+title);
-    item['caseTitle']=title;item['bankTitle']=title;
-   }
-  }
+  void _ensureCaseIds() => _ensureParentCaseIds(items);
+
   String _caseTitle(Map<String,dynamic> item) {
    final saved=item['caseTitle']?.toString().trim()??'';
    if(saved.isNotEmpty)return saved;
