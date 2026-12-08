@@ -7,6 +7,7 @@ Let the user organize records into named finance sections rather than being limi
 - Start with the existing default sections «شخصی» and «کاری».
 - Allow adding a section, renaming an existing section, choosing its icon, and changing its order.
 - Persist section definitions locally in SharedPreferences and keep them available offline.
+- Include section names/icons/order in local backup version 3 and restore them while remaining compatible with version 1 and 2 backups.
 - Preserve existing records when a section is renamed by updating their category label; keep stable section IDs so order/icon changes do not detach records.
 - Use the same section list in new-record, single-record edit, and whole-case edit forms.
 - Keep existing data fields and Supabase schema unchanged; category remains a text field.
