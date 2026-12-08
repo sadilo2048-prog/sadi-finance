@@ -30,7 +30,7 @@ class FinanceDashboardSummary extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
