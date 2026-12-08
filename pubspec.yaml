@@ -24,7 +24,7 @@ dependencies:
   url_launcher: ^6.3.2
   audioplayers: ^6.5.1
 
-dev_dependencies:
+ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
@@ -34,3 +34,5 @@ flutter:
   assets:
     - assets/banks/
     - assets/audio/sadi_calm.ogg.b64
+
+# Test APK target: 0.4.8+28 (Android versionCode 28)
