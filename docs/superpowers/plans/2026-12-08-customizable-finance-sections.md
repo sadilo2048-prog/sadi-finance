@@ -58,6 +58,7 @@
 - [ ] Use dynamic sections in add, edit-item, and edit-case dialogs.
 - [ ] Add dashboard entry point for section management.
 - [ ] When a section is renamed, update matching record category strings and save records; do not modify any other record fields.
+- [ ] Include section definitions in backup version 3; restore versions 1, 2, and 3 without losing legacy category values, and roll back local state if restore persistence fails.
 - [ ] Add a What's New entry and bump version to 0.4.1+21.
 - [ ] Run focused tests, full Flutter tests, flutter analyze --no-fatal-infos, and release APK build.
 - [ ] Open a draft PR targeting feature/finance-control-center; do not merge without user approval and device QA.
