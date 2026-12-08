@@ -2425,7 +2425,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
   return Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(showDebts?'نمودار همه بدهی‌ها':'نمودار همه بانک‌ها'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(context))),
-   body:SafeArea(child:Stack(children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:widget.hasRisk?48:0),child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   body:SafeArea(child:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:widget.hasRisk?48:0),child:SingleChildScrollView(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[
      Expanded(child:InkWell(onTap:()=>setState(()=>showDebts=false),borderRadius:BorderRadius.circular(13),child:AnimatedContainer(duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(vertical:13,horizontal:8),decoration:BoxDecoration(gradient:LinearGradient(colors:!showDebts?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)]),borderRadius:BorderRadius.circular(13),border:Border.all(color:!showDebts?gold:Colors.white24,width:!showDebts?1.5:1),boxShadow:[BoxShadow(color:!showDebts?gold.withOpacity(.22):Colors.black45,blurRadius:8,offset:const Offset(0,4))]),child:const Column(children:[Icon(Icons.account_balance,color:gold,size:25),SizedBox(height:5),Text('همه بانک‌ها',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12))])))),
      const SizedBox(width:10),
