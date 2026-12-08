@@ -2311,7 +2311,7 @@ class BankInstallmentsOverview extends StatelessWidget {
       Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.only(top:3,right:116),child:Text(cash(amount),style:const TextStyle(fontSize:9,color:muted)))),
      ])));
     }),
-   ])))),riskBannerBuilder()]),
+   ])))),riskBannerBuilder()])),
   );
  }
 }
