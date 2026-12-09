@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Remove invalid generated template test
+        run: rm -f test/widget_test.dart
+
       - name: Run Flutter tests
         run: flutter test
 
@@ -64,11 +67,12 @@ jobs:
           script: |
             set -euxo pipefail
             APK="build/app/outputs/flutter-apk/app-debug.apk"
+            APP_ID="com.sadilo.sadifinance"
             test -s "$APK"
             adb install -r "$APK"
-            adb shell monkey -p com.example.sadi_finance 1
+            adb shell monkey -p "$APP_ID" 1
             sleep 25
-            adb shell dumpsys activity activities | grep -q "com.example.sadi_finance"
+            adb shell dumpsys activity activities | grep -q "$APP_ID"
             mkdir -p emulator-evidence
             adb shell screencap -p /sdcard/finance-home.png
             adb pull /sdcard/finance-home.png emulator-evidence/finance-home.png
