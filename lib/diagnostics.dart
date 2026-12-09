@@ -15,6 +15,7 @@ class SadiDiagnostics {
   );
   static const String _storageKey = 'sf_diagnostic_events_v1';
   static const int _maxEvents = 180;
+  static Future<void> _writeQueue = Future<void>.value();
 
   static Future<void> initialize() async {
     if (!enabled) return;
@@ -81,29 +82,41 @@ class SadiDiagnostics {
     }
   }
 
-  static Future<void> record(String event, {String? details}) async {
-    if (!enabled) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
-      final decoded = raw == null ? <dynamic>[] : jsonDecode(raw);
-      final events = decoded is List ? List<dynamic>.from(decoded) : <dynamic>[];
-      events.add(<String, dynamic>{
-        'at': DateTime.now().toIso8601String(),
-        'event': event,
-        if (details != null && details.isNotEmpty)
-          'details': _sanitize(details).substring(
+  static Future<void> record(String event, {String? details}) {
+    if (!enabled) return Future<void>.value();
+
+    final sanitizedDetails = details == null ? null : _sanitize(details);
+    final boundedDetails = sanitizedDetails == null
+        ? null
+        : sanitizedDetails.substring(
             0,
-            _sanitize(details).length > 5000 ? 5000 : _sanitize(details).length,
-          ),
-      });
-      if (events.length > _maxEvents) {
-        events.removeRange(0, events.length - _maxEvents);
+            sanitizedDetails.length > 5000 ? 5000 : sanitizedDetails.length,
+          );
+
+    // Serialize writes so simultaneous framework, sync, and save events cannot
+    // overwrite one another in SharedPreferences.
+    final write = _writeQueue.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString(_storageKey);
+        final decoded = raw == null ? <dynamic>[] : jsonDecode(raw);
+        final events = decoded is List ? List<dynamic>.from(decoded) : <dynamic>[];
+        events.add(<String, dynamic>{
+          'at': DateTime.now().toIso8601String(),
+          'event': event,
+          if (boundedDetails != null && boundedDetails.isNotEmpty)
+            'details': boundedDetails,
+        });
+        if (events.length > _maxEvents) {
+          events.removeRange(0, events.length - _maxEvents);
+        }
+        await prefs.setString(_storageKey, jsonEncode(events));
+      } catch (_) {
+        // Diagnostics must never interrupt the finance app.
       }
-      await prefs.setString(_storageKey, jsonEncode(events));
-    } catch (_) {
-      // Diagnostics must never interrupt the finance app.
-    }
+    });
+    _writeQueue = write;
+    return write;
   }
 
   static Future<void> recordError(
@@ -125,22 +138,25 @@ class SadiDiagnostics {
   ) async {
     if (!enabled) return action();
     final watch = Stopwatch()..start();
-    await record('$operation.started');
+
+    // Logging is deliberately fire-and-forget: saving a finance record must
+    // not wait for diagnostic I/O or add latency to the user's save action.
+    unawaited(record('$operation.started'));
     try {
       final result = await action();
       watch.stop();
-      await record('$operation.succeeded',
-          details: 'duration_ms=${watch.elapsedMilliseconds}');
+      unawaited(record(
+        '$operation.succeeded',
+        details: 'duration_ms=${watch.elapsedMilliseconds}',
+      ));
       return result;
     } catch (error, stack) {
       watch.stop();
-      await recordError(
-        '$operation.failed',
-        error,
-        stack,
-      );
-      await record('$operation.duration',
-          details: 'duration_ms=${watch.elapsedMilliseconds}');
+      unawaited(recordError('$operation.failed', error, stack));
+      unawaited(record(
+        '$operation.duration',
+        details: 'duration_ms=${watch.elapsedMilliseconds}',
+      ));
       rethrow;
     }
   }
