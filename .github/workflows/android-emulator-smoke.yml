@@ -54,7 +54,9 @@ jobs:
           flutter build apk --debug \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=SADI_DIAGNOSTICS=true \
+            --dart-define=APP_VERSION=0.4.8+28
 
       - name: Boot Android emulator, install and launch Finance
         uses: reactivecircus/android-emulator-runner@v2
@@ -83,6 +85,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: finance-android-emulator-evidence
-          path: emulator-evidence/
+          path: |
+            emulator-evidence/
+            build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: warn
           retention-days: 7
