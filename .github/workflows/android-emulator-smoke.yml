@@ -1,0 +1,84 @@
+name: Android Emulator Smoke Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "test/android-emulator-smoke"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finance-emulator-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-emulator-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create . --platforms=android --project-name=sadi_finance
+
+      - name: Configure scheduled notifications
+        run: python3 tool/configure_android_notifications.py
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build debug APK for emulator
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+
+      - name: Boot Android emulator, install and launch Finance
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 600
+          script: |
+            set -euxo pipefail
+            APK="build/app/outputs/flutter-apk/app-debug.apk"
+            test -s "$APK"
+            adb install -r "$APK"
+            adb shell monkey -p com.example.sadi_finance 1
+            sleep 25
+            adb shell dumpsys activity activities | grep -q "com.example.sadi_finance"
+            mkdir -p emulator-evidence
+            adb shell screencap -p /sdcard/finance-home.png
+            adb pull /sdcard/finance-home.png emulator-evidence/finance-home.png
+            adb logcat -d -t 5000 > emulator-evidence/logcat.txt
+
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-android-emulator-evidence
+          path: emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 7
