@@ -675,7 +675,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    await _musicPlayer.setVolume(0);
    await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/ogg'));
    await _fadeMusic(0,musicVolume);
-  } catch(error) {
+  } catch(error, stack) {
+   unawaited(SadiDiagnostics.recordError('music.play', error, stack));
    musicEnabled=false;
    final prefs=await SharedPreferences.getInstance();
    await prefs.setBool('sf_music_enabled',false);
