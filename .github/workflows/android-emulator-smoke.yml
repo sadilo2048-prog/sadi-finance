@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "test/android-emulator-smoke"
+      - "test/temporary-diagnostics"
 
 permissions:
   contents: read
