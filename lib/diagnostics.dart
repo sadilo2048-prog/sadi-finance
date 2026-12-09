@@ -308,6 +308,13 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'در توضیحت نام افراد، شماره حساب، رمز، مبلغ یا اطلاعات خصوصی ننویس.',
+                    style: TextStyle(color: Colors.orangeAccent, fontSize: 10),
+                  ),
+                ),
                 TextField(
                   controller: _feedback,
                   minLines: 2,
