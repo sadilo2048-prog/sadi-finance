@@ -23,6 +23,7 @@ import 'finance_dashboard_summary.dart';
 import 'finance_section.dart';
 import 'finance_sections_manager.dart';
 import 'finance_case_risk.dart';
+import 'diagnostics.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -255,6 +256,7 @@ Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero})
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SadiDiagnostics.initialize();
   if (supabaseConfigured) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabasePublishableKey);
   }
@@ -463,9 +465,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   const retryDelays = <int>[1, 2, 4];
   for (var attempt = 0; ; attempt++) {
    try {
+    await SadiDiagnostics.record('sync.attempt', details: 'attempt=${attempt + 1}');
     await _performCloudSync(showMessage: showMessage);
+    await SadiDiagnostics.record('sync.succeeded');
     return;
-   } catch (error) {
+   } catch (error, stack) {
     final message = error.toString().toLowerCase();
     final isNetworkFailure =
       message.contains('connection reset by peer') ||
@@ -476,7 +480,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
       message.contains('handshakeexception') ||
       message.contains('timed out') ||
       message.contains('network is unreachable');
-    if (!isNetworkFailure || attempt >= retryDelays.length) rethrow;
+    if (!isNetworkFailure || attempt >= retryDelays.length) {
+     await SadiDiagnostics.recordError('sync.failed', error, stack);
+     rethrow;
+    }
+    await SadiDiagnostics.record('sync.retry', details: 'attempt=${attempt + 1}');
     await Future.delayed(Duration(seconds: retryDelays[attempt]));
    }
   }
@@ -947,38 +955,45 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   await save();
  }
  Future<void> save() async {
-  // Persist locally first so the form never waits for notifications or network sync.
-  final p = await SharedPreferences.getInstance();
-  await p.setString('sf_items', jsonEncode(items));
-  await p.setString('sf_history', jsonEncode(history));
-  await p.setStringList('sf_deleted_item_ids', deletedItemIds.toList());
-  _localChangeRevision++;
-  await p.setInt('sf_local_change_revision',_localChangeRevision);
-  _cloudChangesPending=true;
-  await p.setBool('sf_cloud_changes_pending',true);
+  await SadiDiagnostics.track<void>('save.local', () async {
+   // Persist locally first so the form never waits for notifications or network sync.
+   final p = await SharedPreferences.getInstance();
+   await p.setString('sf_items', jsonEncode(items));
+   await p.setString('sf_history', jsonEncode(history));
+   await p.setStringList('sf_deleted_item_ids', deletedItemIds.toList());
+   _localChangeRevision++;
+   await p.setInt('sf_local_change_revision',_localChangeRevision);
+   _cloudChangesPending=true;
+   await p.setBool('sf_cloud_changes_pending',true);
 
-  // Queue reminder refreshes in the background; do not block the save dialog.
-  _notificationQueue = _notificationQueue
-      .catchError((_) {})
-      .then((_) => NotificationService.scheduleAll(
-            List<Map<String, dynamic>>.from(
-              items.map((item) => Map<String, dynamic>.from(item)),
-            ),
-            hour: reminderHour,
-            minute: reminderMinute,
-            enabled: remindersEnabled,
-          ))
-      .catchError((Object error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('اطلاعات ذخیره شد؛ به‌روزرسانی یادآورها با خطا روبه‌رو شد.')),
-          );
-        }
-      });
+   // Queue reminder refreshes in the background; do not block the save dialog.
+   _notificationQueue = _notificationQueue
+       .catchError((_) {})
+       .then((_) => NotificationService.scheduleAll(
+             List<Map<String, dynamic>>.from(
+               items.map((item) => Map<String, dynamic>.from(item)),
+             ),
+             hour: reminderHour,
+             minute: reminderMinute,
+             enabled: remindersEnabled,
+           ))
+       .catchError((Object error) {
+         unawaited(SadiDiagnostics.recordError(
+           'notifications.refresh',
+           error,
+           StackTrace.current,
+         ));
+         if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(
+             const SnackBar(content: Text('اطلاعات ذخیره شد؛ به‌روزرسانی یادآورها با خطا روبه‌رو شد.')),
+           );
+         }
+       });
 
-  // Keep edits local immediately; sync after an idle period or when leaving the app.
-  _scheduleAutoSync();
-}
+   // Keep edits local immediately; sync after an idle period or when leaving the app.
+   _scheduleAutoSync();
+  });
+ }
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  // Only payments belonging to currently active cases contribute to totals and reports.
  List<Map<String,dynamic>> get activePaymentHistory {
@@ -1730,7 +1745,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  final nextMonthStart=Jalali(jalaliMonth.year,jalaliMonth.month,1).addMonths(1).toDateTime();
  final dashboardMetrics=FinanceDashboardMetrics.calculate(items:items,paymentHistory:activePaymentHistory,monthStart:monthStart,nextMonthStart:nextMonthStart,today:now);
  return ListView(padding:const EdgeInsets.all(18),children:[
- Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:gold.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.28))),child:Row(children:[const Icon(Icons.touch_app_rounded,color:gold,size:17),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('ارتباط و پشتیبانی',style:TextStyle(color:muted,fontSize:10))])),const Icon(Icons.chevron_left_rounded,color:gold,size:19)])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold))]),
+ Row(children:[const Icon(Icons.account_balance_wallet,color:gold,size:32),const SizedBox(width:10),Expanded(child:InkWell(onTap:showAboutMaker,borderRadius:BorderRadius.circular(13),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),decoration:BoxDecoration(color:gold.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.28))),child:Row(children:[const Icon(Icons.touch_app_rounded,color:gold,size:17),const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SADI FINANCE',style:TextStyle(color:gold,fontWeight:FontWeight.bold,letterSpacing:2)),Text('مدیریت هوشمند مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('ارتباط و پشتیبانی',style:TextStyle(color:muted,fontSize:10))])),const Icon(Icons.chevron_left_rounded,color:gold,size:19)])))),IconButton(tooltip:signedInUser?.email??'ورود با Google',onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user,color:gold)),IconButton(tooltip:'پشتیبان‌گیری و بازیابی',onPressed:backupRestoreMenu,icon:const Icon(Icons.backup_outlined,color:gold)),IconButton(tooltip:'تنظیمات یادآوری',onPressed:notificationSettings,icon:const Icon(Icons.notifications_active_outlined,color:gold)),if(SadiDiagnostics.enabled) IconButton(tooltip:'عیب‌یاب موقت',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
  Row(children:[
   Expanded(child:Text(syncBusy?'در حال همگام‌سازی...':lastSyncAt!=null?'آخرین همگام‌سازی موفق: ${jdate(lastSyncAt!)} ساعت ${fa(lastSyncAt!.hour.toString().padLeft(2,'0'))}:${fa(lastSyncAt!.minute.toString().padLeft(2,'0'))}':'وضعیت همگام‌سازی: هنوز انجام نشده',style:const TextStyle(color:muted,fontSize:11))),
   FilledButton.tonalIcon(onPressed:syncBusy?null:()async{try{await syncCloud(showMessage:true);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('همگام‌سازی ناموفق: $e'),duration:const Duration(seconds:8)));}},icon:syncBusy?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.cloud_sync),label:const Text('همگام‌سازی')),
