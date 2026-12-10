@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -667,13 +668,45 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   if(musicEnabled) await _startMusic();
   if(mounted)setState((){});
  }
+ Uint8List _buildCalmWave() {
+  // Generate a small original, offline ambient loop as PCM WAV. This avoids
+  // codec/container issues from the previously bundled malformed Ogg/Opus asset.
+  const sampleRate=16000;
+  const seconds=8;
+  const sampleCount=sampleRate*seconds;
+  final bytes=Uint8List(44+sampleCount*2);
+  final data=ByteData.sublistView(bytes);
+  void ascii(int offset,String value){
+   for(var i=0;i<value.length;i++){bytes[offset+i]=value.codeUnitAt(i);}
+  }
+  ascii(0,'RIFF');data.setUint32(4,bytes.length-8,Endian.little);
+  ascii(8,'WAVE');ascii(12,'fmt ');data.setUint32(16,16,Endian.little);
+  data.setUint16(20,1,Endian.little);data.setUint16(22,1,Endian.little);
+  data.setUint32(24,sampleRate,Endian.little);data.setUint32(28,sampleRate*2,Endian.little);
+  data.setUint16(32,2,Endian.little);data.setUint16(34,16,Endian.little);
+  ascii(36,'data');data.setUint32(40,sampleCount*2,Endian.little);
+  const notes=[196.00,246.94,293.66,392.00];
+  for(var i=0;i<sampleCount;i++){
+   final t=i/sampleRate;
+   final fade=(t<0.25?t/0.25:(seconds-t)<0.25?(seconds-t)/0.25:1.0).clamp(0.0,1.0);
+   var sample=0.0;
+   for(var n=0;n<notes.length;n++){
+    final phase=(t*notes[n]*2*math.pi)+(n*0.31);
+    sample+=math.sin(phase)*(n==0?0.34:0.19);
+    sample+=math.sin(phase*2)*0.035;
+   }
+   final gentlePulse=0.88+0.12*math.sin(2*math.pi*t/8);
+   final pcm=(sample*0.018*gentlePulse*fade*32767).round().clamp(-32768,32767);
+   data.setInt16(44+i*2,pcm,Endian.little);
+  }
+  return bytes;
+ }
  Future<void> _startMusic() async {
   try {
-   final encoded=await rootBundle.loadString('assets/audio/sadi_calm.ogg.b64');
-   final bytes=base64Decode(encoded.trim());
+   final bytes=_buildCalmWave();
    await _musicPlayer.setReleaseMode(ReleaseMode.loop);
    await _musicPlayer.setVolume(0);
-   await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/ogg'));
+   await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/wav'));
    await _fadeMusic(0,musicVolume);
   } catch(error, stack) {
    unawaited(SadiDiagnostics.recordError('music.play', error, stack));
