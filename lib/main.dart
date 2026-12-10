@@ -2491,8 +2491,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     Text('نمودار میله‌ای مانده همه پرونده‌های $groupLabel • لمس هر میله برای جزئیات',style:const TextStyle(fontSize:14,fontWeight:FontWeight.bold)),
     const SizedBox(height:8),
     if(currentCases.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:28),child:Center(child:Text('هنوز پرونده‌ای ثبت نشده است.',style:TextStyle(color:Colors.white70)))) else SizedBox(height:142,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:currentCases.map((item){
-     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),amount=_remaining(id),due=_nextDue(id),now=DateTime.now();
-     final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
+     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),amount=_remaining(id),due=_nextDue(id);
      final barColor=dueUrgencyColor(due);
      final ratio=(amount/maxAmount).clamp(.035,1.0);
      return Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:InkWell(onTap:()=>widget.onSelected(id,caseType),borderRadius:BorderRadius.circular(10),child:SizedBox(width:76,height:138,child:Column(children:[
@@ -2516,8 +2515,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     const Text('هر میله نماینده یک پرونده مستقل است؛ موارد همنام با هم ادغام نمی‌شوند.',style:TextStyle(color:muted,fontSize:10)),
     const SizedBox(height:12),
     ...currentCases.map((item){
-     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),due=_nextDue(id),now=DateTime.now();
-     final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
+     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),due=_nextDue(id);
      final urgency=dueUrgencyColor(due);
      final amount=_remaining(id),ratio=(amount/maxAmount).clamp(0.0,1.0);
      final label=due==null?'تسویه':days<0?'${fa((-days).toString())} روز تأخیر':days==0?'امروز':'${fa(days.toString())} روز مانده';
