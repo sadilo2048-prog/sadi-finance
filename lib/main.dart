@@ -24,6 +24,7 @@ import 'finance_section.dart';
 import 'finance_sections_manager.dart';
 import 'music_control_position.dart';
 import 'finance_case_risk.dart';
+import 'due_urgency_color.dart';
 import 'diagnostics.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -2387,9 +2388,10 @@ class MiniInstallmentBars extends StatelessWidget {
   if(rows.isEmpty)return const SizedBox(height:42,child:Center(child:Text('داده‌ای برای نمودار نیست',style:TextStyle(color:muted,fontSize:10))));
   final maxValue=rows.fold<double>(1,(m,x){final v=(x['amount'] as num).toDouble();return v>m?v:m;});
   return SizedBox(height:66,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.fromLTRB(6,5,6,2),decoration:BoxDecoration(color:Colors.black.withOpacity(.18),borderRadius:BorderRadius.circular(10),border:Border.all(color:gold.withOpacity(.14))),child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:rows.asMap().entries.map((entry){
-   final i=entry.key,item=entry.value,value=(item['amount'] as num).toDouble(),ratio=(value/maxValue).clamp(.06,1.0);
+   final i=entry.key,item=entry.value,value=(item['amount'] as num).toDouble(),ratio=(value/maxValue).clamp(.06,1.0),due=DateTime.tryParse(item['due']?.toString()??'');
+   final barColor=dueUrgencyColor(due);
    return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
-    Expanded(child:Align(alignment:Alignment.bottomCenter,child:FractionallySizedBox(heightFactor:ratio,child:Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[gold,Color.lerp(gold,const Color(0xFF76551F),.65)!]),borderRadius:const BorderRadius.vertical(top:Radius.circular(5)),boxShadow:[BoxShadow(color:gold.withOpacity(.16),blurRadius:5)]))))),
+    Expanded(child:Align(alignment:Alignment.bottomCenter,child:FractionallySizedBox(heightFactor:ratio,child:Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[barColor,barColor.withOpacity(.38)]),borderRadius:const BorderRadius.vertical(top:Radius.circular(5)),boxShadow:[BoxShadow(color:barColor.withOpacity(.2),blurRadius:5)]))))),
     const SizedBox(height:3),Text(fa((i+1).toString()),style:const TextStyle(color:muted,fontSize:9))
    ])));
   }).toList()))));
@@ -2438,7 +2440,7 @@ class CaseAnalyticsPanel extends StatelessWidget {
     final title=x['title']?.toString()??'قسط';
     return Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10))),Text(cash(left.round()),style:const TextStyle(color:gold,fontSize:10))]),
-     const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:ratio,minHeight:8,color:due!=null&&DateTime(due.year,due.month,due.day).isBefore(today)?Colors.redAccent:gold,backgroundColor:Colors.white10))
+     const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:ratio,minHeight:8,color:dueUrgencyColor(due),backgroundColor:Colors.white10))
     ]));
    })
   ]));
@@ -2491,7 +2493,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     if(currentCases.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:28),child:Center(child:Text('هنوز پرونده‌ای ثبت نشده است.',style:TextStyle(color:Colors.white70)))) else SizedBox(height:142,child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:currentCases.map((item){
      final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),amount=_remaining(id),due=_nextDue(id),now=DateTime.now();
      final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
-     final barColor=due==null?Colors.grey:Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??widget.bankColor(bank);
+     final barColor=dueUrgencyColor(due);
      final ratio=(amount/maxAmount).clamp(.035,1.0);
      return Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:InkWell(onTap:()=>widget.onSelected(id,caseType),borderRadius:BorderRadius.circular(10),child:SizedBox(width:76,height:138,child:Column(children:[
       SizedBox(height:15,child:Text(cash(amount),maxLines:1,overflow:TextOverflow.fade,softWrap:false,style:const TextStyle(color:gold,fontSize:8))),
@@ -2516,7 +2518,7 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     ...currentCases.map((item){
      final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),due=_nextDue(id),now=DateTime.now();
      final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
-     final urgency=due==null?Colors.grey:Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;
+     final urgency=dueUrgencyColor(due);
      final amount=_remaining(id),ratio=(amount/maxAmount).clamp(0.0,1.0);
      final label=due==null?'تسویه':days<0?'${fa((-days).toString())} روز تأخیر':days==0?'امروز':'${fa(days.toString())} روز مانده';
      return Padding(padding:const EdgeInsets.only(bottom:13),child:InkWell(onTap:()=>widget.onSelected(id,caseType),child:Column(children:[
