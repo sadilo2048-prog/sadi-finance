@@ -671,7 +671,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  }
  Future<void> _startMusic() async {
   try {
-   final encoded=await rootBundle.loadString('assets/audio/sadi_calm.ogg.b64');
+   final encoded=await rootBundle.loadString('assets/audio/sadi_ambient.ogg.b64');
    final bytes=base64Decode(encoded.trim());
    await _musicPlayer.setReleaseMode(ReleaseMode.loop);
    await _musicPlayer.setVolume(0);
