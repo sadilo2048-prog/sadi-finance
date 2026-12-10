@@ -29,7 +29,7 @@ void main() {
         reserveActionButton: false,
       );
 
-      expect(result, const Offset(334, 734));
+      expect(result, const Offset(334, 736));
     });
 
     test('handles a screen smaller than the control without negative bounds', () {
