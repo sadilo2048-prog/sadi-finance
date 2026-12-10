@@ -270,7 +270,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.9+29';
+const appReleaseVersion = '0.4.10+30';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -673,11 +673,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  }
  Future<void> _startMusic() async {
   try {
-   final encoded=await rootBundle.loadString('assets/audio/sadi_ambient.ogg.b64');
-   final bytes=base64Decode(encoded.trim());
+   final data=await rootBundle.load('assets/audio/_- Instrumental 7 (320).mp3');
+   final bytes=data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes);
    await _musicPlayer.setReleaseMode(ReleaseMode.loop);
    await _musicPlayer.setVolume(0);
-   await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/ogg'));
+   await _musicPlayer.play(BytesSource(bytes,mimeType:'audio/mpeg'));
    await _fadeMusic(0,musicVolume);
   } catch(error, stack) {
    unawaited(SadiDiagnostics.recordError('music.play', error, stack));
