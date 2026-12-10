@@ -799,6 +799,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
       children: const [
        Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• امکان جابه‌جایی آیکون شناور موسیقی با کشیدن انگشت و ذخیره موقعیت انتخاب‌شده'),
+       SizedBox(height: 8),
+       Text('• اصلاح فایل موسیقی آفلاین؛ جایگزینی فایل OGG معیوب با نسخه معتبر و بررسی خودکار ساختار صوتی'),
        SizedBox(height: 12),
        Text('نسخه ۰.۴.۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• بازگرداندن نمودار میله‌ای پرونده‌ها در ابتدای نمای کلی بانک‌ها؛ لمس هر میله پرونده مستقل را باز می‌کند'),
