@@ -399,6 +399,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  final AudioPlayer _musicPlayer=AudioPlayer();
  bool musicEnabled=false;
  double musicVolume=0.18;
+ double? _musicLeft;
+ double? _musicTop;
  int _musicFadeToken=0;
  late final AnimationController _riskBannerController;
  bool _riskDialogShown=false;
@@ -663,6 +665,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   final prefs=await SharedPreferences.getInstance();
   musicEnabled=prefs.getBool('sf_music_enabled')??false;
   musicVolume=(prefs.getDouble('sf_music_volume')??0.18).clamp(0.0,1.0).toDouble();
+  _musicLeft=prefs.getDouble('sf_music_left');
+  _musicTop=prefs.getDouble('sf_music_top');
   await _musicPlayer.setReleaseMode(ReleaseMode.loop);
   await _musicPlayer.setVolume(musicVolume);
   if(musicEnabled) await _startMusic();
@@ -749,14 +753,49 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   final prefs=await SharedPreferences.getInstance();
   await prefs.setDouble('sf_music_volume',value);
  }
- Widget _musicFloatingControl()=>Positioned(
-  right:16,bottom:tab==1||tab==2?88:14,
-  child:Tooltip(message:musicEnabled?'خاموش کردن موسیقی • نگه‌داشتن برای تنظیم صدا':'پخش موسیقی ملایم • نگه‌داشتن برای تنظیم صدا',
-   child:GestureDetector(onTap:_toggleMusic,onLongPress:_showMusicVolumeControl,
-    child:Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.22),blurRadius:14,offset:const Offset(0,4))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
+ Future<void> _saveMusicPosition() async {
+  final prefs=await SharedPreferences.getInstance();
+  if(_musicLeft!=null&&_musicTop!=null){
+   await prefs.setDouble('sf_music_left',_musicLeft!);
+   await prefs.setDouble('sf_music_top',_musicTop!);
+  }
+ }
+ Widget _musicFloatingControl(){
+  final defaultBottom=tab==1||tab==2?88.0:14.0;
+  final screen=MediaQuery.sizeOf(context);
+  final safeTop=MediaQuery.paddingOf(context).top;
+  final safeBottom=MediaQuery.paddingOf(context).bottom;
+  final left=_musicLeft;
+  final top=_musicTop;
+  return Positioned(
+   left:left,
+   right:left==null?16:null,
+   top:top,
+   bottom:top==null?defaultBottom:null,
+   child:Tooltip(message:musicEnabled?'لمس: خاموش/روشن • نگه‌داشتن: تنظیم صدا • کشیدن: جابه‌جایی':'لمس: پخش موسیقی • نگه‌داشتن: تنظیم صدا • کشیدن: جابه‌جایی',
+    child:GestureDetector(
+     onTap:_toggleMusic,
+     onLongPress:_showMusicVolumeControl,
+     onPanStart:(_){
+      if(_musicLeft==null||_musicTop==null){
+       setState((){
+        _musicLeft=(screen.width-66).clamp(0.0,screen.width-50);
+        _musicTop=(screen.height-safeTop-safeBottom-defaultBottom-50).clamp(0.0,screen.height-50);
+       });
+      }
+     },
+     onPanUpdate:(details){
+      setState((){
+       _musicLeft=((_musicLeft??(screen.width-66))+details.delta.dx).clamp(0.0,screen.width-50);
+       _musicTop=((_musicTop??(screen.height-safeTop-safeBottom-defaultBottom-50))+details.delta.dy).clamp(0.0,screen.height-50);
+      });
+     },
+     onPanEnd:(_){unawaited(_saveMusicPosition());},
+     child:Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.22),blurRadius:14,offset:const Offset(0,4))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
+    ),
    ),
-  ),
- );
+  );
+ }
  void _scheduleAutoSync(){
   _localChangeRevision++;
   _cloudChangesPending=true;
