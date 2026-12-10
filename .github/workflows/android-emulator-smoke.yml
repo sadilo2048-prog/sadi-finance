@@ -75,6 +75,10 @@ jobs:
             APP_ID="com.sadilo.sadifinance"
             test -s "$APK"
             mkdir -p emulator-evidence
+            # Xiaomi 13T display profile: 1220x2712 pixels, 446 dpi.
+            adb shell wm size 1220x2712
+            adb shell wm density 446
+            printf '%s\n' "Xiaomi 13T display profile simulated on Android Emulator; not Xiaomi/MIUI firmware." > emulator-evidence/device-profile.txt
             adb shell wm size > emulator-evidence/device-size.txt
             adb shell wm density > emulator-evidence/device-density.txt
             adb install -r "$APK"
