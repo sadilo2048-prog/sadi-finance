@@ -8,7 +8,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('bundled background track is a complete Ogg stream with valid pages', () async {
-    final encoded = await rootBundle.loadString('assets/audio/sadi_calm.ogg.b64');
+    final encoded = await rootBundle.loadString('assets/audio/sadi_ambient.ogg.b64');
     final bytes = base64Decode(encoded.trim());
 
     var offset = 0;
