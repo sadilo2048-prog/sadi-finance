@@ -22,6 +22,7 @@ import 'finance_dashboard_metrics.dart';
 import 'finance_dashboard_summary.dart';
 import 'finance_section.dart';
 import 'finance_sections_manager.dart';
+import 'music_control_position.dart';
 import 'finance_case_risk.dart';
 import 'diagnostics.dart';
 
@@ -399,6 +400,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  bool musicEnabled=false;
  double musicVolume=0.18;
  int _musicFadeToken=0;
+ Offset? _musicControlPosition;
  late final AnimationController _riskBannerController;
  bool _riskDialogShown=false;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
@@ -617,7 +619,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  List<FinanceSection> financeSections=FinanceSection.defaults();
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_riskBannerController=AnimationController(vsync:this,duration:const Duration(seconds:12))..repeat();load();_loadMusicSettings();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_riskBannerController=AnimationController(vsync:this,duration:const Duration(seconds:12))..repeat();load();_loadMusicSettings();_loadMusicControlPosition();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
   if(state==AppLifecycleState.paused && _cloudChangesPending){
@@ -716,14 +718,48 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   final prefs=await SharedPreferences.getInstance();
   await prefs.setDouble('sf_music_volume',value);
  }
- Widget _musicFloatingControl()=>Positioned(
-  right:16,bottom:tab==1||tab==2?88:14,
-  child:Tooltip(message:musicEnabled?'خاموش کردن موسیقی • نگه‌داشتن برای تنظیم صدا':'پخش موسیقی ملایم • نگه‌داشتن برای تنظیم صدا',
-   child:GestureDetector(onTap:_toggleMusic,onLongPress:_showMusicVolumeControl,
-    child:Container(width:50,height:50,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.22),blurRadius:14,offset:const Offset(0,4))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
+ Future<void> _loadMusicControlPosition() async {
+  final prefs=await SharedPreferences.getInstance();
+  final x=prefs.getDouble('sf_music_control_x');
+  final y=prefs.getDouble('sf_music_control_y');
+  if(x!=null && y!=null && mounted){
+   setState(()=>_musicControlPosition=Offset(x,y));
+  }
+ }
+ Future<void> _saveMusicControlPosition() async {
+  final position=_musicControlPosition;
+  if(position==null)return;
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setDouble('sf_music_control_x',position.dx);
+  await prefs.setDouble('sf_music_control_y',position.dy);
+ }
+ Widget _musicFloatingControl(Size bounds){
+  final defaultPosition=MusicControlPosition.initial(
+   bounds,reserveActionButton:tab==1||tab==2,
+  );
+  final position=MusicControlPosition.clamp(
+   _musicControlPosition??defaultPosition,bounds,
+  );
+  return Positioned(
+   left:position.dx,top:position.dy,
+   child:Tooltip(message:musicEnabled?'خاموش کردن موسیقی • کشیدن برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا':'پخش موسیقی ملایم • کشیدن برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا',
+    child:GestureDetector(
+     onTap:_toggleMusic,
+     onLongPress:_showMusicVolumeControl,
+     onPanUpdate:(details){
+      final current=MusicControlPosition.clamp(
+       _musicControlPosition??defaultPosition,bounds,
+      );
+      setState(()=>_musicControlPosition=MusicControlPosition.clamp(
+       current+details.delta,bounds,
+      ));
+     },
+     onPanEnd:(_)=>unawaited(_saveMusicControlPosition()),
+     child:Container(width:MusicControlPosition.diameter,height:MusicControlPosition.diameter,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.22),blurRadius:14,offset:const Offset(0,4))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
+    ),
    ),
-  ),
- );
+  );
+ }
  void _scheduleAutoSync(){
   _localChangeRevision++;
   _cloudChangesPending=true;
@@ -1737,7 +1773,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
     Expanded(child:ClipRect(child:SlideTransition(position:Tween<Offset>(begin:const Offset(1,0),end:const Offset(-1,0)).animate(CurvedAnimation(parent:_riskBannerController,curve:Curves.linear)),child:Text(message,maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12))))),
     const Padding(padding:EdgeInsets.symmetric(horizontal:7),child:Icon(Icons.touch_app_rounded,color:Colors.white70,size:16))])))));
  }
-@override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];final hasRisk=thirdOverdueRisks.isNotEmpty;return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?39:0),child:pages[tab])),_thirdOverdueRiskBanner(),_musicFloatingControl()])),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+@override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];final hasRisk=thirdOverdueRisks.isNotEmpty;return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:LayoutBuilder(builder:(context,constraints)=>Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?39:0),child:pages[tab])),_thirdOverdueRiskBanner(),_musicFloatingControl(constraints.biggest)]))),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
  Widget dashboard(){
  final now=DateTime.now();
  final upcomingDue=FinanceDashboardMetrics.upcomingOpenItems(items:items,today:now,days:3);
