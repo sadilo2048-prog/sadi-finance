@@ -2515,7 +2515,8 @@ class _BankInstallmentsOverviewState extends State<BankInstallmentsOverview> {
     const Text('هر میله نماینده یک پرونده مستقل است؛ موارد همنام با هم ادغام نمی‌شوند.',style:TextStyle(color:muted,fontSize:10)),
     const SizedBox(height:12),
     ...currentCases.map((item){
-     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),due=_nextDue(id);
+     final id=item['caseId'].toString(),bank=(item['bank']??'بدون بانک').toString(),title=_title(item),due=_nextDue(id),now=DateTime.now();
+     final days=due==null?999:DateTime(due.year,due.month,due.day).difference(DateTime(now.year,now.month,now.day)).inDays;
      final urgency=dueUrgencyColor(due);
      final amount=_remaining(id),ratio=(amount/maxAmount).clamp(0.0,1.0);
      final label=due==null?'تسویه':days<0?'${fa((-days).toString())} روز تأخیر':days==0?'امروز':'${fa(days.toString())} روز مانده';
