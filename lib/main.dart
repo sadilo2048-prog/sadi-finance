@@ -2350,12 +2350,44 @@ class MiniInstallmentBars extends StatelessWidget {
   final maxValue=rows.fold<double>(1,(m,x){final v=(x['amount'] as num).toDouble();return v>m?v:m;});
   return SizedBox(height:66,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.fromLTRB(6,5,6,2),decoration:BoxDecoration(color:Colors.black.withOpacity(.18),borderRadius:BorderRadius.circular(10),border:Border.all(color:gold.withOpacity(.14))),child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:rows.asMap().entries.map((entry){
    final i=entry.key,item=entry.value,value=(item['amount'] as num).toDouble(),ratio=(value/maxValue).clamp(.06,1.0);
+   final due=DateTime.tryParse(item['due']?.toString()??'');
+   final now=DateTime.now();
+   final today=DateTime(now.year,now.month,now.day);
+   final days=due==null?999:DateTime(due.year,due.month,due.day).difference(today).inDays;
+   final paid=(item['paid'] as num?)?.toDouble()??0;
+   final barColor=paid>=value?Colors.lightBlueAccent:
+     due==null?Colors.grey:
+     days<0?Colors.redAccent:
+     days<=3?Colors.deepOrangeAccent:
+     days<=7?Colors.orangeAccent:
+     days<=14?Colors.amber:
+     days<=30?Colors.lightGreen:
+     Colors.green;
    return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
-    Expanded(child:Align(alignment:Alignment.bottomCenter,child:FractionallySizedBox(heightFactor:ratio,child:Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[gold,Color.lerp(gold,const Color(0xFF76551F),.65)!]),borderRadius:const BorderRadius.vertical(top:Radius.circular(5)),boxShadow:[BoxShadow(color:gold.withOpacity(.16),blurRadius:5)]))))),
-    const SizedBox(height:3),Text(fa((i+1).toString()),style:const TextStyle(color:muted,fontSize:9))
+    Expanded(child:Align(alignment:Alignment.bottomCenter,child:FractionallySizedBox(heightFactor:ratio,child:Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[barColor,barColor.withOpacity(.48)]),borderRadius:const BorderRadius.vertical(top:Radius.circular(5)),boxShadow:[BoxShadow(color:barColor.withOpacity(.22),blurRadius:5)]))))),
+    const SizedBox(height:3),Text(fa((i+1).toString()),style:TextStyle(color:barColor,fontSize:9,fontWeight:FontWeight.bold))
    ])));
   }).toList()))));
  }
+}
+
+Color _dueRiskColor(DateTime? due,DateTime today,Map<String,dynamic> item){
+ if((item['paid'] as num? ?? 0)>=(item['amount'] as num? ?? 0))return Colors.lightBlueAccent;
+ if(due==null)return Colors.grey;
+ final day=DateTime(due.year,due.month,due.day).difference(today).inDays;
+ if(day<0)return Colors.redAccent;
+ if(day<=3)return Colors.deepOrangeAccent;
+ if(day<=7)return Colors.orangeAccent;
+ if(day<=14)return Colors.amber;
+ if(day<=30)return Colors.lightGreen;
+ return Colors.green;
+}
+String _dueRiskLabel(DateTime due,DateTime today){
+ final days=DateTime(due.year,due.month,due.day).difference(today).inDays;
+ if(days<0)return '${fa((-days).toString())} روز تأخیر';
+ if(days==0)return 'سررسید امروز';
+ if(days==1)return 'سررسید فردا';
+ return '${fa(days.toString())} روز تا سررسید';
 }
 
 class CaseAnalyticsPanel extends StatelessWidget {
@@ -2400,7 +2432,8 @@ class CaseAnalyticsPanel extends StatelessWidget {
     final title=x['title']?.toString()??'قسط';
     return Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10))),Text(cash(left.round()),style:const TextStyle(color:gold,fontSize:10))]),
-     const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:ratio,minHeight:8,color:due!=null&&DateTime(due.year,due.month,due.day).isBefore(today)?Colors.redAccent:gold,backgroundColor:Colors.white10))
+     const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:ratio,minHeight:8,color:_dueRiskColor(due,today,x),backgroundColor:Colors.white10)),
+     if(due!=null) Padding(padding:const EdgeInsets.only(top:3),child:Text(_dueRiskLabel(due,today),style:TextStyle(color:_dueRiskColor(due,today,x),fontSize:9)))
     ]));
    })
   ]));
