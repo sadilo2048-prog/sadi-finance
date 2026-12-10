@@ -33,7 +33,7 @@ void main() {
     });
 
     test('drag keeps the control docked to the nearest side edge', () {
-      expect(MusicControlPosition.drag(const Offset(342,300),const Offset(-30,20),const Size(400,800)),const Offset(8,320));
+      expect(MusicControlPosition.drag(const Offset(342,300),const Offset(-30,20),const Size(400,800)),const Offset(342,320));
       expect(MusicControlPosition.drag(const Offset(8,300),const Offset(300,-20),const Size(400,800)),const Offset(342,280));
     });
     test('snapToEdge selects the closest side and preserves vertical position', () {
