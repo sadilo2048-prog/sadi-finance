@@ -734,33 +734,29 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   await prefs.setDouble('sf_music_control_y',position.dy);
  }
  Widget _musicFloatingControl(Size bounds){
-  final defaultPosition=MusicControlPosition.initial(
-   bounds,reserveActionButton:tab==1||tab==2,
-  );
-  final position=MusicControlPosition.clamp(
-   _musicControlPosition??defaultPosition,bounds,
-  );
-  return Positioned(
-   left:position.dx,top:position.dy,
-   child:Tooltip(message:musicEnabled?'خاموش کردن موسیقی • کشیدن برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا':'پخش موسیقی ملایم • کشیدن برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا',
-    child:GestureDetector(
-     onTap:_toggleMusic,
-     onLongPress:_showMusicVolumeControl,
-     onPanUpdate:(details){
-      final current=MusicControlPosition.clamp(
-       _musicControlPosition??defaultPosition,bounds,
-      );
-      setState(()=>_musicControlPosition=MusicControlPosition.clamp(
-       current+details.delta,bounds,
-      ));
-     },
-     onPanEnd:(_)=>unawaited(_saveMusicControlPosition()),
-     child:Container(width:MusicControlPosition.diameter,height:MusicControlPosition.diameter,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.22),blurRadius:14,offset:const Offset(0,4))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
-    ),
-   ),
-  );
- }
- void _scheduleAutoSync(){
+   final defaultPosition=MusicControlPosition.initial(bounds,reserveActionButton:tab==1||tab==2);
+   return ValueListenableBuilder<Offset?>(
+    valueListenable:_musicControlPosition,
+    builder:(context,savedPosition,child){
+     final position=MusicControlPosition.snapToEdge(savedPosition??defaultPosition,bounds);
+     return Positioned(left:position.dx,top:position.dy,
+      child:Tooltip(message:musicEnabled?'خاموش کردن موسیقی • کشیدن روی لبه برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا':'پخش موسیقی ملایم • کشیدن روی لبه برای جابه‌جایی • نگه‌داشتن برای تنظیم صدا',
+       child:GestureDetector(
+        onTap:_toggleMusic,
+        onLongPress:_showMusicVolumeControl,
+        onPanUpdate:(details){_musicControlPosition.value=MusicControlPosition.drag(position,details.delta,bounds);},
+        onPanEnd:(_){
+         _musicControlPosition.value=MusicControlPosition.snapToEdge(_musicControlPosition.value??position,bounds);
+         unawaited(_saveMusicControlPosition());
+        },
+        child:Container(width:MusicControlPosition.diameter,height:MusicControlPosition.diameter,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF28231A),border:Border.all(color:gold.withOpacity(.8)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:8,offset:const Offset(0,3))]),child:Icon(musicEnabled?Icons.music_note_rounded:Icons.music_off_rounded,color:gold,size:25)),
+       ),
+      ),
+     );
+    },
+   );
+  }
+void _scheduleAutoSync(){
   _localChangeRevision++;
   _cloudChangesPending=true;
   _restartAutoSyncTimer();
