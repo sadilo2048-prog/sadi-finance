@@ -1,0 +1,49 @@
+name: Publish diagnostic APK pre-release
+
+on:
+  push:
+    branches:
+      - test/temporary-diagnostics
+    paths:
+      - .github/workflows/publish-diagnostic-prerelease.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sadi-finance-apk
+          path: release-assets
+          repository: ${{ github.repository }}
+          run-id: 48436999521
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify APK asset
+        run: |
+          test -s release-assets/app-release.apk
+          ls -lh release-assets/app-release.apk
+
+      - name: Publish public pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.4.8+28-diagnostics
+          name: Sadi Finance 0.4.8+28 — Diagnostic Test APK
+          prerelease: true
+          draft: false
+          fail_on_unmatched_files: true
+          files: release-assets/app-release.apk
+          body: |
+            Experimental diagnostic build from branch `test/temporary-diagnostics`.
+
+            Source commit: `11a527229bb16b07e2f5cafcc9d05bda5d81bd3e`.
+
+            Automated Flutter tests, Analyze, APK build, and artifact upload passed.
+
+            **Not a stable release:** Xiaomi 13T real-device validation and Android emulator UI evidence are not confirmed. Install only as a test build and keep existing app data backed up.
