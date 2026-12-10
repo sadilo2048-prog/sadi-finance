@@ -6,6 +6,7 @@ on:
     branches:
       - "test/android-emulator-smoke"
       - "test/temporary-diagnostics"
+      - "test/music-control-fix"
 
 permissions:
   contents: read
@@ -57,7 +58,7 @@ jobs:
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
             --dart-define=SADI_DIAGNOSTICS=true \
-            --dart-define=APP_VERSION=0.4.8+28
+            --dart-define=APP_VERSION=0.4.9+29
 
       - name: Boot Android emulator, install and launch Finance
         uses: reactivecircus/android-emulator-runner@v2
