@@ -400,7 +400,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  bool musicEnabled=false;
  double musicVolume=0.18;
  int _musicFadeToken=0;
- Offset? _musicControlPosition;
+ final ValueNotifier<Offset?> _musicControlPosition = ValueNotifier<Offset?>(null);
  late final AnimationController _riskBannerController;
  bool _riskDialogShown=false;
  User? get signedInUser => supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
@@ -658,6 +658,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   _autoSyncTimer?.cancel();
   unawaited(_musicPlayer.dispose());
   _riskBannerController.dispose();
+  _musicControlPosition.dispose();
   super.dispose();
  }
  Future<void> _loadMusicSettings() async {
@@ -723,11 +724,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   final x=prefs.getDouble('sf_music_control_x');
   final y=prefs.getDouble('sf_music_control_y');
   if(x!=null && y!=null && mounted){
-   setState(()=>_musicControlPosition=Offset(x,y));
+   _musicControlPosition.value=Offset(x,y);
   }
  }
  Future<void> _saveMusicControlPosition() async {
-  final position=_musicControlPosition;
+  final position=_musicControlPosition.value;
   if(position==null)return;
   final prefs=await SharedPreferences.getInstance();
   await prefs.setDouble('sf_music_control_x',position.dx);
