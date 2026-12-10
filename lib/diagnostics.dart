@@ -17,6 +17,43 @@ class SadiDiagnostics {
   static const int _maxEvents = 180;
   static Future<void> _writeQueue = Future<void>.value();
 
+  static Timer? _tapWatchdog;
+  static Offset? _lastTapPosition;
+
+  /// After every tap, inspect the rendered tree in diagnostic builds.
+  /// A nearly empty tree is recorded as a suspected blank-screen defect.
+  static void observeTap(PointerEvent event) {
+    if (!enabled || event is! PointerUpEvent) return;
+    _lastTapPosition = event.position;
+    _tapWatchdog?.cancel();
+    _tapWatchdog = Timer(const Duration(milliseconds: 900), () {
+      try {
+        var visualNodes = 0;
+        void inspect(RenderObject node) {
+          if (node is RenderParagraph ||
+              node is RenderImage ||
+              node is RenderCustomPaint) {
+            visualNodes++;
+          }
+          node.visitChildren(inspect);
+        }
+
+        inspect(RendererBinding.instance.renderView);
+        if (visualNodes <= 1) {
+          unawaited(record(
+            'error.ui.blank_after_tap_suspected',
+            details: 'No meaningful visible content detected after tap; '
+                'visual_nodes=$visualNodes; '
+                'tap_x=${_lastTapPosition?.dx.toStringAsFixed(1)}; '
+                'tap_y=${_lastTapPosition?.dy.toStringAsFixed(1)}',
+          ));
+        }
+      } catch (error, stack) {
+        unawaited(recordError('ui.blank_screen_watchdog', error, stack));
+      }
+    });
+  }
+
   static Future<void> initialize() async {
     if (!enabled) return;
 
