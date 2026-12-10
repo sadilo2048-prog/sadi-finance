@@ -1,7 +1,7 @@
 name: sadi_finance
 description: Personal and business installment and debt manager.
 publish_to: 'none'
-version: 0.4.8+28
+version: 0.4.9+29
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -35,4 +35,4 @@ flutter:
     - assets/banks/
     - assets/audio/sadi_calm.ogg.b64
 
-# Test APK target: 0.4.8+28 (Android versionCode 28)
+# Test APK target: 0.4.9+29 (Android versionCode 29)
