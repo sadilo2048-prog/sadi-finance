@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build-and-emulator-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,20 +66,28 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
           script: |
             set -euxo pipefail
             APK="build/app/outputs/flutter-apk/app-debug.apk"
             APP_ID="com.sadilo.sadifinance"
             test -s "$APK"
+            mkdir -p emulator-evidence
+            adb shell wm size > emulator-evidence/device-size.txt
+            adb shell wm density > emulator-evidence/device-density.txt
             adb install -r "$APK"
             adb shell monkey -p "$APP_ID" 1
-            sleep 25
+            sleep 30
             adb shell dumpsys activity activities | grep -q "$APP_ID"
-            mkdir -p emulator-evidence
             adb shell screencap -p /sdcard/finance-home.png
             adb pull /sdcard/finance-home.png emulator-evidence/finance-home.png
-            adb logcat -d -t 5000 > emulator-evidence/logcat.txt
+            adb logcat -d -t 8000 > emulator-evidence/logcat.txt
+            if grep -E "FATAL EXCEPTION|Unhandled Exception|FlutterError" emulator-evidence/logcat.txt; then
+              echo "App startup log contains a fatal error signature."
+              exit 1
+            fi
 
       - name: Upload emulator evidence
         if: always()
