@@ -795,7 +795,10 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۴.۱۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),\n       Text('• امکان لغو یک تراکنش پرداخت به‌صورت مستقل؛ نمایش شماره قسط، مبلغ و تاریخ و حفظ سابقه حسابرسی'),\n       SizedBox(height: 12),\n       Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۴.۱۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• امکان لغو یک تراکنش پرداخت به‌صورت مستقل؛ نمایش شماره قسط، مبلغ و تاریخ و حفظ سابقه حسابرسی'),
+       SizedBox(height: 12),
+       Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• امکان جابه‌جایی آیکون شناور موسیقی با کشیدن انگشت و ذخیره موقعیت انتخاب‌شده'),
        SizedBox(height: 8),
        Text('• اصلاح فایل موسیقی آفلاین؛ جایگزینی فایل OGG معیوب با نسخه معتبر و بررسی خودکار ساختار صوتی'),
