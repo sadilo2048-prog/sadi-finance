@@ -1708,7 +1708,7 @@ void _scheduleAutoSync(){
  String _installmentNumberText(Map<String,dynamic> item){
   final title=(item['title']??'').toString();
   if(item['type']!='قسط')return title;
-  final match=RegExp(r'قسط\\s+(\\d+)\\s+از\\s+(\\d+)').firstMatch(title);
+  final match=RegExp(r'قسط\s+(\d+)\s+از\s+(\d+)').firstMatch(title);
   if(match==null)return 'شماره قسط نامشخص • $title';
   return 'قسط شماره ${fa(match.group(1)!)} از ${fa(match.group(2)!)}';
  }
@@ -1749,7 +1749,7 @@ void _scheduleAutoSync(){
   final amount=(selected['amount'] as num).round(),stableId=_paymentStableId(selected),installment=_installmentNumberText(item);
   final confirmed=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(
    backgroundColor:panel,title:const Text('تأیید لغو پرداخت'),
-   content:Text('پرداخت این تراکنش لغو شود؟\\n$installment\\nمبلغ: ${cash(amount)}\\nتاریخ: ${jdate(DateTime.parse(selected['date'].toString()))}\\nسابقه اصلی پرداخت حفظ می‌شود.'),
+   content:Text('پرداخت این تراکنش لغو شود؟\n$installment\nمبلغ: ${cash(amount)}\\nتاریخ: ${jdate(DateTime.parse(selected['date'].toString()))}\\nسابقه اصلی پرداخت حفظ می‌شود.'),
    actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('بازگشت')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(dc,true),child:const Text('لغو همین تراکنش'))],
   ));
   if(confirmed!=true||!mounted)return;
