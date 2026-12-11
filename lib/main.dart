@@ -553,7 +553,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      if (_paymentCloudId(local) != remoteId || local['reversed_at'] != null) continue;
      local['cloud_id'] = remoteId;
      local['reversed_at'] = reversedAt.toString();
-     final localItem = activeItems.where((x) => x['id'].toString() == local['id'].toString()).firstOrNull;
+     Map<String, dynamic>? localItem;
+     for (final candidate in activeItems) {
+      if (candidate['id'].toString() == local['id'].toString()) { localItem = candidate; break; }
+     }
      if (localItem != null) {
       final currentPaid = (localItem['paid'] as num).round();
       final paymentAmount = (local['amount'] as num).round();
@@ -1765,10 +1768,11 @@ void _scheduleAutoSync(){
     ((reversal['cloud_id'] ?? '').toString().startsWith('reversal_')
       ? (reversal['cloud_id'] as String).substring('reversal_'.length)
       : '')).toString();
-   final original = history.where((entry) =>
-    entry != reversal && _paymentCloudId(entry) == reversalId &&
-    ((entry['amount'] as num?)?.round() ?? 0) > 0
-   ).firstOrNull;
+   Map<String, dynamic>? original;
+   for (final entry in history) {
+    if (entry != reversal && _paymentCloudId(entry) == reversalId &&
+      ((entry['amount'] as num?)?.round() ?? 0) > 0) { original = entry; break; }
+   }
    if (original != null) {
     original['cloud_id'] = reversalId;
     original['reversed_at'] ??= reversal['date']?.toString() ?? DateTime.now().toIso8601String();
@@ -1850,7 +1854,10 @@ void _scheduleAutoSync(){
    if(entry['id'].toString()==itemId){current=entry;break;}
   }
   if(current==null)return;
-  final originalPayment=history.where((entry)=>_paymentCloudId(entry)==originalId && entry['reversed_at']==null).firstOrNull;
+  Map<String,dynamic>? originalPayment;
+  for(final entry in history){
+   if(_paymentCloudId(entry)==originalId && entry['reversed_at']==null){originalPayment=entry;break;}
+  }
   if(originalPayment==null)return;
   final currentPaid=(current['paid'] as num).round();
   if(currentPaid<amount){
