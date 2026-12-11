@@ -541,14 +541,53 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    }
 
    final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
-   final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
+   final remotePaymentsBeforeUpload = await client.from('payment_history').select().eq('user_id', userId);
+   final remotePaymentList = remotePaymentsBeforeUpload as List;
+   var appliedRemoteReversal = false;
+   for (final raw in remotePaymentList) {
+    final remote = Map<String, dynamic>.from(raw as Map);
+    final reversedAt = remote['reversed_at'];
+    if (reversedAt == null) continue;
+    final remoteId = remote['client_id'].toString();
+    for (final local in history) {
+     if (_paymentCloudId(local) != remoteId || local['reversed_at'] != null) continue;
+     local['cloud_id'] = remoteId;
+     local['reversed_at'] = reversedAt.toString();
+     final localItem = activeItems.where((x) => x['id'].toString() == local['id'].toString()).firstOrNull;
+     if (localItem != null) {
+      final currentPaid = (localItem['paid'] as num).round();
+      final paymentAmount = (local['amount'] as num).round();
+      localItem['paid'] = (currentPaid - paymentAmount).clamp(0, 1 << 60);
+      appliedRemoteReversal = true;
+     }
+     break;
+    }
+   }
+   if (appliedRemoteReversal && activeItems.isNotEmpty) {
+    final reconciledRows = activeItems.map((x) => <String, dynamic>{
+     'user_id': userId, 'client_id': x['id'].toString(),
+     'title': x['title'].toString(), 'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+     'amount': (x['amount'] as num).round(), 'paid': (x['paid'] as num).round(),
+     'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
+     'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
+     'case_id': (x['caseId'] ?? '').toString(),
+     'case_title': (x['caseTitle'] ?? x['bankTitle'] ?? '').toString(),
+    }).toList();
+    await client.from('finance_items').upsert(reconciledRows, onConflict: 'user_id,client_id');
+   }
+   final paymentRows = history.where((h) =>
+    itemIds.contains(h['id']?.toString()) &&
+    ((h['amount'] as num?)?.round() ?? 0) > 0
+   ).map((h) {
     final itemId = h['id'].toString();
     final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
     final amount = (h['amount'] as num).round();
     final stableId = (h['cloud_id'] ?? '${itemId}_${date}_${amount}').toString();
     h['cloud_id'] = stableId;
-    return <String, dynamic>{'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
+    final row = <String, dynamic>{'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
      'title': h['title'].toString(), 'amount': amount, 'paid_at': date};
+    if (h['reversed_at'] != null) row['reversed_at'] = h['reversed_at'].toString();
+    return row;
    }).toList();
    if (paymentRows.isNotEmpty) {
     await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
@@ -569,8 +608,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      'category': r['category'] ?? 'شخصی', 'bank': r['bank'] ?? 'بدون بانک',
      'caseId': (r['case_id'] ?? '').toString(), 'caseTitle': (r['case_title'] ?? '').toString()});
    }
-   final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
-   final remotePaymentList = remotePayments as List;
    final mergedPayments = <String, Map<String, dynamic>>{};
    for (final h in history) {
     final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
@@ -579,8 +616,14 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    for (final raw in remotePaymentList) {
     final r = Map<String, dynamic>.from(raw as Map);
     final key = r['client_id'].toString();
-    mergedPayments.putIfAbsent(key, () => {'cloud_id': key, 'id': r['item_client_id'].toString(),
-     'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String()});
+    final existing = mergedPayments[key];
+    if (existing == null) {
+     mergedPayments[key] = {'cloud_id': key, 'id': r['item_client_id'].toString(),
+      'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
+      if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString()};
+    } else if (r['reversed_at'] != null) {
+     existing['reversed_at'] = r['reversed_at'].toString();
+    }
    }
    items = mergedItems.values.toList();
   _ensureParentCaseIds(items);
@@ -961,7 +1004,8 @@ void _scheduleAutoSync(){
   final h=p.getString('sf_history');
   if(a!=null)items=List<Map<String,dynamic>>.from((jsonDecode(a) as List).map((e)=>Map<String,dynamic>.from(e)));
   if(h!=null)history=List<Map<String,dynamic>>.from((jsonDecode(h) as List).map((e)=>Map<String,dynamic>.from(e)));
-   _ensureCaseIds();
+  await _normalizeLegacyPaymentReversals(p);
+  _ensureCaseIds();
   final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];
   deletedItemIds=deleted.toSet();
   _cloudChangesPending=p.getBool('sf_cloud_changes_pending')??false;
@@ -1038,12 +1082,13 @@ void _scheduleAutoSync(){
   });
  }
  int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
- // Only payments belonging to currently active cases contribute to totals and reports.
+ // Cancelled payments remain in the audit ledger but never contribute to totals or reports.
  List<Map<String,dynamic>> get activePaymentHistory {
   final activeIds=items.map((item)=>item['id']?.toString()).whereType<String>().toSet();
   return history.where((entry){
    final id=entry['id']?.toString();
-   return id!=null && activeIds.contains(id) && !deletedItemIds.contains(id);
+   return id!=null && activeIds.contains(id) && !deletedItemIds.contains(id) &&
+    entry['reversed_at'] == null && ((entry['amount'] as num?)?.round() ?? 0) > 0;
   }).toList();
  }
  int get paid=>activePaymentHistory.fold(0,(s,x)=>s+(x['amount'] as num).round());
@@ -1708,16 +1753,43 @@ void _scheduleAutoSync(){
   final amount=(payment['amount'] as num).round();
   return '${itemId}_${date}_${amount}';
  }
+ Future<void> _normalizeLegacyPaymentReversals(SharedPreferences prefs) async {
+  var changed = false;
+  final legacyReversals = history.where((entry) =>
+   (entry['cloud_id'] ?? '').toString().startsWith('reversal_') ||
+   entry['reversal_of'] != null ||
+   ((entry['amount'] as num?)?.round() ?? 0) < 0
+  ).toList();
+  for (final reversal in legacyReversals) {
+   final reversalId = (reversal['reversal_of'] ??
+    ((reversal['cloud_id'] ?? '').toString().startsWith('reversal_')
+      ? (reversal['cloud_id'] as String).substring('reversal_'.length)
+      : '')).toString();
+   final original = history.where((entry) =>
+    entry != reversal && _paymentCloudId(entry) == reversalId &&
+    ((entry['amount'] as num?)?.round() ?? 0) > 0
+   ).firstOrNull;
+   if (original != null) {
+    original['cloud_id'] = reversalId;
+    original['reversed_at'] ??= reversal['date']?.toString() ?? DateTime.now().toIso8601String();
+    changed = true;
+    history.remove(reversal);
+   }
+  }
+  if (changed) {
+   await prefs.setString('sf_history', jsonEncode(history));
+   _cloudChangesPending = true;
+   _localChangeRevision++;
+   await prefs.setInt('sf_local_change_revision', _localChangeRevision);
+   await prefs.setBool('sf_cloud_changes_pending', true);
+  }
+ }
  Future<void> _reversePaymentForItem(Map<String,dynamic> item) async {
   final itemId=item['id'].toString();
-  final reversedIds=history
-   .where((entry)=>(entry['cloud_id']??'').toString().startsWith('reversal_'))
-   .map((entry)=>(entry['cloud_id'] as String).substring('reversal_'.length))
-   .toSet();
   final eligible=history.where((entry)=>
    entry['id']?.toString()==itemId &&
    (entry['amount'] as num).round()>0 &&
-   !reversedIds.contains(_paymentCloudId(entry))
+   entry['reversed_at']==null
   ).toList()..sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
   if(eligible.isEmpty){
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تراکنش پرداختِ قابل لغو برای این قسط پیدا نشد.')));
@@ -1758,7 +1830,7 @@ void _scheduleAutoSync(){
   if(selected==null||!mounted)return;
   final amount=(selected['amount'] as num).round();
   final originalId=_paymentCloudId(selected);
-  final alreadyReversed=history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$originalId');
+  final alreadyReversed=history.any((entry)=>_paymentCloudId(entry)==originalId && entry['reversed_at']!=null);
   if(alreadyReversed)return;
   final confirmed=await showDialog<bool>(
    context:context,
@@ -1778,22 +1850,16 @@ void _scheduleAutoSync(){
    if(entry['id'].toString()==itemId){current=entry;break;}
   }
   if(current==null)return;
-  final currentReversalExists=history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$originalId');
-  if(currentReversalExists)return;
+  final originalPayment=history.where((entry)=>_paymentCloudId(entry)==originalId && entry['reversed_at']==null).firstOrNull;
+  if(originalPayment==null)return;
   final currentPaid=(current['paid'] as num).round();
   if(currentPaid<amount){
    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ پرداخت فعلی با این تراکنش هم‌خوانی ندارد؛ برای جلوگیری از تغییر اشتباه، لغو انجام نشد.')));
    return;
   }
   current['paid']=currentPaid-amount;
-  history.insert(0,{
-   'title':'لغو پرداخت • ${selected['title']??'پرداخت'}',
-   'amount':-amount,
-   'date':DateTime.now().toIso8601String(),
-   'id':itemId,
-   'cloud_id':'reversal_$originalId',
-   'reversal_of':originalId,
-  });
+  originalPayment['cloud_id']=originalId;
+  originalPayment['reversed_at']=DateTime.now().toIso8601String();
   await save();
   if(mounted){
    setState((){});
