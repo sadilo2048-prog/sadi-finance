@@ -1697,6 +1697,103 @@ void _scheduleAutoSync(){
   )));
   title.dispose();amount.dispose();count.dispose();
  }
+ String _paymentCloudId(Map<String,dynamic> payment) {
+  final existing=(payment['cloud_id']??'').toString();
+  if(existing.isNotEmpty)return existing;
+  final itemId=payment['id'].toString();
+  final date=DateTime.parse(payment['date'].toString()).toUtc().toIso8601String();
+  final amount=(payment['amount'] as num).round();
+  return '${itemId}_${date}_${amount}';
+ }
+ Future<void> _reversePaymentForItem(Map<String,dynamic> item) async {
+  final itemId=item['id'].toString();
+  final reversedIds=history
+   .where((entry)=>(entry['cloud_id']??'').toString().startsWith('reversal_'))
+   .map((entry)=>(entry['cloud_id'] as String).substring('reversal_'.length))
+   .toSet();
+  final eligible=history.where((entry)=>
+   entry['id']?.toString()==itemId &&
+   (entry['amount'] as num).round()>0 &&
+   !reversedIds.contains(_paymentCloudId(entry))
+  ).toList()..sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+  if(eligible.isEmpty){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تراکنش پرداختِ قابل لغو برای این قسط پیدا نشد.')));
+   return;
+  }
+  final selected=await showModalBottomSheet<Map<String,dynamic>>(
+   context:context,
+   backgroundColor:panel,
+   isScrollControlled:true,
+   builder:(sheetContext)=>SafeArea(child:Padding(
+    padding:const EdgeInsets.fromLTRB(12,12,12,18),
+    child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('انتخاب تراکنش برای لغو',style:TextStyle(color:gold,fontSize:16,fontWeight:FontWeight.bold)),
+     const SizedBox(height:6),
+     Text(item['title'].toString(),style:const TextStyle(color:muted,fontSize:11)),
+     const SizedBox(height:8),
+     Flexible(child:ListView.separated(
+      shrinkWrap:true,
+      itemCount:eligible.length,
+      separatorBuilder:(_,__)=>const Divider(height:1,color:Colors.white12),
+      itemBuilder:(context,index){
+       final payment=eligible[index];
+       final amount=(payment['amount'] as num).round();
+       final date=DateTime.parse(payment['date'].toString());
+       return ListTile(
+        leading:const Icon(Icons.receipt_long,color:gold),
+        title:Text(cash(amount),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+        subtitle:Text(jdate(date)+' • '+(payment['title']??'پرداخت').toString(),style:const TextStyle(color:muted,fontSize:11)),
+        trailing:const Icon(Icons.chevron_left,color:muted),
+        onTap:()=>Navigator.pop(sheetContext,Map<String,dynamic>.from(payment)),
+       );
+      },
+     )),
+     TextButton(onPressed:()=>Navigator.pop(sheetContext),child:const Text('انصراف')),
+    ]),
+   )),
+  );
+  if(selected==null||!mounted)return;
+  final amount=(selected['amount'] as num).round();
+  final originalId=_paymentCloudId(selected);
+  final alreadyReversed=history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$originalId');
+  if(alreadyReversed)return;
+  final confirmed=await showDialog<bool>(
+   context:context,
+   builder:(dialogContext)=>AlertDialog(
+    backgroundColor:panel,
+    title:const Text('تأیید لغو تراکنش'),
+    content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟\nسایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('بازگشت')),
+     FilledButton(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg),onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('لغو همین تراکنش')),
+    ],
+   ),
+  );
+  if(confirmed!=true||!mounted)return;
+  final current=items.where((entry)=>entry['id'].toString()==itemId).firstOrNull;
+  if(current==null)return;
+  final currentReversalExists=history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$originalId');
+  if(currentReversalExists)return;
+  final currentPaid=(current['paid'] as num).round();
+  if(currentPaid<amount){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ پرداخت فعلی با این تراکنش هم‌خوانی ندارد؛ برای جلوگیری از تغییر اشتباه، لغو انجام نشد.')));
+   return;
+  }
+  current['paid']=currentPaid-amount;
+  history.insert(0,{
+   'title':'لغو پرداخت • ${selected['title']??'پرداخت'}',
+   'amount':-amount,
+   'date':DateTime.now().toIso8601String(),
+   'id':itemId,
+   'cloud_id':'reversal_$originalId',
+   'reversal_of':originalId,
+  });
+  await save();
+  if(mounted){
+   setState((){});
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('فقط همان تراکنش لغو شد و سابقه آن حفظ شد.')));
+  }
+ }
  Future<void> payFor(Map<String,dynamic> x)async{final ctrl=TextEditingController();final left=(x['amount'] as num).round()-(x['paid'] as num).round();await showDialog(context:context,builder:(dc)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['title'] as String),Text('مانده: ${cash(left)}',style:const TextStyle(color:gold)),TextField(controller:ctrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ پرداختی')),TextButton(onPressed:()=>ctrl.text=left.toString(),child:const Text('پرداخت کامل'))]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{final a=parseFaInt(ctrl.text);if(a==null||a<=0||a>left)return;x['paid']=(x['paid'] as num).round()+a;history.insert(0,{'title':x['title'],'amount':a,'date':DateTime.now().toIso8601String(),'id':x['id']});await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);},child:const Text('ثبت پرداخت'))]));}
  Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
  Future<void> _openMakerWhatsApp() async {
@@ -2063,7 +2160,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
       IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
       IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
-      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
+      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
       if(!done)IconButton(tooltip:'ثبت پرداخت',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
