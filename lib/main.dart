@@ -129,6 +129,34 @@ Future<bool> _runBackgroundCloudSync() async {
       ? <Map<String, dynamic>>[]
       : List<Map<String, dynamic>>.from(
           (jsonDecode(rawHistory) as List).map((e) => Map<String, dynamic>.from(e)));
+  String paymentCloudId(Map<String, dynamic> payment) {
+    final existing = (payment['cloud_id'] ?? '').toString();
+    if (existing.isNotEmpty) return existing;
+    final itemId = payment['id'].toString();
+    final date = DateTime.parse(payment['date'].toString()).toUtc().toIso8601String();
+    final amount = (payment['amount'] as num).round();
+    return '${itemId}_${date}_${amount}';
+  }
+  final legacyReversals = history.where((entry) =>
+    (entry['cloud_id'] ?? '').toString().startsWith('reversal_') ||
+    entry['reversal_of'] != null ||
+    ((entry['amount'] as num?)?.round() ?? 0) < 0
+  ).toList();
+  for (final reversal in legacyReversals) {
+    final reversalId = (reversal['reversal_of'] ??
+      ((reversal['cloud_id'] ?? '').toString().startsWith('reversal_')
+        ? (reversal['cloud_id'] as String).substring('reversal_'.length) : '')).toString();
+    Map<String, dynamic>? original;
+    for (final entry in history) {
+      if (entry != reversal && paymentCloudId(entry) == reversalId &&
+        ((entry['amount'] as num?)?.round() ?? 0) > 0) { original = entry; break; }
+    }
+    if (original != null) {
+      original['cloud_id'] = reversalId;
+      original['reversed_at'] ??= reversal['date']?.toString() ?? DateTime.now().toIso8601String();
+      history.remove(reversal);
+    }
+  }
   final deletedIds = (prefs.getStringList('sf_deleted_item_ids') ?? <String>[]).toSet();
   final userId = user.id;
 
@@ -146,6 +174,36 @@ Future<bool> _runBackgroundCloudSync() async {
   final activeItems = items
       .where((x) => !deletedIds.contains(x['id'].toString()))
       .toList();
+  final deletedAt = DateTime.now().toUtc().toIso8601String();
+  for (final id in List<String>.of(deletedIds)) {
+    await client.from('finance_items').update({'deleted_at': deletedAt})
+        .eq('user_id', userId).eq('client_id', id);
+  }
+
+  final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
+  final remotePaymentsBeforeUpload = await client.from('payment_history').select().eq('user_id', userId);
+  final remotePaymentList = remotePaymentsBeforeUpload as List;
+  var appliedRemoteReversal = false;
+  for (final raw in remotePaymentList) {
+    final remote = Map<String, dynamic>.from(raw as Map);
+    if (remote['reversed_at'] == null) continue;
+    final remoteId = remote['client_id'].toString();
+    for (final local in history) {
+      if (paymentCloudId(local) != remoteId || local['reversed_at'] != null) continue;
+      local['cloud_id'] = remoteId;
+      local['reversed_at'] = remote['reversed_at'].toString();
+      for (final localItem in activeItems) {
+        if (localItem['id'].toString() == local['id'].toString()) {
+          final currentPaid = (localItem['paid'] as num).round();
+          final paymentAmount = (local['amount'] as num).round();
+          localItem['paid'] = (currentPaid - paymentAmount).clamp(0, 1 << 60);
+          appliedRemoteReversal = true;
+          break;
+        }
+      }
+      break;
+    }
+  }
   if (activeItems.isNotEmpty) {
     final rows = activeItems.map((x) => <String, dynamic>{
       'user_id': userId,
@@ -162,24 +220,21 @@ Future<bool> _runBackgroundCloudSync() async {
     }).toList();
     await client.from('finance_items').upsert(rows, onConflict: 'user_id,client_id');
   }
-
-  final deletedAt = DateTime.now().toUtc().toIso8601String();
-  for (final id in List<String>.of(deletedIds)) {
-    await client.from('finance_items').update({'deleted_at': deletedAt})
-        .eq('user_id', userId).eq('client_id', id);
-  }
-
-  final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
-  final paymentRows = history.where((h) => itemIds.contains(h['id']?.toString())).map((h) {
+  final paymentRows = history.where((h) =>
+    itemIds.contains(h['id']?.toString()) &&
+    ((h['amount'] as num?)?.round() ?? 0) > 0
+  ).map((h) {
     final itemId = h['id'].toString();
     final date = DateTime.parse(h['date'].toString()).toUtc().toIso8601String();
     final amount = (h['amount'] as num).round();
     final stableId = (h['cloud_id'] ?? '${itemId}_${date}_${amount}').toString();
     h['cloud_id'] = stableId;
-    return <String, dynamic>{
+    final row = <String, dynamic>{
       'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
       'title': h['title'].toString(), 'amount': amount, 'paid_at': date,
     };
+    if (h['reversed_at'] != null) row['reversed_at'] = h['reversed_at'].toString();
+    return row;
   }).toList();
   if (paymentRows.isNotEmpty) {
     await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
@@ -207,7 +262,6 @@ Future<bool> _runBackgroundCloudSync() async {
     }
   }
 
-  final remotePayments = await client.from('payment_history').select().eq('user_id', userId);
   final mergedPayments = <String, Map<String, dynamic>>{};
   for (final h in history) {
     final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
@@ -216,11 +270,17 @@ Future<bool> _runBackgroundCloudSync() async {
   for (final raw in remotePayments as List) {
     final r = Map<String, dynamic>.from(raw as Map);
     final key = r['client_id'].toString();
-    mergedPayments.putIfAbsent(key, () => {
-      'cloud_id': key, 'id': r['item_client_id'].toString(),
-      'title': r['title'], 'amount': r['amount'],
-      'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
-    });
+    final existing = mergedPayments[key];
+    if (existing == null) {
+      mergedPayments[key] = {
+        'cloud_id': key, 'id': r['item_client_id'].toString(),
+        'title': r['title'], 'amount': r['amount'],
+        'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
+        if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString(),
+      };
+    } else if (r['reversed_at'] != null) {
+      existing['reversed_at'] = r['reversed_at'].toString();
+    }
   }
 
   items = mergedItems.values.toList();
