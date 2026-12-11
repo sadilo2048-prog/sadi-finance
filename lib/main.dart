@@ -448,6 +448,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  bool authBusy=false; bool syncBusy=false;
  Future<void>? _syncInFlight;
  bool _syncAgainRequested=false;
+ bool _syncShowMessageRequested=false;
  Timer? _autoSyncTimer;
  bool _cloudChangesPending=false;
  int _localChangeRevision=0;
@@ -504,20 +505,40 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  Future<void> syncCloud({bool showMessage=false}) {
   final running = _syncInFlight;
   if (running != null) {
-   // A save/delete may happen while an older sync is still using its snapshot.
-   // Remember the request and run one fresh pass as soon as the current pass ends.
+   // Keep the busy state active and drain one fresh pass after the current
+   // snapshot finishes. All callers await the complete drain operation.
    _syncAgainRequested = true;
+   _syncShowMessageRequested = _syncShowMessageRequested || showMessage;
    return running;
   }
-  final operation = _runCloudSyncWithRetry(showMessage: showMessage);
+  _syncShowMessageRequested = showMessage;
+  final operation = _drainCloudSyncRequests();
   _syncInFlight = operation;
   return operation.whenComplete(() {
    if (identical(_syncInFlight, operation)) _syncInFlight = null;
-   if (_syncAgainRequested) {
-    _syncAgainRequested = false;
-    unawaited(syncCloud(showMessage: showMessage));
-   }
   });
+ }
+
+ Future<void> _drainCloudSyncRequests() async {
+  syncBusy = true;
+  syncError = null;
+  if (mounted) setState(() {});
+  try {
+   do {
+    _syncAgainRequested = false;
+    await _runCloudSyncWithRetry();
+   } while (_syncAgainRequested);
+
+   if (_syncShowMessageRequested && mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+     content:Text('همگام‌سازی موفق. ارسال: $lastUploadedItems پرونده و $lastUploadedPayments پرداخت؛ بازیابی: $lastDownloadedItems پرونده و $lastDownloadedPayments پرداخت.'),
+     duration:const Duration(seconds:6)));
+   }
+  } finally {
+   _syncShowMessageRequested = false;
+   syncBusy = false;
+   if (mounted) setState(() {});
+  }
  }
 
  // Retry transient network resets. Upserts use stable user/client IDs, so replaying
@@ -555,9 +576,6 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   final revisionAtSyncStart = _localChangeRevision;
   if (!supabaseConfigured) throw StateError('تنظیمات اتصال Supabase کامل نیست.');
   if (signedInUser == null) throw StateError('حساب Google به Supabase متصل نیست.');
-  syncBusy = true;
-  syncError = null;
-  if (mounted) setState(() {});
   try {
    final userId = signedInUser!.id;
    final client = Supabase.instance.client;
@@ -707,16 +725,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
     await prefs.setBool('sf_cloud_changes_pending', true);
    }
    if (mounted) setState(() {});
-   if (showMessage && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content:Text('همگام‌سازی موفق. ارسال: $sentItems پرونده و $sentPayments پرداخت؛ بازیابی: ${items.length} پرونده و ${remotePaymentList.length} پرداخت.'),
-    duration:const Duration(seconds:6)));
   } catch (e) {
    syncError = e.toString();
    if (mounted) setState(() {});
    rethrow;
-  } finally {
-   syncBusy = false;
-   if (mounted) setState(() {});
   }
  }
 
