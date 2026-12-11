@@ -2112,7 +2112,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     ...group.asMap().entries.map((entry){final i=entry.key,x=entry.value;final due=DateTime.parse(x['due'].toString()),a=(x['amount'] as num).round(),p=(x['paid'] as num).round();return Card(color:panel,child:ListTile(onTap:(){Navigator.pop(routeContext);editItem(x);},leading:CircleAvatar(backgroundColor:gold.withOpacity(.14),child:Text(fa((i+1).toString()),style:const TextStyle(color:gold))),title:Text(x['title'].toString()),subtitle:Text('سررسید: '+jdate(due)+' • پرداخت: '+cash(p)),trailing:Text(cash(a-p),style:const TextStyle(color:gold,fontSize:11))));}),
     const SizedBox(height:18),const Text('نمودار پرداخت‌ها و سوابق تراکنش',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
     if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
-    ...payments.map((h){final a=(h['amount'] as num).round(),ratio=total==0?0.0:(a/total).clamp(0.0,1.0);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(cash(a),style:const TextStyle(color:gold,fontSize:11))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:gold,backgroundColor:Colors.white10)),Text(jdate(DateTime.parse(h['date'].toString())),style:const TextStyle(color:muted,fontSize:10))]));})
+    ...payments.map((h){final a=(h['amount'] as num).round(),reversed=h['reversed_at']!=null,ratio=total==0||reversed?0.0:(a/total).clamp(0.0,1.0);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(reversed?'لغوشده':cash(a),style:TextStyle(color:reversed?muted:gold,fontSize:11))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:reversed?muted:gold,backgroundColor:Colors.white10)),Text(jdate(DateTime.parse(h['date'].toString()))+(reversed?' • لغوشده':''),style:const TextStyle(color:muted,fontSize:10))]));})
    ]))),_thirdOverdueRiskBanner()])
   )));
  }
@@ -2158,7 +2158,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
     Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)))]),const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),Text('مانده کل: '+cash(bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt())),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))])),
     const SizedBox(height:14),...bankItems.map(tile),
-    const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.take(30).map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(jdate(DateTime.parse(h['date']))),trailing:Text(cash((h['amount'] as num).round()),style:const TextStyle(color:gold,fontSize:11))))
+    const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.take(30).map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(jdate(DateTime.parse(h['date']))+(h['reversed_at']!=null?' • لغوشده':'')),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
    ]))
   ]))]);
  }
@@ -2199,7 +2199,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      const SizedBox(height:8),...bankItems.map(tile),
      const SizedBox(height:13),const Text('دفتر حسابرسی پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:14)),
      if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
-     ...payments.take(30).map((h)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:5),leading:const Icon(Icons.receipt_long,color:gold,size:19),title:Text(h['title']?.toString()??'پرداخت قسط',style:const TextStyle(fontSize:12)),subtitle:Text(jdate(DateTime.parse(h['date'])),style:const TextStyle(color:muted,fontSize:10)),trailing:Text(cash((h['amount'] as num).round()),style:const TextStyle(color:gold,fontSize:11))))
+     ...payments.take(30).map((h)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:5),leading:Icon(h['reversed_at']!=null?Icons.history:Icons.receipt_long,color:h['reversed_at']!=null?muted:gold,size:19),title:Text(h['title']?.toString()??'پرداخت قسط',style:const TextStyle(fontSize:12)),subtitle:Text(jdate(DateTime.parse(h['date']))+(h['reversed_at']!=null?' • لغوشده':''),style:const TextStyle(color:muted,fontSize:10)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
     ]))
    ]))
   ]);
@@ -2294,8 +2294,8 @@ Future<void> showBankSummary(String bank, String type) async {
         dense: true,
         contentPadding: EdgeInsets.zero,
         title: Text(h['title'].toString()),
-        subtitle: Text(jdate(DateTime.parse(h['date'].toString()))),
-        trailing: Text(cash((h['amount'] as num).round()),style: const TextStyle(color: gold,fontSize: 11)),
+        subtitle: Text(jdate(DateTime.parse(h['date'].toString()))+(h['reversed_at']!=null?' • لغوشده':'')),
+        trailing: Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style: TextStyle(color: h['reversed_at']!=null?muted:gold,fontSize: 11)),
        )),
       ]),
      ),
