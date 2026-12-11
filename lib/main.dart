@@ -270,7 +270,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.10+30';
+const appReleaseVersion = '0.4.11+31';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -795,7 +795,7 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۴.۱۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),\n       Text('• امکان لغو یک تراکنش پرداخت به‌صورت مستقل؛ نمایش شماره قسط، مبلغ و تاریخ و حفظ سابقه حسابرسی'),\n       SizedBox(height: 12),\n       Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• امکان جابه‌جایی آیکون شناور موسیقی با کشیدن انگشت و ذخیره موقعیت انتخاب‌شده'),
        SizedBox(height: 8),
        Text('• اصلاح فایل موسیقی آفلاین؛ جایگزینی فایل OGG معیوب با نسخه معتبر و بررسی خودکار ساختار صوتی'),
@@ -1697,6 +1697,86 @@ void _scheduleAutoSync(){
   )));
   title.dispose();amount.dispose();count.dispose();
  }
+ String _paymentStableId(Map<String,dynamic> payment){
+  final existing=(payment['cloud_id']??'').toString();
+  if(existing.isNotEmpty)return existing;
+  final itemId=payment['id'].toString();
+  final date=DateTime.parse(payment['date'].toString()).toUtc().toIso8601String();
+  final amount=(payment['amount'] as num).round();
+  return '${itemId}_${date}_${amount}';
+ }
+ String _installmentNumberText(Map<String,dynamic> item){
+  final title=(item['title']??'').toString();
+  if(item['type']!='قسط')return title;
+  final match=RegExp(r'قسط\\s+(\\d+)\\s+از\\s+(\\d+)').firstMatch(title);
+  if(match==null)return 'شماره قسط نامشخص • $title';
+  return 'قسط شماره ${fa(match.group(1)!)} از ${fa(match.group(2)!)}';
+ }
+ List<Map<String,dynamic>> _reversiblePaymentsFor(Map<String,dynamic> item){
+  final itemId=item['id'].toString();
+  final reversedIds=history.where((entry)=>(entry['cloud_id']??'').toString().startsWith('reversal_'))
+   .map((entry)=>(entry['cloud_id']??'').toString().substring('reversal_'.length)).toSet();
+  final result=history.where((entry){
+   if(entry['id']?.toString()!=itemId)return false;
+   if(((entry['amount'] as num?)?.round()??0)<=0)return false;
+   return !reversedIds.contains(_paymentStableId(entry));
+  }).toList();
+  result.sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+  return result;
+ }
+ Future<void> _reversePayment(Map<String,dynamic> item)async{
+  final candidates=_reversiblePaymentsFor(item);
+  if(candidates.isEmpty){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تراکنش پرداختِ قابل لغو برای این قسط وجود ندارد.')));
+   return;
+  }
+  final selected=await showDialog<Map<String,dynamic>>(context:context,builder:(dc)=>AlertDialog(
+   backgroundColor:panel,
+   title:const Text('انتخاب تراکنش برای لغو'),
+   content:SizedBox(width:double.maxFinite,height:candidates.length*76.0>340.0?340.0:candidates.length*76.0,child:ListView.separated(
+    shrinkWrap:true,itemCount:candidates.length,separatorBuilder:(_,__)=>const Divider(height:1,color:Colors.white12),
+    itemBuilder:(c,index){
+     final payment=candidates[index],amount=(payment['amount'] as num).round(),date=DateTime.parse(payment['date'].toString());
+     return ListTile(contentPadding:EdgeInsets.zero,
+      title:Text(_installmentNumberText(item),style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold)),
+      subtitle:Text('تاریخ پرداخت: ${jdate(date)}',style:const TextStyle(color:muted,fontSize:10)),
+      trailing:Text(cash(amount),style:const TextStyle(color:gold,fontSize:11)),
+      onTap:()=>Navigator.pop(dc,payment));
+    })),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف'))],
+  ));
+  if(selected==null||!mounted)return;
+  final amount=(selected['amount'] as num).round(),stableId=_paymentStableId(selected),installment=_installmentNumberText(item);
+  final confirmed=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(
+   backgroundColor:panel,title:const Text('تأیید لغو پرداخت'),
+   content:Text('پرداخت این تراکنش لغو شود؟\\n$installment\\nمبلغ: ${cash(amount)}\\nتاریخ: ${jdate(DateTime.parse(selected['date'].toString()))}\\nسابقه اصلی پرداخت حفظ می‌شود.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('بازگشت')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(dc,true),child:const Text('لغو همین تراکنش'))],
+  ));
+  if(confirmed!=true||!mounted)return;
+  if(history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$stableId'))return;
+  final currentIndex=items.indexWhere((entry)=>entry['id'].toString()==item['id'].toString());
+  if(currentIndex<0)return;
+  final current=items[currentIndex],paid=(current['paid'] as num).round();
+  if(amount<=0||amount>paid){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ این تراکنش با مانده پرداخت‌شده قسط سازگار نیست؛ تغییری اعمال نشد.')));
+   return;
+  }
+  selected['cloud_id']=stableId;
+  history.insert(0,{
+   'title':'لغو پرداخت • ${selected['title']}',
+   'amount':-amount,
+   'date':DateTime.now().toIso8601String(),
+   'id':current['id'],
+   'cloud_id':'reversal_$stableId',
+   'reversal_of':stableId,
+  });
+  current['paid']=paid-amount;
+  await save();
+  if(mounted){
+   setState((){});
+   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('پرداخت $installment به مبلغ ${cash(amount)} لغو شد و مانده قسط اصلاح شد.')));
+  }
+ }
  Future<void> payFor(Map<String,dynamic> x)async{final ctrl=TextEditingController();final left=(x['amount'] as num).round()-(x['paid'] as num).round();await showDialog(context:context,builder:(dc)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['title'] as String),Text('مانده: ${cash(left)}',style:const TextStyle(color:gold)),TextField(controller:ctrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ پرداختی')),TextButton(onPressed:()=>ctrl.text=left.toString(),child:const Text('پرداخت کامل'))]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{final a=parseFaInt(ctrl.text);if(a==null||a<=0||a>left)return;x['paid']=(x['paid'] as num).round()+a;history.insert(0,{'title':x['title'],'amount':a,'date':DateTime.now().toIso8601String(),'id':x['id']});await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);},child:const Text('ثبت پرداخت'))]));}
  Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
  Future<void> _openMakerWhatsApp() async {
@@ -2063,7 +2143,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
       IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
       IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
-      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
+      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePayment(x);},itemBuilder:(c)=>[const PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),if(p>0&&_reversiblePaymentsFor(x).isNotEmpty)const PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت پرداخت')),const PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),const PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
       if(!done)IconButton(tooltip:'ثبت پرداخت',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
