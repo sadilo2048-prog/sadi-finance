@@ -265,7 +265,7 @@ Future<bool> _runBackgroundCloudSync() async {
     final key = (h['cloud_id'] ?? '${h['id']}_${h['date']}_${h['amount']}').toString();
     mergedPayments[key] = Map<String, dynamic>.from(h)..['cloud_id'] = key;
   }
-  for (final raw in remotePayments as List) {
+  for (final raw in remotePaymentList) {
     final r = Map<String, dynamic>.from(raw as Map);
     final key = r['client_id'].toString();
     final existing = mergedPayments[key];
