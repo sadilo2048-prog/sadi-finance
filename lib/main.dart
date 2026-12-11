@@ -1038,9 +1038,15 @@ void _scheduleAutoSync(){
  // Only payments belonging to currently active cases contribute to totals and reports.
  List<Map<String,dynamic>> get activePaymentHistory {
   final activeIds=items.map((item)=>item['id']?.toString()).whereType<String>().toSet();
+  final reversedPaymentIds=history.where((entry)=>(entry['cloud_id']??'').toString().startsWith('reversal_'))
+   .map((entry)=>(entry['cloud_id']??'').toString().substring('reversal_'.length)).toSet();
   return history.where((entry){
    final id=entry['id']?.toString();
-   return id!=null && activeIds.contains(id) && !deletedItemIds.contains(id);
+   if(id==null||!activeIds.contains(id)||deletedItemIds.contains(id))return false;
+   final cloudId=(entry['cloud_id']??'').toString();
+   if(cloudId.startsWith('reversal_'))return false;
+   final stableId=cloudId.isNotEmpty?cloudId:_paymentStableId(entry);
+   return !reversedPaymentIds.contains(stableId);
   }).toList();
  }
  int get paid=>activePaymentHistory.fold(0,(s,x)=>s+(x['amount'] as num).round());
@@ -1764,7 +1770,7 @@ void _scheduleAutoSync(){
   selected['cloud_id']=stableId;
   history.insert(0,{
    'title':'لغو پرداخت • ${selected['title']}',
-   'amount':-amount,
+   'amount':amount,
    'date':DateTime.now().toIso8601String(),
    'id':current['id'],
    'cloud_id':'reversal_$stableId',
