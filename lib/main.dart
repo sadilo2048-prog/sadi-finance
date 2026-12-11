@@ -2326,7 +2326,7 @@ Future<void> showBankSummary(String bank, String type) async {
    const Text('روند پرداخت شش ماه اخیر',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
    const SizedBox(height:8),
    Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15)),child:Column(children:monthly.map((m){
-    final ratio=m.total/maxMonth;
+    final ratio=(m.total/maxMonth).clamp(0.0,1.0);
     final label=' ${fa(m.month.month.toString().padLeft(2,'0'))} / ${fa(m.month.year.toString())}';
     return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
      SizedBox(width:76,child:Text(label,style:const TextStyle(color:muted,fontSize:10))),
