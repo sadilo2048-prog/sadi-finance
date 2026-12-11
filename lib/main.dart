@@ -795,6 +795,9 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۴.۱۱', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• امکان لغو یک تراکنش پرداخت مشخص با حفظ سابقه و بدون دست‌زدن به سایر پرداخت‌های قسط'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۴.۹', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• امکان جابه‌جایی آیکون شناور موسیقی با کشیدن انگشت و ذخیره موقعیت انتخاب‌شده'),
        SizedBox(height: 8),
