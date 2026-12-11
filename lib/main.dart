@@ -1773,7 +1773,10 @@ void _scheduleAutoSync(){
    ),
   );
   if(confirmed!=true||!mounted)return;
-  final current=items.where((entry)=>entry['id'].toString()==itemId).firstOrNull;
+  Map<String,dynamic>? current;
+  for(final entry in items){
+   if(entry['id'].toString()==itemId){current=entry;break;}
+  }
   if(current==null)return;
   final currentReversalExists=history.any((entry)=>(entry['cloud_id']??'').toString()=='reversal_$originalId');
   if(currentReversalExists)return;
