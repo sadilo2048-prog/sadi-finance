@@ -183,7 +183,6 @@ Future<bool> _runBackgroundCloudSync() async {
   final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
   final remotePaymentsBeforeUpload = await client.from('payment_history').select().eq('user_id', userId);
   final remotePaymentList = remotePaymentsBeforeUpload as List;
-  var appliedRemoteReversal = false;
   for (final raw in remotePaymentList) {
     final remote = Map<String, dynamic>.from(raw as Map);
     if (remote['reversed_at'] == null) continue;
@@ -197,7 +196,6 @@ Future<bool> _runBackgroundCloudSync() async {
           final currentPaid = (localItem['paid'] as num).round();
           final paymentAmount = (local['amount'] as num).round();
           localItem['paid'] = (currentPaid - paymentAmount).clamp(0, 1 << 60);
-          appliedRemoteReversal = true;
           break;
         }
       }
