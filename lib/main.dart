@@ -175,13 +175,16 @@ Future<bool> _runBackgroundCloudSync() async {
       .where((x) => !deletedIds.contains(x['id'].toString()))
       .toList();
   final deletedAt = DateTime.now().toUtc().toIso8601String();
-  for (final id in List<String>.of(deletedIds)) {
+  final deletedIdsToSync = List<String>.of(deletedIds);
+  if (deletedIdsToSync.isNotEmpty) {
     await client.from('finance_items').update({'deleted_at': deletedAt})
-        .eq('user_id', userId).eq('client_id', id);
+        .eq('user_id', userId).inFilter('client_id', deletedIdsToSync);
   }
 
   final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
-  final remotePaymentsBeforeUpload = await client.from('payment_history').select().eq('user_id', userId);
+  final remotePaymentsBeforeUpload = await client.from('payment_history')
+      .select('client_id,item_client_id,title,amount,paid_at,reversed_at')
+      .eq('user_id', userId);
   final remotePaymentList = remotePaymentsBeforeUpload as List;
   for (final raw in remotePaymentList) {
     final remote = Map<String, dynamic>.from(raw as Map);
@@ -238,7 +241,9 @@ Future<bool> _runBackgroundCloudSync() async {
     await client.from('payment_history').upsert(paymentRows, onConflict: 'user_id,client_id');
   }
 
-  final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
+  final remoteItems = await client.from('finance_items')
+      .select('client_id,deleted_at,title,item_type,amount,paid,due_at,category,bank,case_id,case_title')
+      .eq('user_id', userId);
   final mergedItems = <String, Map<String, dynamic>>{
     for (final x in activeItems) x['id'].toString(): Map<String, dynamic>.from(x),
   };
@@ -612,12 +617,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    // tombstones while this loop is suspended; iterating the live Set throws
    // Concurrent modification during iteration and interrupts deletion sync.
    final deletedIdsToSync = List<String>.of(deletedItemIds);
-   for (final id in deletedIdsToSync) {
-    await client.from('finance_items').update({'deleted_at':deletedAt}).eq('user_id',userId).eq('client_id',id);
+   if (deletedIdsToSync.isNotEmpty) {
+    await client.from('finance_items').update({'deleted_at':deletedAt})
+     .eq('user_id',userId).inFilter('client_id',deletedIdsToSync);
    }
 
    final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
-   final remotePaymentsBeforeUpload = await client.from('payment_history').select().eq('user_id', userId);
+   final remotePaymentsBeforeUpload = await client.from('payment_history')
+      .select('client_id,item_client_id,title,amount,paid_at,reversed_at')
+      .eq('user_id', userId);
    final remotePaymentList = remotePaymentsBeforeUpload as List;
    var appliedRemoteReversal = false;
    for (final raw in remotePaymentList) {
@@ -673,7 +681,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
     sentPayments = paymentRows.length;
    }
 
-   final remoteItems = await client.from('finance_items').select().eq('user_id', userId);
+   final remoteItems = await client.from('finance_items')
+      .select('client_id,deleted_at,title,item_type,amount,paid,due_at,category,bank,case_id,case_title')
+      .eq('user_id', userId);
    final remoteItemList = remoteItems as List;
    final mergedItems = <String, Map<String, dynamic>>{
     for (final x in activeItems) x['id'].toString(): Map<String, dynamic>.from(x),
