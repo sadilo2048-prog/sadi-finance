@@ -2336,7 +2336,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    child:Container(
     decoration:BoxDecoration(
      borderRadius:BorderRadius.circular(19),
-     gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white.withOpacity(.055),Colors.transparent,gold.withOpacity(isInstallment?.035:.012)]),
+     gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white.withOpacity(.055),Colors.transparent,gold.withOpacity(isInstallment ? .035 : .012)]),
     ),
     child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
      Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
