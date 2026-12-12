@@ -2073,9 +2073,9 @@ void _scheduleAutoSync(){
   Widget panelCard(Widget child,{EdgeInsets padding=const EdgeInsets.all(14),double radius=20,Color? borderColor})=>Container(
    padding:padding,
    decoration:BoxDecoration(
-    color=const Color(0xFF17191D),
+    color:const Color(0xFF17191D),
     borderRadius:BorderRadius.circular(radius),
-    border:Border.all(color:(borderColor??Colors.white).withOpacity(borderColor==null?.075:.28)),
+    border:Border.all(color:(borderColor??Colors.white).withOpacity(borderColor == null ? .075 : .28)),
     boxShadow:[BoxShadow(color=Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,8))],
    ),
    child:child,
@@ -2223,7 +2223,7 @@ void _scheduleAutoSync(){
       const Text('نزدیک‌ترین سررسید',style:TextStyle(color:muted,fontSize:9)),const SizedBox(height:3),
       Text(metrics.nearestDueItem!['title']?.toString()??'پرونده مالی',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),
       Text(metrics.nearestDueDate==null?'تاریخ ثبت نشده':jdate(metrics.nearestDueDate!),style:const TextStyle(color:muted,fontSize:9)),
-     ])),Text(cash(metrics.nearestDueItem!['amount'] is num?((metrics.nearestDueItem!['amount'] as num)-(metrics.nearestDueItem!['paid'] as num)):0),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.w800)),
+     ])),Text(cash(metrics.nearestDueItem!['amount'] is num ? ((metrics.nearestDueItem!['amount'] as num)-(metrics.nearestDueItem!['paid'] as num)) : 0),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.w800)),
      const Icon(Icons.chevron_left,color:muted),
     ]))),
     if(metrics.nearestDueItem==null&&overdue.isEmpty)panelCard(const Row(children:[Icon(Icons.verified_rounded,color:Colors.greenAccent,size:21),SizedBox(width:9),Expanded(child:Text('فعلاً مورد فوری برای پیگیری وجود ندارد. وضعیت مالی‌ات مرتب است.',style:TextStyle(color:Colors.white70,fontSize:11,height:1.6)))])),
