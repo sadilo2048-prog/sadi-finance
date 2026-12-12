@@ -444,7 +444,93 @@ class NotificationService {
     }
   }
 }
-class SadiApp extends StatelessWidget{const SadiApp({super.key});@override Widget build(BuildContext c)=>MaterialApp(title:'Sadi Finance',debugShowCheckedModeBanner:false,theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:bg,colorScheme:const ColorScheme.dark(primary:gold,secondary:gold,surface:panel),useMaterial3:true,inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),home:const Directionality(textDirection:TextDirection.rtl,child:FinanceHome()));}
+class SadiApp extends StatelessWidget {
+ const SadiApp({super.key});
+ @override
+ Widget build(BuildContext context) => MaterialApp(
+  title: 'Sadi Finance',
+  debugShowCheckedModeBanner: false,
+  theme: ThemeData(
+   brightness: Brightness.dark,
+   scaffoldBackgroundColor: bg,
+   colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
+   useMaterial3: true,
+   inputDecorationTheme: InputDecorationTheme(
+    filled: true,
+    fillColor: panel,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+   ),
+  ),
+  home: const Directionality(
+   textDirection: TextDirection.rtl,
+   child: _AndroidBackExitGuard(child: FinanceHome()),
+  ),
+ );
+}
+
+class _AndroidBackExitGuard extends StatefulWidget {
+ const _AndroidBackExitGuard({required this.child});
+ final Widget child;
+ @override
+ State<_AndroidBackExitGuard> createState() => _AndroidBackExitGuardState();
+}
+
+class _AndroidBackExitGuardState extends State<_AndroidBackExitGuard> {
+ DateTime? _firstBackAt;
+ bool _exitDialogOpen = false;
+
+ Future<void> _handleBack() async {
+  if (_exitDialogOpen) return;
+  final now = DateTime.now();
+  final isSecondPress = _firstBackAt != null &&
+      now.difference(_firstBackAt!) <= const Duration(seconds: 2);
+  if (!isSecondPress) {
+   _firstBackAt = now;
+   ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(const SnackBar(
+     content: Text('برای خروج، دوباره دکمه بازگشت را بزنید.'),
+     duration: Duration(seconds: 2),
+    ));
+   return;
+  }
+
+  _firstBackAt = null;
+  _exitDialogOpen = true;
+  final shouldExit = await showDialog<bool>(
+   context: context,
+   barrierDismissible: false,
+   builder: (dialogContext) => AlertDialog(
+    title: const Text('خروج از برنامه'),
+    content: const Text('آیا مطمئن هستید که می‌خواهید خارج شوید؟'),
+    actions: [
+     TextButton(
+      onPressed: () => Navigator.of(dialogContext).pop(false),
+      child: const Text('خیر'),
+     ),
+     FilledButton(
+      onPressed: () => Navigator.of(dialogContext).pop(true),
+      child: const Text('بله'),
+     ),
+    ],
+   ),
+  );
+  _exitDialogOpen = false;
+  if (!mounted) return;
+  if (shouldExit == true) {
+   await SystemNavigator.pop();
+  }
+ }
+
+ @override
+ Widget build(BuildContext context) => PopScope<void>(
+  canPop: false,
+  onPopInvokedWithResult: (didPop, result) {
+   if (!didPop) _handleBack();
+  },
+  child: widget.child,
+ );
+}
 
 class FinanceHome extends StatefulWidget{const FinanceHome({super.key});@override State<FinanceHome> createState()=>_FinanceHomeState();}
 class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, TickerProviderStateMixin{
