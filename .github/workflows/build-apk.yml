@@ -23,6 +23,15 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sadi_finance
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle*', 'android/build.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Configure scheduled notifications
         run: python3 tool/configure_android_notifications.py
       - name: Configure permanent release signing
@@ -49,13 +58,25 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-        run: >-
-          flutter build apk --release
-          --dart-define=SUPABASE_URL="$SUPABASE_URL"
-          --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
-          --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
-          --dart-define=SADI_DIAGNOSTICS=true
-          --dart-define=APP_VERSION=0.4.13+33
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "APK build attempt $attempt/4"
+            if flutter build apk --release \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+              --dart-define=SADI_DIAGNOSTICS=true \
+              --dart-define=APP_VERSION=0.4.13+33; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 45))
+              echo "Build failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "APK build failed after four attempts."
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
