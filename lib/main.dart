@@ -2076,7 +2076,7 @@ void _scheduleAutoSync(){
     color:const Color(0xFF17191D),
     borderRadius:BorderRadius.circular(radius),
     border:Border.all(color:(borderColor??Colors.white).withOpacity(borderColor == null ? .075 : .28)),
-    boxShadow:[BoxShadow(color=Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,8))],
+    boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:18,offset:const Offset(0,8))],
    ),
    child:child,
   );
@@ -2090,15 +2090,6 @@ void _scheduleAutoSync(){
     if(onTap!=null)TextButton(onPressed:onTap,style:TextButton.styleFrom(foregroundColor:gold,padding:const EdgeInsets.symmetric(horizontal:8)),child:Text(action,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
    ]),
   );
-  Widget miniStat(String label,String value,IconData icon,{Color tint=gold})=>Expanded(child:Container(
-   padding:const EdgeInsets.symmetric(horizontal:10,vertical:12),
-   decoration:BoxDecoration(color:Colors.white.withOpacity(.045),borderRadius:BorderRadius.circular(15),border:Border.all(color:Colors.white.withOpacity(.07))),
-   child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Icon(icon,color:tint,size:18),const SizedBox(height:8),
-    Text(value,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:tint,fontSize:13,fontWeight:FontWeight.w800)),
-    const SizedBox(height:3),Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:9)),
-   ]),
-  ));
   Widget actionTile(IconData icon,String title,String subtitle,VoidCallback onTap)=>Expanded(child:Material(
    color:Colors.transparent,
    child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(
@@ -2250,9 +2241,6 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  List<String> get installmentBanks=>_orderedBanks('قسط');
  List<String> get debtBanks=>_orderedBanks('بدهی');
  List<DropdownMenuItem<String>> _sectionDropdownItems()=>financeSections.map((section)=>DropdownMenuItem<String>(value:section.name,child:Row(children:[Icon(financeSectionIcon(section.iconKey),color:gold,size:17),const SizedBox(width:8),Text(section.name)]))).toList();
- Future<void> _manageFinanceSections() async {
-  await showDialog<void>(context:context,builder:(dialogContext)=>FinanceSectionsManager(initialSections:financeSections,onSave:_saveFinanceSections));
- }
  Future<void> _saveFinanceSections(List<FinanceSection> updated) async {
   final previous=List<FinanceSection>.of(financeSections);
   final originalItems=items.map((item)=>Map<String,dynamic>.from(item)).toList();
