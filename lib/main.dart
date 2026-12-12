@@ -2294,7 +2294,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   final ids=bankItems.map((x)=>x['id']?.toString()??'').toSet(),payments=history.where((h)=>ids.contains(h['id']?.toString())).toList();
   final total=bankItems.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round()),paidAmount=bankItems.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round()),left=bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt()),openCount=bankItems.where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
   return Column(children:[
-   Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:Row(children:[const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده اقساط',style:TextStyle(fontSize:21,fontWeight:FontWeight.bold)),Text('هر پرونده مستقل؛ امکان ثبت چند پرونده از یک بانک',style:TextStyle(color:muted,fontSize:11))])),IconButton(tooltip:'نمای کلی بانک‌ها',onPressed:_openInstallmentBanksOverview,icon:const Icon(Icons.account_balance,color:gold,size:27))])),
+   Container(margin:const EdgeInsets.fromLTRB(14,12,14,10),padding:const EdgeInsets.symmetric(horizontal:15,vertical:13),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF49391F),Color(0xFF211B12),Color(0xFF11151D)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.48)),boxShadow:[BoxShadow(color:gold.withOpacity(.12),blurRadius:18,offset:const Offset(0,5)),const BoxShadow(color:Colors.black54,blurRadius:8,offset:Offset(0,4))]),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:gold.withOpacity(.13),border:Border.all(color:gold.withOpacity(.5)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:12)]),child:const Icon(Icons.event_note_rounded,color:gold,size:23)),const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده اقساط',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Colors.white)),SizedBox(height:3),Text('مدیریت هوشمند پرونده‌ها و پرداخت‌ها',style:TextStyle(color:Colors.white60,fontSize:10))])),IconButton(tooltip:'نمای کلی بانک‌ها',onPressed:_openInstallmentBanksOverview,icon:const Icon(Icons.account_balance_rounded,color:gold,size:25))])),
    Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankRailTab(item,item['caseId'].toString()==caseId)).toList())),
     Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
@@ -2322,24 +2322,21 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  final bank=x['bank']?.toString()??'بدون بانک';
  final dueText=days==0?'امروز، موعد پرداخت':days>0?(fa(days.toString())+' روز تا سررسید'):(fa((-days).toString())+' روز تأخیر');
  final isInstallment=x['type']=='قسط';
- return Card(
-  color:isInstallment?gold.withOpacity(.055):panel,
-  elevation:0,
-  margin:const EdgeInsets.only(bottom:10),
-  shape:RoundedRectangleBorder(
-   borderRadius:BorderRadius.circular(15),
-   side:BorderSide(color:isInstallment?gold.withOpacity(.19):Colors.white.withOpacity(.055)),
+ return Container(
+  margin:const EdgeInsets.only(bottom:11),
+  decoration:BoxDecoration(
+   borderRadius:BorderRadius.circular(19),
+   gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:isInstallment?[const Color(0xFF29251D),const Color(0xFF171A22),const Color(0xFF101319)]:[const Color(0xFF202633),const Color(0xFF151922),const Color(0xFF101319)]),
+   border:Border.all(color:isInstallment?gold.withOpacity(.34):Colors.white.withOpacity(.13)),
+   boxShadow:[BoxShadow(color:(isInstallment?gold:Colors.blueGrey).withOpacity(.10),blurRadius:15,offset:const Offset(0,5)),const BoxShadow(color:Colors.black54,blurRadius:7,offset:Offset(0,3))],
   ),
-  child:InkWell(
-   borderRadius:BorderRadius.circular(15),
+  child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(19),child:InkWell(
+   borderRadius:BorderRadius.circular(19),
    onTap:()=>showCaseDetails(x),
    child:Container(
     decoration:BoxDecoration(
-     borderRadius:BorderRadius.circular(15),
-     gradient:isInstallment?LinearGradient(
-      begin:Alignment.topRight,end:Alignment.bottomLeft,
-      colors:[gold.withOpacity(.075),gold.withOpacity(.025),Colors.white.withOpacity(.012)],
-     ):null,
+     borderRadius:BorderRadius.circular(19),
+     gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white.withOpacity(.055),Colors.transparent,gold.withOpacity(isInstallment?.035:.012)]),
     ),
     child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
      Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -2358,7 +2355,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      ])
     ])),
    ),
-  ),
+  )),
  );
  }
 Future<void> showBankSummary(String bank, String type) async {
