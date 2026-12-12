@@ -460,10 +460,69 @@ class SadiApp extends StatelessWidget {
     fillColor: panel,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
    ),
+   // Shared visual language for every in-app message and confirmation.
+   snackBarTheme: SnackBarThemeData(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: const Color(0xF21B1B1B),
+    contentTextStyle: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5),
+    shape: RoundedRectangleBorder(
+     borderRadius: BorderRadius.circular(17),
+     side: BorderSide(color: gold.withOpacity(.34), width: 1),
+    ),
+    elevation: 12,
+    insetPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+   ),
+   dialogTheme: DialogThemeData(
+    backgroundColor: panel,
+    surfaceTintColor: Colors.transparent,
+    elevation: 18,
+    shape: RoundedRectangleBorder(
+     borderRadius: BorderRadius.circular(22),
+     side: BorderSide(color: gold.withOpacity(.28), width: 1),
+    ),
+    titleTextStyle: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+    contentTextStyle: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.8),
+    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+   ),
   ),
   home: const Directionality(
    textDirection: TextDirection.rtl,
    child: _AndroidBackExitGuard(child: FinanceHome()),
+  ),
+ );
+}
+
+class _SadiGlassMessage extends StatelessWidget {
+ const _SadiGlassMessage({required this.icon, required this.message, required this.tone});
+ final IconData icon;
+ final String message;
+ final Color tone;
+
+ @override
+ Widget build(BuildContext context) => ClipRRect(
+  borderRadius: BorderRadius.circular(17),
+  child: BackdropFilter(
+   filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+   child: Container(
+    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+    decoration: BoxDecoration(
+     gradient: const LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: [Color(0xE62B2924), Color(0xE6171717)],
+     ),
+     borderRadius: BorderRadius.circular(17),
+     border: Border.all(color: tone.withOpacity(.42)),
+     boxShadow: [BoxShadow(color: tone.withOpacity(.10), blurRadius: 16, offset: const Offset(0, 5))],
+    ),
+    child: Row(
+     children: [
+      Icon(icon, color: tone, size: 20),
+      const SizedBox(width: 11),
+      Expanded(child: Text(message, textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5, fontWeight: FontWeight.w600))),
+     ],
+    ),
+   ),
   ),
  );
 }
@@ -489,7 +548,13 @@ class _AndroidBackExitGuardState extends State<_AndroidBackExitGuard> {
    ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(const SnackBar(
-     content: Text('برای خروج، دوباره دکمه بازگشت را بزنید.'),
+     backgroundColor: Colors.transparent,
+     elevation: 0,
+     content: _SadiGlassMessage(
+      icon: Icons.touch_app_rounded,
+      message: 'برای خروج، دوباره بازگشت را لمس کنید.',
+      tone: Color(0xFFD6AD55),
+     ),
      duration: Duration(seconds: 2),
     ));
    return;
