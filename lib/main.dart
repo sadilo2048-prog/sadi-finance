@@ -19,9 +19,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:workmanager/workmanager.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
-import 'finance_dashboard_summary.dart';
 import 'finance_section.dart';
-import 'finance_sections_manager.dart';
 import 'music_control_position.dart';
 import 'finance_case_risk.dart';
 import 'due_urgency_color.dart';
@@ -2241,43 +2239,6 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  List<String> get installmentBanks=>_orderedBanks('قسط');
  List<String> get debtBanks=>_orderedBanks('بدهی');
  List<DropdownMenuItem<String>> _sectionDropdownItems()=>financeSections.map((section)=>DropdownMenuItem<String>(value:section.name,child:Row(children:[Icon(financeSectionIcon(section.iconKey),color:gold,size:17),const SizedBox(width:8),Text(section.name)]))).toList();
- Future<void> _saveFinanceSections(List<FinanceSection> updated) async {
-  final previous=List<FinanceSection>.of(financeSections);
-  final originalItems=items.map((item)=>Map<String,dynamic>.from(item)).toList();
-  final oldByName={for(final section in previous)section.name:section};
-  final newById={for(final section in updated)section.id:section};
-  final prefs=await SharedPreferences.getInstance();
-  final previousSectionsJson=jsonEncode(previous.map((section)=>section.toJson()).toList());
-  final previousItemsJson=jsonEncode(originalItems);
-  final updatedSectionsJson=jsonEncode(updated.map((section)=>section.toJson()).toList());
-  final updatedItems=originalItems.map((item)=>Map<String,dynamic>.from(item)).toList();
-  var recordsChanged=false;
-  for(final item in updatedItems){
-   final oldName=(item['category']??'شخصی').toString();
-   final oldSection=oldByName[oldName];
-   if(oldSection==null)continue;
-   final newSection=newById[oldSection.id];
-   if(newSection!=null && newSection.name!=oldName){item['category']=newSection.name;recordsChanged=true;}
-  }
-  try{
-   await prefs.setString('sf_finance_sections_v1',updatedSectionsJson);
-   if(recordsChanged){
-    items=updatedItems;
-    await save();
-   }
-   financeSections=List<FinanceSection>.of(updated);
-   if(mounted)setState((){});
-  }catch(error){
-   financeSections=previous;
-   items=originalItems;
-   try{
-    await prefs.setString('sf_finance_sections_v1',previousSectionsJson);
-    await prefs.setString('sf_items',previousItemsJson);
-   }catch(_){}
-   rethrow;
-  }
- }
-
  Future<void> _saveBankOrder(String type,List<String> order) async {
   final prefs=await SharedPreferences.getInstance();
   if(type=='قسط'){installmentBankOrder=List<String>.of(order);await prefs.setStringList('sf_installment_bank_order',installmentBankOrder);}
