@@ -16,6 +16,11 @@ if not SOURCE.is_file():
 for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
     target = RES / f"mipmap-{density}"
     target.mkdir(parents=True, exist_ok=True)
+    # flutter create leaves a PNG with the same Android resource name;
+    # remove it so the approved JPG is the sole ic_launcher resource.
+    generated_png = target / "ic_launcher.png"
+    if generated_png.exists():
+        generated_png.unlink()
     shutil.copyfile(SOURCE, target / "ic_launcher.jpg")
 
 foreground = RES / "drawable-nodpi"
