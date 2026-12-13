@@ -455,11 +455,11 @@ class SadiApp extends StatelessWidget {
    scaffoldBackgroundColor: bg,
    colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
    useMaterial3: true,
-   inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: panel,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-   ),
+   appBarTheme: AppBarTheme(backgroundColor: panel,foregroundColor: Colors.white,surfaceTintColor: Colors.transparent,elevation: 0,centerTitle: false,iconTheme: const IconThemeData(color: gold),titleTextStyle: const TextStyle(color: Colors.white,fontSize: 16,fontWeight: FontWeight.w800)),
+   cardTheme: CardThemeData(color: panel,elevation: 0,margin: const EdgeInsets.symmetric(vertical: 5),shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),side: BorderSide(color: gold.withOpacity(.18),width: 1))),
+   listTileTheme: ListTileThemeData(tileColor: const Color(0x801B1D22),shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),iconColor: gold,contentPadding: const EdgeInsets.symmetric(horizontal: 13,vertical: 3),titleTextStyle: const TextStyle(color: Colors.white,fontSize: 12,fontWeight: FontWeight.w700),subtitleTextStyle: const TextStyle(color: muted,fontSize: 10,height: 1.5)),
+   dividerTheme: const DividerThemeData(color: Color(0x24FFFFFF),thickness: 1,space: 20),
+   inputDecorationTheme: InputDecorationTheme(filled: true,fillColor: const Color(0xCC202229),contentPadding: const EdgeInsets.symmetric(horizontal: 14,vertical: 13),border: OutlineInputBorder(borderRadius: BorderRadius.circular(15),borderSide: BorderSide(color: gold.withOpacity(.18))),enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15),borderSide: BorderSide(color: Colors.white.withOpacity(.10))),focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15),borderSide: BorderSide(color: gold.withOpacity(.75),width: 1.4)),labelStyle: const TextStyle(color: muted,fontSize: 12),hintStyle: const TextStyle(color: Colors.white38,fontSize: 11)),
    // Shared visual language for every in-app message and confirmation.
    snackBarTheme: SnackBarThemeData(
     behavior: SnackBarBehavior.floating,
@@ -2602,9 +2602,8 @@ Future<void> showBankSummary(String bank, String type) async {
   final monthly=recentMonthlyPayments;
   final maxMonth=monthly.fold<int>(1,(m,x)=>x.total>m?x.total:m);
   String periodLabel=reportPeriod=='همه'?'تمام سوابق':reportPeriod;
-  return ListView(padding:const EdgeInsets.all(18),children:[
-   const Text('گزارش مالی',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-   Text('وضعیت فعلی تا ${jdate(DateTime.now())}',style:const TextStyle(color:muted,fontSize:12)),
+  return ListView(physics:const BouncingScrollPhysics(parent:AlwaysScrollableScrollPhysics()),padding:const EdgeInsets.fromLTRB(16,13,16,34),children:[
+    Row(children:[Container(width:42,height:42,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(15),border:Border.all(color:gold.withOpacity(.65)),boxShadow:[BoxShadow(color:gold.withOpacity(.13),blurRadius:14)]),child:const Icon(Icons.bar_chart_rounded,color:Color(0xFF17130B),size:22)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('گزارش مالی',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Colors.white)),Text('وضعیت فعلی تا ${jdate(DateTime.now())}',style:const TextStyle(color:muted,fontSize:10))])),const Icon(Icons.insights_rounded,color:gold,size:21)]),
    const SizedBox(height:14),
    Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.22))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('بازه گزارش پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:13)),
@@ -2664,8 +2663,8 @@ Future<void> showBankSummary(String bank, String type) async {
    )),
   ]);
  }
- Widget reportCard(String t,num n)=>Container(margin:const EdgeInsets.only(top:9),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Row(children:[Expanded(child:Text(t,style:const TextStyle(color:muted))),Text(cash(n),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))]));
- Widget empty(String t)=>Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Center(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted))));
+ Widget reportCard(String t,num n)=>ClipRRect(borderRadius:BorderRadius.circular(17),child:BackdropFilter(filter:ImageFilter.blur(sigmaX:14,sigmaY:14),child:Container(margin:const EdgeInsets.only(top:9),padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xD92A2C32),Color(0xC916181D)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.22)),boxShadow:[BoxShadow(color:gold.withOpacity(.055),blurRadius:15,offset:const Offset(0,5))]),child:Row(children:[Expanded(child:Text(t,style:const TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w600))),Text(cash(n),style:const TextStyle(color:gold,fontWeight:FontWeight.w900,fontSize:12))]))));
+ Widget empty(String t)=>ClipRRect(borderRadius:BorderRadius.circular(17),child:BackdropFilter(filter:ImageFilter.blur(sigmaX:12,sigmaY:12),child:Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:const Color(0xAA202229),borderRadius:BorderRadius.circular(17),border:Border.all(color:Colors.white.withOpacity(.12))),child:Center(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))))));
 }
 
 class DonutBreakdown extends StatefulWidget {
