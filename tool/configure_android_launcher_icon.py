@@ -18,12 +18,16 @@ for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
     target.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SOURCE, target / "ic_launcher.jpg")
 
+foreground = RES / "drawable-nodpi"
+foreground.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(SOURCE, foreground / "sadi_launcher_foreground.jpg")
+
 adaptive = RES / "mipmap-anydpi-v26"
 adaptive.mkdir(parents=True, exist_ok=True)
 adaptive.joinpath("ic_launcher.xml").write_text(r'''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/sadi_icon_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher"/>
+    <foreground android:drawable="@drawable/sadi_launcher_foreground"/>
 </adaptive-icon>
 ''', encoding="utf-8")
 
