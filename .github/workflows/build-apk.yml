@@ -23,6 +23,8 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sadi_finance
+      - name: Configure Sadi Finance launcher icon
+        run: python3 tool/configure_android_launcher_icon.py
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
         with:
