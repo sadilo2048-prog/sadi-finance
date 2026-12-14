@@ -2558,7 +2558,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
      const SizedBox(height:8),...bankItems.map(tile),
      const SizedBox(height:13),const Text('دفتر حسابرسی پرداخت‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:14)),
      if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
-     ...payments.take(30).map((h)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:5),leading:Icon(h['reversed_at']!=null?Icons.history:Icons.receipt_long,color:h['reversed_at']!=null?muted:gold,size:19),title:Text(h['title']?.toString()??'پرداخت قسط',style:const TextStyle(fontSize:12)),subtitle:Text(_paymentHistoryDescription(h),style:const TextStyle(color:muted,fontSize:10)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
+     ...payments.map((h)=>ListTile(dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:5),leading:Icon(h['reversed_at']!=null?Icons.history:Icons.receipt_long,color:h['reversed_at']!=null?muted:gold,size:19),title:Text(h['title']?.toString()??'پرداخت قسط',style:const TextStyle(fontSize:12)),subtitle:Text(_paymentHistoryDescription(h),style:const TextStyle(color:muted,fontSize:10)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
     ]))
    ]))
   ]);
