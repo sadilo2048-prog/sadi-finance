@@ -2198,7 +2198,7 @@ void _scheduleAutoSync(){
   }
   Future<void> payFor(Map<String,dynamic> x) async {
    final ctrl=TextEditingController();
-   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);
+   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
    final isInstallment=x['type']=='قسط';
    await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
     backgroundColor:panel,title:const Text('ثبت پرداخت'),
@@ -2212,7 +2212,7 @@ void _scheduleAutoSync(){
        final extra=(parseFaInt(ctrl.text)??0)-currentLeft;
        final future=_caseItems((x['caseId']??'').toString()).where((item)=>item['id'].toString()!=x['id'].toString()&&item['type']=='قسط'&&DateTime.parse(item['due'].toString()).isAfter(DateTime.parse(x['due'].toString()))).toList();
        var remaining=extra;final previews=<String>[];
-       for(final item in future){final due=((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60);if(due<=0)continue;final take=remaining<due?remaining:due;if(take>0){previews.add('${item['title']}: ${cash(take)}');remaining-=take;}if(remaining<=0)break;}
+       for(final item in future){final due=((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60).toInt();if(due<=0)continue;final take=remaining<due?remaining:due;if(take>0){previews.add('${item['title']}: ${cash(take)}');remaining-=take;}if(remaining<=0)break;}
        return Container(width:double.infinity,padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:gold.withOpacity(.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:gold.withOpacity(.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('پیش‌نمایش تخصیص مبلغ اضافه: ${cash(extra)}',style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:11)),
         ...previews.map((v)=>Padding(padding:const EdgeInsets.only(top:4),child:Text('• $v',style:const TextStyle(fontSize:10)))),
