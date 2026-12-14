@@ -807,7 +807,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
 
    final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
    final remotePaymentsBeforeUpload = await client.from('payment_history')
-      .select('client_id,item_client_id,title,amount,paid_at,reversed_at')
+      .select('client_id,item_client_id,title,amount,paid_at,reversed_at,current_applied_amount,allocation_details,unallocated_amount')
       .eq('user_id', userId);
    final remotePaymentList = remotePaymentsBeforeUpload as List;
    var appliedRemoteReversal = false;
@@ -820,15 +820,28 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      if (_paymentCloudId(local) != remoteId || local['reversed_at'] != null) continue;
      local['cloud_id'] = remoteId;
      local['reversed_at'] = reversedAt.toString();
-     Map<String, dynamic>? localItem;
+     final currentApplied = (remote['current_applied_amount'] as num?)?.round() ?? (local['current_applied_amount'] as num?)?.round() ?? (local['amount'] as num).round();
      for (final candidate in activeItems) {
-      if (candidate['id'].toString() == local['id'].toString()) { localItem = candidate; break; }
+      if (candidate['id'].toString() == local['id'].toString()) {
+       final currentPaid = (candidate['paid'] as num).round();
+       candidate['paid'] = (currentPaid - currentApplied).clamp(0, 1 << 60);
+       appliedRemoteReversal = true;
+       break;
+      }
      }
-     if (localItem != null) {
-      final currentPaid = (localItem['paid'] as num).round();
-      final paymentAmount = (local['amount'] as num).round();
-      localItem['paid'] = (currentPaid - paymentAmount).clamp(0, 1 << 60);
-      appliedRemoteReversal = true;
+     final remoteAllocations = (remote['allocation_details'] as List?) ?? (local['allocations'] as List?) ?? const [];
+     for (final rawAllocation in remoteAllocations) {
+      if (rawAllocation is! Map) continue;
+      final allocation = Map<String, dynamic>.from(rawAllocation);
+      for (final candidate in activeItems) {
+       if (candidate['id'].toString() == allocation['item_id']?.toString()) {
+        final currentPaid = (candidate['paid'] as num).round();
+        final allocated = (allocation['amount'] as num?)?.round() ?? 0;
+        candidate['paid'] = (currentPaid - allocated).clamp(0, 1 << 60);
+        appliedRemoteReversal = true;
+        break;
+       }
+      }
      }
      break;
     }
