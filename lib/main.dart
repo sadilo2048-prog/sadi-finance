@@ -363,6 +363,33 @@ Widget caseBankLogo(String bank,String title,{double size=42}) {
   child:Text(title.isEmpty?'بدون بانک':title,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis,
    style:TextStyle(color:gold,fontSize:(size*.17).clamp(7.0,10.0).toDouble(),fontWeight:FontWeight.bold,height:1.05)));
 }
+Widget sadiGlassPanel(Widget child,{EdgeInsets padding=const EdgeInsets.all(15),double radius=20,Color accent=gold}) {
+ return ClipRRect(borderRadius:BorderRadius.circular(radius),child:BackdropFilter(
+  filter:ImageFilter.blur(sigmaX:16,sigmaY:16),
+  child:Container(padding:padding,decoration:BoxDecoration(
+   gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[
+    accent.withOpacity(.13),const Color(0xE51D2026),const Color(0xD9101216),
+   ]),
+   borderRadius:BorderRadius.circular(radius),
+   border:Border.all(color:accent.withOpacity(.24),width:1),
+   boxShadow:[BoxShadow(color:Colors.black.withOpacity(.28),blurRadius:20,offset:const Offset(0,8)),BoxShadow(color:accent.withOpacity(.055),blurRadius:16)],
+  ),child:Stack(children:[
+   Positioned(top:0,left:10,right:10,child:Container(height:1,color:Colors.white.withOpacity(.09))),
+   child,
+  ])),
+ ));
+}
+Widget sadiPageHeader(String title,String subtitle,{Widget? trailing}) => Padding(
+ padding:const EdgeInsets.fromLTRB(2,5,2,14),
+ child:Row(children:[
+  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text(title,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Colors.white)),
+   const SizedBox(height:4),
+   Text(subtitle,style:const TextStyle(color:muted,fontSize:10,height:1.5)),
+  ])),
+  if(trailing!=null) trailing,
+ ]),
+);
 String fa(String s){const a='0123456789',b='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.replaceAll(a[i],b[i]);}return s;}
 String cash(num n){final s=n.round().toString();final b=StringBuffer();for(var i=0;i<s.length;i++){b.write(s[i]);final x=s.length-i-1;if(x>0&&x%3==0)b.write('.');}return '${fa(b.toString())} تومان';}
 int? parseFaInt(String raw) {
@@ -2664,8 +2691,8 @@ Future<void> showBankSummary(String bank, String type) async {
    )),
   ]);
  }
- Widget reportCard(String t,num n)=>Container(margin:const EdgeInsets.only(top:9),padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Row(children:[Expanded(child:Text(t,style:const TextStyle(color:muted))),Text(cash(n),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))]));
- Widget empty(String t)=>Container(margin:const EdgeInsets.only(top:10),padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),child:Center(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted))));
+ Widget reportCard(String t,num n)=>Padding(padding:const EdgeInsets.only(top:9),child:sadiGlassPanel(Row(children:[Expanded(child:Text(t,style:const TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600))),const SizedBox(width:8),Flexible(child:Text(cash(n),textAlign:TextAlign.end,style:const TextStyle(color:gold,fontWeight:FontWeight.w900,fontSize:12)))]),padding:const EdgeInsets.symmetric(horizontal:15,vertical:14),radius:17));
+ Widget empty(String t)=>Padding(padding:const EdgeInsets.only(top:10),child:sadiGlassPanel(Row(children:[const Icon(Icons.inbox_outlined,color:gold,size:21),const SizedBox(width:10),Expanded(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11,height:1.6)))]),padding:const EdgeInsets.all(20),radius:18));
 }
 
 class DonutBreakdown extends StatefulWidget {
