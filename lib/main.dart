@@ -299,8 +299,11 @@ Future<bool> _runBackgroundCloudSync() async {
         'unallocated_amount': r['unallocated_amount'] ?? 0,
         if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString(),
       };
-    } else if (r['reversed_at'] != null) {
-      existing['reversed_at'] = r['reversed_at'].toString();
+    } else {
+      existing.putIfAbsent('current_applied_amount', () => r['current_applied_amount'] ?? r['amount']);
+      existing.putIfAbsent('allocations', () => r['allocation_details'] ?? <dynamic>[]);
+      existing.putIfAbsent('unallocated_amount', () => r['unallocated_amount'] ?? 0);
+      if (r['reversed_at'] != null) existing['reversed_at'] = r['reversed_at'].toString();
     }
   }
 
@@ -925,8 +928,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
       'allocations': r['allocation_details'] ?? <dynamic>[],
       'unallocated_amount': r['unallocated_amount'] ?? 0,
       if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString()};
-    } else if (r['reversed_at'] != null) {
-     existing['reversed_at'] = r['reversed_at'].toString();
+    } else {
+     existing.putIfAbsent('current_applied_amount', () => r['current_applied_amount'] ?? r['amount']);
+     existing.putIfAbsent('allocations', () => r['allocation_details'] ?? <dynamic>[]);
+     existing.putIfAbsent('unallocated_amount', () => r['unallocated_amount'] ?? 0);
+     if (r['reversed_at'] != null) existing['reversed_at'] = r['reversed_at'].toString();
     }
    }
    items = mergedItems.values.toList();
