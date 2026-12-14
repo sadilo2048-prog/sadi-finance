@@ -193,12 +193,25 @@ Future<bool> _runBackgroundCloudSync() async {
       if (paymentCloudId(local) != remoteId || local['reversed_at'] != null) continue;
       local['cloud_id'] = remoteId;
       local['reversed_at'] = remote['reversed_at'].toString();
+      final currentApplied = (remote['current_applied_amount'] as num?)?.round() ?? (local['current_applied_amount'] as num?)?.round() ?? (local['amount'] as num).round();
       for (final localItem in activeItems) {
         if (localItem['id'].toString() == local['id'].toString()) {
           final currentPaid = (localItem['paid'] as num).round();
-          final paymentAmount = (local['amount'] as num).round();
-          localItem['paid'] = (currentPaid - paymentAmount).clamp(0, 1 << 60);
+          localItem['paid'] = (currentPaid - currentApplied).clamp(0, 1 << 60);
           break;
+        }
+      }
+      final remoteAllocations = (remote['allocation_details'] as List?) ?? (local['allocations'] as List?) ?? const [];
+      for (final rawAllocation in remoteAllocations) {
+        if (rawAllocation is! Map) continue;
+        final allocation = Map<String, dynamic>.from(rawAllocation);
+        for (final localItem in activeItems) {
+          if (localItem['id'].toString() == allocation['item_id']?.toString()) {
+            final currentPaid = (localItem['paid'] as num).round();
+            final allocated = (allocation['amount'] as num?)?.round() ?? 0;
+            localItem['paid'] = (currentPaid - allocated).clamp(0, 1 << 60);
+            break;
+          }
         }
       }
       break;
@@ -2176,7 +2189,10 @@ void _scheduleAutoSync(){
    final unallocated=(payment['unallocated_amount'] as num?)?.round()??0;
    final labels=<String>[jdate(date)];
    if(payment['reversed_at']!=null)labels.add('لغوشده');
-   if(allocations.isNotEmpty)labels.add('سهم قسط جاری: ${cash(current)} • کسر از اقساط بعدی: ${cash(allocated)}');
+   if(allocations.isNotEmpty){
+    labels.add('سهم قسط جاری: ${cash(current)} • کسر از اقساط بعدی: ${cash(allocated)}');
+    for(final row in allocations){final title=(row['title']??'قسط بعدی').toString();final amount=(row['amount'] as num?)?.round()??0;final before=(row['remaining_before'] as num?)?.round();labels.add('$title: ${cash(amount)} تخصیص؛ مانده پیش از کسر: ${before==null?'—':cash(before)}');}
+   }
    if(unallocated>0)labels.add('اعتبار تخصیص‌نیافته: ${cash(unallocated)}');
    return labels.join(' | ');
   }

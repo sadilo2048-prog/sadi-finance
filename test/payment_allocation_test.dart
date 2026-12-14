@@ -1,0 +1,7 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sadi_finance/payment_allocation.dart';
+void main(){group('allocateExcessPayment',(){
+ test('allocates in ascending due-date order and continues through installments',(){final r=allocateExcessPayment(750,[PaymentAllocationTarget(id:'later',title:'later',due:DateTime(2027,3),amount:500,paid:0),PaymentAllocationTarget(id:'soon',title:'soon',due:DateTime(2027,2),amount:300,paid:100),PaymentAllocationTarget(id:'middle',title:'middle',due:DateTime(2027,2,15),amount:400,paid:0)]);expect(r.allocations.map((e)=>e.itemId).toList(),['soon','middle','later']);expect(r.allocations.map((e)=>e.deducted).toList(),[200,400,150]);expect(r.unallocatedAmount,0);});
+ test('never makes balances negative and preserves unallocated credit',(){final r=allocateExcessPayment(900,[PaymentAllocationTarget(id:'a',title:'a',due:DateTime(2027,1),amount:200,paid:150),PaymentAllocationTarget(id:'b',title:'b',due:DateTime(2027,2),amount:100,paid:100)]);expect(r.allocations.single.deducted,50);expect(r.allocations.single.paidAfter,200);expect(r.unallocatedAmount,850);});
+ test('skips fully paid installments',(){final r=allocateExcessPayment(50,[PaymentAllocationTarget(id:'a',title:'a',due:DateTime(2027,1),amount:100,paid:100),PaymentAllocationTarget(id:'b',title:'b',due:DateTime(2027,2),amount:100,paid:75)]);expect(r.allocations.single.itemId,'b');expect(r.allocations.single.deducted,25);expect(r.unallocatedAmount,25);});
+});}
