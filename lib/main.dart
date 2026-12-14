@@ -24,6 +24,7 @@ import 'music_control_position.dart';
 import 'finance_case_risk.dart';
 import 'due_urgency_color.dart';
 import 'diagnostics.dart';
+import 'payment_allocation.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -181,7 +182,7 @@ Future<bool> _runBackgroundCloudSync() async {
 
   final itemIds = activeItems.map((x) => x['id'].toString()).toSet();
   final remotePaymentsBeforeUpload = await client.from('payment_history')
-      .select('client_id,item_client_id,title,amount,paid_at,reversed_at')
+      .select('client_id,item_client_id,title,amount,paid_at,reversed_at,current_applied_amount,allocation_details,unallocated_amount')
       .eq('user_id', userId);
   final remotePaymentList = remotePaymentsBeforeUpload as List;
   for (final raw in remotePaymentList) {
@@ -231,6 +232,9 @@ Future<bool> _runBackgroundCloudSync() async {
     final row = <String, dynamic>{
       'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
       'title': h['title'].toString(), 'amount': amount, 'paid_at': date,
+      'current_applied_amount': (h['current_applied_amount'] as num?)?.round() ?? amount,
+      'allocation_details': h['allocations'] ?? <dynamic>[],
+      'unallocated_amount': (h['unallocated_amount'] as num?)?.round() ?? 0,
     };
     if (h['reversed_at'] != null) row['reversed_at'] = h['reversed_at'].toString();
     return row;
@@ -277,6 +281,9 @@ Future<bool> _runBackgroundCloudSync() async {
         'cloud_id': key, 'id': r['item_client_id'].toString(),
         'title': r['title'], 'amount': r['amount'],
         'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
+        'current_applied_amount': r['current_applied_amount'] ?? r['amount'],
+        'allocations': r['allocation_details'] ?? <dynamic>[],
+        'unallocated_amount': r['unallocated_amount'] ?? 0,
         if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString(),
       };
     } else if (r['reversed_at'] != null) {
@@ -331,7 +338,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.13+33';
+const appReleaseVersion = '0.4.14+34';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -848,7 +855,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
     final stableId = (h['cloud_id'] ?? '${itemId}_${date}_${amount}').toString();
     h['cloud_id'] = stableId;
     final row = <String, dynamic>{'user_id': userId, 'client_id': stableId, 'item_client_id': itemId,
-     'title': h['title'].toString(), 'amount': amount, 'paid_at': date};
+     'title': h['title'].toString(), 'amount': amount, 'paid_at': date,
+      'current_applied_amount': (h['current_applied_amount'] as num?)?.round() ?? amount,
+      'allocation_details': h['allocations'] ?? <dynamic>[],
+      'unallocated_amount': (h['unallocated_amount'] as num?)?.round() ?? 0,};
     if (h['reversed_at'] != null) row['reversed_at'] = h['reversed_at'].toString();
     return row;
    }).toList();
@@ -885,6 +895,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
     if (existing == null) {
      mergedPayments[key] = {'cloud_id': key, 'id': r['item_client_id'].toString(),
       'title': r['title'], 'amount': r['amount'], 'date': DateTime.parse(r['paid_at'].toString()).toLocal().toIso8601String(),
+      'current_applied_amount': r['current_applied_amount'] ?? r['amount'],
+      'allocations': r['allocation_details'] ?? <dynamic>[],
+      'unallocated_amount': r['unallocated_amount'] ?? 0,
       if (r['reversed_at'] != null) 'reversed_at': r['reversed_at'].toString()};
     } else if (r['reversed_at'] != null) {
      existing['reversed_at'] = r['reversed_at'].toString();
@@ -1097,7 +1110,10 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۴.۱۳', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۴.۱۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+        Text('• پرداخت اضافه با تخصیص پلکانی به اقساط ماه‌های بعد، نمایش جزئیات و لغو کامل تخصیص‌ها'),
+        SizedBox(height: 8),
+        Text('نسخه ۰.۴.۱۳', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
        Text('• کاهش درخواست‌های شبکه در همگام‌سازی؛ حذف گروهی به‌جای درخواست جداگانه برای هر پرونده'),
        SizedBox(height: 8),
        Text('• دریافت فقط ستون‌های موردنیاز از فضای ابری برای کاهش حجم داده و زمان پاسخ'),
@@ -2124,12 +2140,13 @@ void _scheduleAutoSync(){
    if(_paymentCloudId(entry)==originalId && entry['reversed_at']==null){originalPayment=entry;break;}
   }
   if(originalPayment==null)return;
+  final currentApplied=(originalPayment['current_applied_amount'] as num?)?.round() ?? amount;
   final currentPaid=(current['paid'] as num).round();
-  if(currentPaid<amount){
-   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ پرداخت فعلی با این تراکنش هم‌خوانی ندارد؛ برای جلوگیری از تغییر اشتباه، لغو انجام نشد.')));
-   return;
-  }
-  current['paid']=currentPaid-amount;
+  if(currentPaid<currentApplied){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مانده قسط جاری با این تراکنش هم‌خوانی ندارد؛ لغو انجام نشد.')));return;}
+  final allocationRows=(originalPayment['allocations'] as List?)?.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList() ?? <Map<String,dynamic>>[];
+  for(final allocation in allocationRows){Map<String,dynamic>? target;for(final entry in items){if(entry['id'].toString()==allocation['item_id']?.toString()){target=entry;break;}}final allocated=(allocation['amount'] as num?)?.round()??0;if(target==null||(target['paid'] as num).round()<allocated){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('یکی از اقساط مقصد تغییر کرده است؛ لغو برای جلوگیری از محاسبه اشتباه انجام نشد.')));return;}}
+  current['paid']=currentPaid-currentApplied;
+  for(final allocation in allocationRows){for(final target in items){if(target['id'].toString()==allocation['item_id'].toString()){target['paid']=(target['paid'] as num).round()-(allocation['amount'] as num).round();break;}}}
   originalPayment['cloud_id']=originalId;
   originalPayment['reversed_at']=DateTime.now().toIso8601String();
   await save();
@@ -2138,8 +2155,65 @@ void _scheduleAutoSync(){
    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('فقط همان تراکنش لغو شد و سابقه آن حفظ شد.')));
   }
  }
- Future<void> payFor(Map<String,dynamic> x)async{final ctrl=TextEditingController();final left=(x['amount'] as num).round()-(x['paid'] as num).round();await showDialog(context:context,builder:(dc)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['title'] as String),Text('مانده: ${cash(left)}',style:const TextStyle(color:gold)),TextField(controller:ctrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ پرداختی')),TextButton(onPressed:()=>ctrl.text=left.toString(),child:const Text('پرداخت کامل'))]),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{final a=parseFaInt(ctrl.text);if(a==null||a<=0||a>left)return;x['paid']=(x['paid'] as num).round()+a;history.insert(0,{'title':x['title'],'amount':a,'date':DateTime.now().toIso8601String(),'id':x['id']});await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);},child:const Text('ثبت پرداخت'))]));}
- Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
+   String _paymentHistoryDescription(Map<String,dynamic> payment) {
+   final date=DateTime.parse(payment['date'].toString());
+   final current=(payment['current_applied_amount'] as num?)?.round() ?? (payment['amount'] as num).round();
+   final allocations=(payment['allocations'] as List?)?.whereType<Map>().toList() ?? const [];
+   final allocated=allocations.fold<int>(0,(sum,row)=>sum+((row['amount'] as num?)?.round()??0));
+   final unallocated=(payment['unallocated_amount'] as num?)?.round()??0;
+   final labels=<String>[jdate(date)];
+   if(payment['reversed_at']!=null)labels.add('لغوشده');
+   if(allocations.isNotEmpty)labels.add('سهم قسط جاری: ${cash(current)} • کسر از اقساط بعدی: ${cash(allocated)}');
+   if(unallocated>0)labels.add('اعتبار تخصیص‌نیافته: ${cash(unallocated)}');
+   return labels.join(' | ');
+  }
+  Future<void> payFor(Map<String,dynamic> x) async {
+   final ctrl=TextEditingController();
+   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60);
+   final isInstallment=x['type']=='قسط';
+   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+    backgroundColor:panel,title:const Text('ثبت پرداخت'),
+    content:Column(mainAxisSize:MainAxisSize.min,children:[
+     Text(x['title'] as String),
+     Text('مانده قسط جاری: ${cash(currentLeft)}',style:const TextStyle(color:gold)),
+     TextField(controller:ctrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'مبلغ پرداختی',helperText:isInstallment?'مبلغ اضافه به‌ترتیب سررسید از اقساط بعدی کسر می‌شود.':'مبلغ پرداخت نباید از مانده بیشتر باشد.'),onChanged:(_)=>refresh((){})),
+     TextButton(onPressed:(){ctrl.text=currentLeft.toString();refresh((){});},child:const Text('پرداخت کامل')),
+     if(isInstallment&&(parseFaInt(ctrl.text)??0)>currentLeft)
+      Builder(builder:(context){
+       final extra=(parseFaInt(ctrl.text)??0)-currentLeft;
+       final future=_caseItems((x['caseId']??'').toString()).where((item)=>item['id'].toString()!=x['id'].toString()&&item['type']=='قسط'&&DateTime.parse(item['due'].toString()).isAfter(DateTime.parse(x['due'].toString()))).toList();
+       var remaining=extra;final previews=<String>[];
+       for(final item in future){final due=((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60);if(due<=0)continue;final take=remaining<due?remaining:due;if(take>0){previews.add('${item['title']}: ${cash(take)}');remaining-=take;}if(remaining<=0)break;}
+       return Container(width:double.infinity,padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:gold.withOpacity(.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:gold.withOpacity(.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('پیش‌نمایش تخصیص مبلغ اضافه: ${cash(extra)}',style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:11)),
+        ...previews.map((v)=>Padding(padding:const EdgeInsets.only(top:4),child:Text('• $v',style:const TextStyle(fontSize:10)))),
+        if(remaining>0)Text('اعتبار تخصیص‌نیافته: ${cash(remaining)}',style:const TextStyle(color:Colors.orangeAccent,fontSize:10)),
+       ]));
+      }),
+    ]),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),
+     FilledButton(onPressed:()async{
+      final amount=parseFaInt(ctrl.text);
+      if(amount==null||amount<=0||(!isInstallment&&amount>currentLeft))return;
+      final now=DateTime.now();
+      final currentApplied=amount<currentLeft?amount:currentLeft;
+      final extra=amount-currentApplied;
+      final futureItems=isInstallment?_caseItems((x['caseId']??'').toString()).where((item)=>item['id'].toString()!=x['id'].toString()&&item['type']=='قسط'&&DateTime.parse(item['due'].toString()).isAfter(DateTime.parse(x['due'].toString()))).toList():<Map<String,dynamic>>[];
+      final targets=futureItems.map((item)=>PaymentAllocationTarget(id:item['id'].toString(),title:item['title'].toString(),due:DateTime.parse(item['due'].toString()),amount:(item['amount'] as num).round(),paid:(item['paid'] as num).round())).toList();
+      final result=allocateExcessPayment(extra,targets);
+      final allocations=<Map<String,dynamic>>[];
+      for(final allocation in result.allocations){final target=items.firstWhere((item)=>item['id'].toString()==allocation.itemId);target['paid']=allocation.paidAfter;allocations.add(allocation.toJson());}
+      x['paid']=(x['paid'] as num).round()+currentApplied;
+      history.insert(0,{'title':x['title'],'amount':amount,'current_applied_amount':currentApplied,'allocations':allocations,'unallocated_amount':result.unallocatedAmount,'date':now.toIso8601String(),'id':x['id']});
+      await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
+      if(mounted&&extra>0){final allocated=extra-result.unallocatedAmount;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('پرداخت ثبت شد؛ ${cash(currentApplied)} برای قسط جاری و ${cash(allocated)} برای اقساط بعدی تخصیص یافت.${result.unallocatedAmount>0?' اعتبار باقی‌مانده: ${cash(result.unallocatedAmount)}':''}')));}
+     },child:const Text('ثبت پرداخت')),
+    ],
+   )));
+   ctrl.dispose();
+  }
+Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
  Future<void> _openMakerWhatsApp() async {
   final uri=Uri.https('wa.me','/989398050961',{'text':'سلام، درباره برنامه Sadi Finance پیام می‌دهم.'});
   final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
@@ -2414,7 +2488,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
     Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)))]),const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),Text('مانده کل: '+cash(bankItems.fold<int>(0,(sum,x)=>sum+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt())),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))])),
     const SizedBox(height:14),...bankItems.map(tile),
-    const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.take(30).map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(jdate(DateTime.parse(h['date']))+(h['reversed_at']!=null?' • لغوشده':'')),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
+    const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.take(30).map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(_paymentHistoryDescription(h)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
    ]))
   ]))]);
  }
@@ -2547,7 +2621,7 @@ Future<void> showBankSummary(String bank, String type) async {
         dense: true,
         contentPadding: EdgeInsets.zero,
         title: Text(h['title'].toString()),
-        subtitle: Text(jdate(DateTime.parse(h['date'].toString()))+(h['reversed_at']!=null?' • لغوشده':'')),
+        subtitle: Text(_paymentHistoryDescription(h)),
         trailing: Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style: TextStyle(color: h['reversed_at']!=null?muted:gold,fontSize: 11)),
        )),
       ]),
