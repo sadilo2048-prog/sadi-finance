@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sadi_finance/finance_ledger.dart';
+
+void main() {
+  group('calculateFinanceBalances', () {
+    test('calculates receivables, payables and the overall net balance', () {
+      final result = calculateFinanceBalances([
+        const FinanceLedgerEntry(
+          id: 'r1',
+          partyId: 'person-a',
+          direction: FinanceEntryDirection.receivable,
+          amount: 900,
+          settledAmount: 100,
+        ),
+        const FinanceLedgerEntry(
+          id: 'p1',
+          partyId: 'person-b',
+          direction: FinanceEntryDirection.payable,
+          amount: 500,
+          settledAmount: 50,
+        ),
+      ]);
+
+      expect(result.receivableTotal, 800);
+      expect(result.payableTotal, 450);
+      expect(result.netBalance, 350);
+      expect(result.tone, FinanceBalanceTone.positive);
+    });
+
+    test('keeps every person balance separate', () {
+      final result = calculateFinanceBalances([
+        const FinanceLedgerEntry(
+          id: 'r-a',
+          partyId: 'ali',
+          direction: FinanceEntryDirection.receivable,
+          amount: 1000,
+          settledAmount: 0,
+        ),
+        const FinanceLedgerEntry(
+          id: 'p-b',
+          partyId: 'reza',
+          direction: FinanceEntryDirection.payable,
+          amount: 1000,
+          settledAmount: 0,
+        ),
+      ]);
+
+      expect(result.netBalance, 0);
+      expect(result.partyBalances['ali']!.netBalance, 1000);
+      expect(result.partyBalances['reza']!.netBalance, -1000);
+      expect(result.partyBalances['ali']!.tone, FinanceBalanceTone.positive);
+      expect(result.partyBalances['reza']!.tone, FinanceBalanceTone.negative);
+    });
+
+    test('excludes deleted, archived and fully settled entries', () {
+      final result = calculateFinanceBalances([
+        const FinanceLedgerEntry(
+          id: 'deleted',
+          partyId: 'p1',
+          direction: FinanceEntryDirection.receivable,
+          amount: 500,
+          settledAmount: 0,
+          isDeleted: true,
+        ),
+        const FinanceLedgerEntry(
+          id: 'archived',
+          partyId: 'p1',
+          direction: FinanceEntryDirection.payable,
+          amount: 400,
+          settledAmount: 0,
+          isArchived: true,
+        ),
+        const FinanceLedgerEntry(
+          id: 'settled',
+          partyId: 'p1',
+          direction: FinanceEntryDirection.receivable,
+          amount: 300,
+          settledAmount: 300,
+        ),
+      ]);
+
+      expect(result.receivableTotal, 0);
+      expect(result.payableTotal, 0);
+      expect(result.partyBalances, isEmpty);
+      expect(result.tone, FinanceBalanceTone.neutral);
+    });
+
+    test('keeps entries without a party in an explicit unassigned total', () {
+      final result = calculateFinanceBalances([
+        const FinanceLedgerEntry(
+          id: 'unassigned-r',
+          direction: FinanceEntryDirection.receivable,
+          amount: 700,
+          settledAmount: 200,
+        ),
+        const FinanceLedgerEntry(
+          id: 'unassigned-p',
+          partyId: ' ',
+          direction: FinanceEntryDirection.payable,
+          amount: 300,
+          settledAmount: 0,
+        ),
+      ]);
+
+      expect(result.receivableTotal, 500);
+      expect(result.payableTotal, 300);
+      expect(result.unassignedReceivable, 500);
+      expect(result.unassignedPayable, 300);
+      expect(result.partyBalances, isEmpty);
+    });
+
+    test('reports a neutral balance when a party owes exactly what is due', () {
+      final result = calculateFinanceBalances([
+        const FinanceLedgerEntry(
+          id: 'r1',
+          partyId: 'person-a',
+          direction: FinanceEntryDirection.receivable,
+          amount: 600,
+          settledAmount: 100,
+        ),
+        const FinanceLedgerEntry(
+          id: 'p1',
+          partyId: 'person-a',
+          direction: FinanceEntryDirection.payable,
+          amount: 500,
+          settledAmount: 0,
+        ),
+      ]);
+
+      expect(result.partyBalances['person-a']!.netBalance, 0);
+      expect(
+        result.partyBalances['person-a']!.tone,
+        FinanceBalanceTone.neutral,
+      );
+    });
+  });
+}
