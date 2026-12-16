@@ -14,9 +14,13 @@ create table if not exists public.debt_cases (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
-  unique (user_id, client_id),
-  unique (user_id, party_client_id)
+  unique (user_id, client_id)
 );
+
+-- Keep one non-deleted case per party while retaining deleted history.
+create unique index if not exists debt_cases_one_live_case_per_party_idx
+  on public.debt_cases(user_id, party_client_id)
+  where deleted_at is null;
 
 create table if not exists public.debt_case_entries (
   id uuid primary key default gen_random_uuid(),
