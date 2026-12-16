@@ -1,5 +1,10 @@
 enum DebtLedgerDirection { payable, receivable }
 
+DateTime? _optionalUtcDate(Object? value) {
+  if (value == null || value.toString().isEmpty) return null;
+  return DateTime.parse(value.toString()).toUtc();
+}
+
 class DebtLedgerEntry {
   const DebtLedgerEntry({
     required this.id,
@@ -7,7 +12,10 @@ class DebtLedgerEntry {
     required this.direction,
     required this.amount,
     required this.settledAmount,
-    this.isDeleted = false,
+    this.title = '',
+    this.createdAt,
+    this.updatedAt,
+    this.deletedAt,
   })  : assert(amount > 0),
         assert(settledAmount >= 0),
         assert(settledAmount <= amount);
@@ -15,12 +23,47 @@ class DebtLedgerEntry {
   final String id;
   final String caseId;
   final DebtLedgerDirection direction;
+  final String title;
   final int amount;
   final int settledAmount;
-  final bool isDeleted;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? deletedAt;
 
+  bool get isDeleted => deletedAt != null;
   int get remainingAmount => amount - settledAmount;
   bool get isOpen => !isDeleted && remainingAmount > 0;
+
+  Map<String, dynamic> toCloudRow() => <String, dynamic>{
+        'client_id': id,
+        'case_client_id': caseId,
+        'direction': direction.name,
+        'title': title,
+        'amount': amount,
+        'settled_amount': settledAmount,
+        if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+        if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
+        'deleted_at': deletedAt?.toUtc().toIso8601String(),
+      };
+
+  static DebtLedgerEntry fromCloudRow(Map<String, dynamic> row) {
+    final rawDirection = row['direction']?.toString() ?? '';
+    final direction = DebtLedgerDirection.values.firstWhere(
+      (value) => value.name == rawDirection,
+      orElse: () => throw FormatException('Unknown debt direction: $rawDirection'),
+    );
+    return DebtLedgerEntry(
+      id: row['client_id'].toString(),
+      caseId: row['case_client_id'].toString(),
+      direction: direction,
+      title: (row['title'] ?? '').toString(),
+      amount: (row['amount'] as num).round(),
+      settledAmount: (row['settled_amount'] as num?)?.round() ?? 0,
+      createdAt: _optionalUtcDate(row['created_at']),
+      updatedAt: _optionalUtcDate(row['updated_at']),
+      deletedAt: _optionalUtcDate(row['deleted_at']),
+    );
+  }
 }
 
 class DebtLedgerCase {
@@ -44,6 +87,34 @@ class DebtLedgerCase {
 
   bool get isArchived => archivedAt != null;
   bool get isDeleted => deletedAt != null;
+
+  Map<String, dynamic> toCloudRow() => <String, dynamic>{
+        'client_id': id,
+        'party_client_id': partyClientId,
+        'party_name': partyName,
+        'status': isArchived ? 'archived' : 'active',
+        'archived_at': archivedAt?.toUtc().toIso8601String(),
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+        'deleted_at': deletedAt?.toUtc().toIso8601String(),
+      };
+
+  static DebtLedgerCase fromCloudRow(Map<String, dynamic> row) {
+    final createdAt = _optionalUtcDate(row['created_at']);
+    final updatedAt = _optionalUtcDate(row['updated_at']);
+    if (createdAt == null || updatedAt == null) {
+      throw const FormatException('A debt case must include created_at and updated_at.');
+    }
+    return DebtLedgerCase(
+      id: row['client_id'].toString(),
+      partyClientId: row['party_client_id'].toString(),
+      partyName: row['party_name'].toString(),
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      archivedAt: _optionalUtcDate(row['archived_at']),
+      deletedAt: _optionalUtcDate(row['deleted_at']),
+    );
+  }
 
   DebtLedgerCase copyWith({
     String? partyName,
