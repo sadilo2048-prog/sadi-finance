@@ -20,11 +20,12 @@ class DebtLedgerCloudStore {
 
   Future<void> uploadCases(List<Map<String, dynamic>> source) async {
     if (source.isEmpty) return;
+    final userId = _userId;
     final rows = source.map((item) {
       final row = Map<String, dynamic>.from(item);
       _requireId(row, 'client_id');
       _requireId(row, 'party_client_id');
-      row['user_id'] = _userId;
+      row['user_id'] = userId;
       return row;
     }).toList(growable: false);
     await _upsertBatches('debt_cases', rows);
@@ -32,18 +33,22 @@ class DebtLedgerCloudStore {
 
   Future<void> uploadEntries(List<Map<String, dynamic>> source) async {
     if (source.isEmpty) return;
+    final userId = _userId;
     final rows = source.map((item) {
       final row = Map<String, dynamic>.from(item);
       _requireId(row, 'client_id');
       _requireId(row, 'case_client_id');
-      row['user_id'] = _userId;
+      row['user_id'] = userId;
       return row;
     }).toList(growable: false);
     await _upsertBatches('debt_case_entries', rows);
   }
 
+  /// History events are immutable. Repeated sync uploads are idempotent and
+  /// must never overwrite the original amount, timestamp or timezone.
   Future<void> uploadTransactions(List<Map<String, dynamic>> source) async {
     if (source.isEmpty) return;
+    final userId = _userId;
     final rows = source.map((item) {
       final row = Map<String, dynamic>.from(item);
       _requireId(row, 'client_id');
@@ -56,17 +61,28 @@ class DebtLedgerCloudStore {
       if (offset < -840 || offset > 840) {
         throw ArgumentError('اختلاف ساعت ثبت تراکنش معتبر نیست.');
       }
-      row['user_id'] = _userId;
+      final zone = row['occurred_timezone']?.toString().trim() ?? '';
+      if (zone.isEmpty) {
+        throw ArgumentError('منطقه زمانی ثبت تراکنش الزامی است.');
+      }
+      row['user_id'] = userId;
       return row;
     }).toList(growable: false);
-    await _upsertBatches('debt_case_transactions', rows);
+
+    for (var start = 0; start < rows.length; start += 100) {
+      final end = (start + 100 < rows.length) ? start + 100 : rows.length;
+      await _client.from('debt_case_transactions').upsert(
+            rows.sublist(start, end),
+            onConflict: 'user_id,client_id',
+            ignoreDuplicates: true,
+          );
+    }
   }
 
   Future<void> _upsertBatches(
     String table,
     List<Map<String, dynamic>> rows,
   ) async {
-    final userId = _userId;
     for (var start = 0; start < rows.length; start += 100) {
       final end = (start + 100 < rows.length) ? start + 100 : rows.length;
       await _client.from(table).upsert(
@@ -74,8 +90,6 @@ class DebtLedgerCloudStore {
             onConflict: 'user_id,client_id',
           );
     }
-    // Keep the explicit account scope even though RLS also enforces it.
-    if (userId.isEmpty) throw StateError('حساب کاربری معتبر نیست.');
   }
 
   Future<List<Map<String, dynamic>>> downloadCases() =>
