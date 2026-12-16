@@ -115,6 +115,38 @@ void main() {
       expect(result.debtCase.isArchived, isFalse);
     });
 
+    test('round-trips case and entry fields through cloud rows', () {
+      final originalCase = makeCase(archivedAt: DateTime.utc(2026, 12, 10));
+      final restoredCase = DebtLedgerCase.fromCloudRow({
+        ...originalCase.toCloudRow(),
+        'created_at': originalCase.createdAt.toIso8601String(),
+        'updated_at': originalCase.updatedAt.toIso8601String(),
+      });
+      expect(restoredCase.id, originalCase.id);
+      expect(restoredCase.partyClientId, originalCase.partyClientId);
+      expect(restoredCase.isArchived, isTrue);
+
+      final originalEntry = DebtLedgerEntry(
+        id: 'entry-1',
+        caseId: originalCase.id,
+        direction: DebtLedgerDirection.payable,
+        title: 'قرض',
+        amount: 800,
+        settledAmount: 300,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final restoredEntry = DebtLedgerEntry.fromCloudRow({
+        ...originalEntry.toCloudRow(),
+        'created_at': now.toIso8601String(),
+        'updated_at': now.toIso8601String(),
+      });
+      expect(restoredEntry.id, originalEntry.id);
+      expect(restoredEntry.caseId, originalEntry.caseId);
+      expect(restoredEntry.direction, DebtLedgerDirection.payable);
+      expect(restoredEntry.remainingAmount, 500);
+    });
+
     test('rejects a missing stable party identity', () {
       expect(
         () => resolveDebtCaseForParty(
@@ -129,3 +161,5 @@ void main() {
     });
   });
 }
+
+
