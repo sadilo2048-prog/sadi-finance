@@ -134,4 +134,44 @@ void main() {
       );
     });
   });
+
+  group('allocateDebtPayment', () {
+    test('reduces debt when payment is below the remaining amount', () {
+      final result = allocateDebtPayment(
+        remainingDebt: 1000000,
+        paymentAmount: 400000,
+      );
+      expect(result.debtSettledAmount, 400000);
+      expect(result.receivableAmount, 0);
+    });
+
+    test('fully settles debt when payment equals the remaining amount', () {
+      final result = allocateDebtPayment(
+        remainingDebt: 1000000,
+        paymentAmount: 1000000,
+      );
+      expect(result.debtSettledAmount, 1000000);
+      expect(result.receivableAmount, 0);
+    });
+
+    test('turns only the excess payment into a separate receivable', () {
+      final result = allocateDebtPayment(
+        remainingDebt: 1000000,
+        paymentAmount: 1300000,
+      );
+      expect(result.debtSettledAmount, 1000000);
+      expect(result.receivableAmount, 300000);
+    });
+
+    test('rejects negative amounts', () {
+      expect(
+        () => allocateDebtPayment(remainingDebt: -1, paymentAmount: 10),
+        throwsArgumentError,
+      );
+      expect(
+        () => allocateDebtPayment(remainingDebt: 10, paymentAmount: -1),
+        throwsArgumentError,
+      );
+    });
+  });
 }
