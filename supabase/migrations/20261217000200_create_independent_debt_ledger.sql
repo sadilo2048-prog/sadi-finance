@@ -36,6 +36,7 @@ create table if not exists public.debt_case_entries (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   unique (user_id, client_id),
+  unique (user_id, case_client_id, client_id),
   constraint debt_case_entries_case_fk
     foreign key (user_id, case_client_id)
     references public.debt_cases(user_id, client_id)
@@ -62,17 +63,18 @@ create table if not exists public.debt_case_transactions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (user_id, client_id),
+  unique (user_id, case_client_id, client_id),
   constraint debt_case_transactions_case_fk
     foreign key (user_id, case_client_id)
     references public.debt_cases(user_id, client_id)
     on delete cascade,
   constraint debt_case_transactions_entry_fk
-    foreign key (user_id, entry_client_id)
-    references public.debt_case_entries(user_id, client_id)
+    foreign key (user_id, case_client_id, entry_client_id)
+    references public.debt_case_entries(user_id, case_client_id, client_id)
     on delete restrict,
   constraint debt_case_transactions_reversal_fk
-    foreign key (user_id, reverses_transaction_client_id)
-    references public.debt_case_transactions(user_id, client_id)
+    foreign key (user_id, case_client_id, reverses_transaction_client_id)
+    references public.debt_case_transactions(user_id, case_client_id, client_id)
     on delete restrict
 );
 
