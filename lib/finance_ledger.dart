@@ -133,3 +133,33 @@ FinanceBalanceSummary calculateFinanceBalances(
     partyBalances: Map.unmodifiable(partyBalances),
   );
 }
+
+/// The result of applying a payment to a debt-only record.
+/// Any amount above the remaining debt becomes a separate receivable;
+/// this helper is intentionally independent from installment allocation.
+class DebtPaymentAllocation {
+  const DebtPaymentAllocation({
+    required this.debtSettledAmount,
+    required this.receivableAmount,
+  });
+
+  final int debtSettledAmount;
+  final int receivableAmount;
+}
+
+DebtPaymentAllocation allocateDebtPayment({
+  required int remainingDebt,
+  required int paymentAmount,
+}) {
+  if (remainingDebt < 0 || paymentAmount < 0) {
+    throw ArgumentError('Debt and payment amounts must not be negative.');
+  }
+
+  final settled = paymentAmount < remainingDebt
+      ? paymentAmount
+      : remainingDebt;
+  return DebtPaymentAllocation(
+    debtSettledAmount: settled,
+    receivableAmount: paymentAmount - settled,
+  );
+}
