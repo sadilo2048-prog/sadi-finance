@@ -2854,7 +2854,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     final itemTotal=(item['amount'] as num).round();
     final itemPaid=(item['paid'] as num).round();
     final receivable=_isReceivableItem(item);
-    return '${receivable?'طلب':'بدهی'} • ${item['title']} | سررسید: ${jdate(due)} | مبلغ: ${cash(itemTotal)} | پرداخت/دریافت: ${cash(itemPaid)} | مانده: ${cash((itemTotal-itemPaid).clamp(0,1<<60))}';
+    return '${receivable?'طلب':'بدهی'} • ${item['title']} | سررسید: ${jdate(due)} | مبلغ: ${cash(itemTotal)} | پرداخت/دریافت: ${cash(itemPaid)} | مانده: ${cash((itemTotal-itemPaid).clamp(0,1<<60))}${(item['reason']?.toString().trim().isNotEmpty??false)?' | بابت: ${item['reason']}':''}';
    }),
    '',
    'تاریخچه تراکنش‌ها:',
