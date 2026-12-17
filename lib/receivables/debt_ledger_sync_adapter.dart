@@ -11,6 +11,9 @@ class DebtLedgerSyncAdapter {
     required List<Map<String, dynamic>> items,
     required List<Map<String, dynamic>> history,
     required Set<String> deletedItemIds,
+    Set<String> archivedCaseIds = const <String>{},
+    Set<String> restoredCaseIds = const <String>{},
+    Set<String> deletedCaseIds = const <String>{},
   }) async {
     final user = client.auth.currentUser;
     if (user == null) {
@@ -46,8 +49,11 @@ class DebtLedgerSyncAdapter {
         'client_id': caseId,
         'party_client_id': caseId,
         'party_name': title,
-        'status': isSettled ? 'archived' : 'active',
-        'archived_at': isSettled ? now : null,
+        'status': deletedCaseIds.contains(caseId) || restoredCaseIds.contains(caseId)
+          ? 'active'
+          : (archivedCaseIds.contains(caseId) || isSettled ? 'archived' : 'active'),
+        'archived_at': archivedCaseIds.contains(caseId) || (isSettled && !restoredCaseIds.contains(caseId)) ? now : null,
+        'deleted_at': deletedCaseIds.contains(caseId) ? now : null,
         'updated_at': now,
       });
 
