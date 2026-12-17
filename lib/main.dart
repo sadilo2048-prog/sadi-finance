@@ -2618,26 +2618,34 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   final payments=history.where((entry)=>ids.contains(entry['id']?.toString())).toList()
    ..sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
   final isInstallment=source['type']=='قسط';
-  final isReceivable=source['direction']=='receivable'||source['kind']=='طلب';
-  final total=group.fold<int>(0,(sum,item)=>sum+(item['amount'] as num).round());
-  final paid=group.fold<int>(0,(sum,item)=>sum+(item['paid'] as num).round());
+  final payableGroup=isInstallment?group:group.where((item)=>!_isReceivableItem(item)).toList();
+  final receivableGroup=isInstallment?<Map<String,dynamic>>[]:group.where(_isReceivableItem).toList();
+  final total=payableGroup.fold<int>(0,(sum,item)=>sum+(item['amount'] as num).round());
+  final paid=payableGroup.fold<int>(0,(sum,item)=>sum+(item['paid'] as num).round());
   final remaining=(total-paid).clamp(0,1<<60);
+  final receivableTotal=receivableGroup.fold<int>(0,(sum,item)=>sum+(item['amount'] as num).round());
+  final receivablePaid=receivableGroup.fold<int>(0,(sum,item)=>sum+(item['paid'] as num).round());
+  final receivableRemaining=(receivableTotal-receivablePaid).clamp(0,1<<60);
   final lines=<String>[
    'گزارش پرونده مالی — SADI FINANCE',
    'عنوان پرونده: ${_caseTitle(source)}',
-   'نوع پرونده: ${isInstallment?'اقساط':isReceivable?'طلب':'بدهی'}',
+   'نوع پرونده: ${isInstallment?'اقساط':receivableGroup.isNotEmpty?'بدهی و طلب':'بدهی'}',
    'بانک: ${source['bank']??'بدون بانک'}',
    'تعداد موارد: ${fa(group.length.toString())}',
-   'مجموع مبلغ: ${cash(total)}',
-   'پرداخت / دریافت‌شده: ${cash(paid)}',
-   'مانده: ${cash(remaining)}',
+   'مجموع بدهی: ${cash(total)}',
+   'پرداخت‌شده بدهی: ${cash(paid)}',
+   'مانده بدهی: ${cash(remaining)}',
+   if(receivableGroup.isNotEmpty)'مجموع طلب: ${cash(receivableTotal)}',
+   if(receivableGroup.isNotEmpty)'دریافت‌شده از طلب: ${cash(receivablePaid)}',
+   if(receivableGroup.isNotEmpty)'مانده طلب: ${cash(receivableRemaining)}',
    '',
    'ریز موارد پرونده:',
    ...group.map((item){
     final due=DateTime.parse(item['due'].toString());
     final itemTotal=(item['amount'] as num).round();
     final itemPaid=(item['paid'] as num).round();
-    return '${item['title']} | سررسید: ${jdate(due)} | مبلغ: ${cash(itemTotal)} | پرداخت/دریافت: ${cash(itemPaid)} | مانده: ${cash((itemTotal-itemPaid).clamp(0,1<<60))}';
+    final receivable=_isReceivableItem(item);
+    return '${receivable?'طلب':'بدهی'} • ${item['title']} | سررسید: ${jdate(due)} | مبلغ: ${cash(itemTotal)} | پرداخت/دریافت: ${cash(itemPaid)} | مانده: ${cash((itemTotal-itemPaid).clamp(0,1<<60))}';
    }),
    '',
    'تاریخچه تراکنش‌ها:',
@@ -2717,19 +2725,30 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   final group=_caseItems(source['caseId'].toString());if(group.isEmpty)return;
   final ids=group.map((x)=>x['id'].toString()).toSet();
   final payments=history.where((h)=>ids.contains(h['id']?.toString())).toList()..sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
-  final total=group.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round()),paid=group.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
-  final left=(total-paid).clamp(0,1<<60),bank=source['bank']?.toString()??'بدون بانک';
+  final isInstallment=source['type']=='قسط';
+  final payableGroup=isInstallment?group:group.where((item)=>!_isReceivableItem(item)).toList();
+  final receivableGroup=isInstallment?<Map<String,dynamic>>[]:group.where(_isReceivableItem).toList();
+  final total=payableGroup.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round()),paid=payableGroup.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
+  final left=(total-paid).clamp(0,1<<60);
+  final receivableTotal=receivableGroup.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
+  final receivablePaid=receivableGroup.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
+  final receivableLeft=(receivableTotal-receivablePaid).clamp(0,1<<60);
+  final bank=source['bank']?.toString()??'بدون بانک';
   await Navigator.push(context,MaterialPageRoute(builder:(routeContext)=>Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(_caseTitle(source),maxLines:1,overflow:TextOverflow.ellipsis),actions:[IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(source),icon:const Icon(Icons.share_rounded,color:gold)),IconButton(tooltip:'ویرایش کامل پرونده',onPressed:(){Navigator.pop(routeContext);editCase(source);},icon:const Icon(Icons.edit_note,color:gold))]),
    body:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:thirdOverdueRisks.isEmpty?0:39),child:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))]))])),
-    const SizedBox(height:12),Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)]),
-    const SizedBox(height:16),Text('پیشرفت پرداخت پرونده • '+(total==0?'۰':fa((paid*100/total).round().toString()))+'٪',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
-    const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:paid/total,minHeight:12,color:gold,backgroundColor:Colors.white12)),
-    const SizedBox(height:18),CaseAnalyticsPanel(items:group,total:total,paid:paid,remaining:left),
-    const SizedBox(height:20),const Text('برنامه اقساط و سررسیدها',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-    ...group.asMap().entries.map((entry){final i=entry.key,x=entry.value;final due=DateTime.parse(x['due'].toString()),a=(x['amount'] as num).round(),p=(x['paid'] as num).round();return Card(color:panel,child:ListTile(onTap:(){Navigator.pop(routeContext);editItem(x);},leading:CircleAvatar(backgroundColor:gold.withOpacity(.14),child:Text(fa((i+1).toString()),style:const TextStyle(color:gold))),title:Text(x['title'].toString()),subtitle:Text('سررسید: '+jdate(due)+' • پرداخت: '+cash(p)),trailing:Text(cash(a-p),style:const TextStyle(color:gold,fontSize:11))));}),
+    const SizedBox(height:12),
+    if(isInstallment)Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)])
+    else Row(children:[bankMetric('مانده بدهی',left),const SizedBox(width:8),bankMetric('مانده طلب',receivableLeft)]),
+    if(isInstallment||payableGroup.isNotEmpty)...[
+     const SizedBox(height:16),Text('پیشرفت پرداخت پرونده • '+(total==0?'۰':fa((paid*100/total).round().toString()))+'٪',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+     const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:paid/total,minHeight:12,color:gold,backgroundColor:Colors.white12)),
+     const SizedBox(height:18),CaseAnalyticsPanel(items:payableGroup,total:total,paid:paid,remaining:left),
+    ],
+    const SizedBox(height:20),Text(isInstallment?'برنامه اقساط و سررسیدها':'ریز بدهی‌ها و طلب‌ها',style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+    ...group.asMap().entries.map((entry){final i=entry.key,x=entry.value;final due=DateTime.parse(x['due'].toString()),a=(x['amount'] as num).round(),p=(x['paid'] as num).round(),receivable=_isReceivableItem(x);return Card(color:panel,child:ListTile(onTap:(){Navigator.pop(routeContext);editItem(x);},leading:CircleAvatar(backgroundColor:gold.withOpacity(.14),child:Text(fa((i+1).toString()),style:const TextStyle(color:gold))),title:Text(x['title'].toString()),subtitle:Text((receivable?'طلب':'بدهی')+' • سررسید: '+jdate(due)+' • پرداخت/دریافت: '+cash(p)),trailing:Text((receivable?'مانده طلب: ':'مانده: ')+cash(a-p),style:const TextStyle(color:gold,fontSize:11))));}),
     const SizedBox(height:18),const Text('نمودار پرداخت‌ها و سوابق تراکنش',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
     if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
     ...payments.map((h){final a=(h['amount'] as num).round(),reversed=h['reversed_at']!=null,ratio=total==0||reversed?0.0:(a/total).clamp(0.0,1.0);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(reversed?'لغوشده':cash(a),style:TextStyle(color:reversed?muted:gold,fontSize:11))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:reversed?muted:gold,backgroundColor:Colors.white10)),Text(_paymentHistoryDescription(h),style:const TextStyle(color:muted,fontSize:10))]));})
