@@ -1,0 +1,158 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Mirrors only debt/receivable data into the independent ledger tables.
+/// Installments and the legacy finance tables are intentionally out of scope.
+class DebtLedgerSyncAdapter {
+  DebtLedgerSyncAdapter(this.client);
+
+  final SupabaseClient client;
+
+  Future<DebtLedgerSyncResult> sync({
+    required List<Map<String, dynamic>> items,
+    required List<Map<String, dynamic>> history,
+    required Set<String> deletedItemIds,
+  }) async {
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw StateError('برای همگام‌سازی دفتر بدهی و طلب ابتدا وارد حساب شوید.');
+    }
+    final debtItems = items.where((item) =>
+      item['type'] == 'بدهی' &&
+      !deletedItemIds.contains(item['id']?.toString() ?? '')
+    ).toList(growable: false);
+
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final item in debtItems) {
+      final caseId = (item['caseId'] ?? item['id']).toString();
+      if (caseId.isEmpty) continue;
+      groups.putIfAbsent(caseId, () => <Map<String, dynamic>>[]).add(item);
+    }
+
+    final cases = <Map<String, dynamic>>[];
+    final entries = <Map<String, dynamic>>[];
+    final transactions = <Map<String, dynamic>>[];
+    final now = DateTime.now().toUtc().toIso8601String();
+
+    for (final group in groups.entries) {
+      final caseId = group.key;
+      final rows = group.value;
+      final first = rows.first;
+      final isSettled = rows.every((item) =>
+        ((item['paid'] as num?)?.round() ?? 0) >=
+        ((item['amount'] as num?)?.round() ?? 0)
+      );
+      final title = (first['caseTitle'] ?? first['bankTitle'] ?? first['title'] ?? 'پرونده').toString();
+      cases.add({
+        'client_id': caseId,
+        'party_client_id': caseId,
+        'party_name': title,
+        'status': isSettled ? 'archived' : 'active',
+        'archived_at': isSettled ? now : null,
+        'updated_at': now,
+      });
+
+      for (final item in rows) {
+        final itemId = item['id'].toString();
+        final amount = (item['amount'] as num).round();
+        final paid = ((item['paid'] as num?)?.round() ?? 0).clamp(0, amount);
+        entries.add({
+          'client_id': itemId,
+          'case_client_id': caseId,
+          'direction': 'payable',
+          'title': (item['title'] ?? title).toString(),
+          'amount': amount,
+          'settled_amount': paid,
+          'updated_at': now,
+        });
+
+        for (final payment in history.where((entry) =>
+          entry['id']?.toString() == itemId &&
+          ((entry['amount'] as num?)?.round() ?? 0) > 0
+        )) {
+          final paymentAmount = (payment['amount'] as num).round();
+          final parsed = DateTime.parse(payment['date'].toString());
+          final utc = parsed.toUtc();
+          final stableId = (payment['cloud_id'] ??
+            '${itemId}_${utc.toIso8601String()}_${paymentAmount}').toString();
+          transactions.add({
+            'client_id': stableId,
+            'case_client_id': caseId,
+            'entry_client_id': itemId,
+            'transaction_type': payment['reversed_at'] == null ? 'payment' : 'reversal',
+            'amount': paymentAmount,
+            'occurred_at': utc.toIso8601String(),
+            'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
+            'occurred_offset_minutes': parsed.timeZoneOffset.inMinutes,
+            'note': (payment['title'] ?? '').toString(),
+          });
+        }
+      }
+    }
+
+    await _upsert('debt_cases', cases);
+    await _upsert('debt_case_entries', entries);
+    await _insertImmutableTransactions(transactions);
+
+    // Read-after-write verification: a successful upload is not reported until
+    // all three independent datasets can be read back for this account.
+    final remoteCases = await client.from('debt_cases')
+      .select('client_id,status,deleted_at')
+      .eq('user_id', user.id);
+    final remoteEntries = await client.from('debt_case_entries')
+      .select('client_id,case_client_id,deleted_at')
+      .eq('user_id', user.id);
+    final remoteTransactions = await client.from('debt_case_transactions')
+      .select('client_id,case_client_id')
+      .eq('user_id', user.id);
+
+    return DebtLedgerSyncResult(
+      uploadedCases: cases.length,
+      uploadedEntries: entries.length,
+      uploadedTransactions: transactions.length,
+      downloadedCases: (remoteCases as List).length,
+      downloadedEntries: (remoteEntries as List).length,
+      downloadedTransactions: (remoteTransactions as List).length,
+    );
+  }
+
+  Future<void> _upsert(String table, List<Map<String, dynamic>> rows) async {
+    for (var start = 0; start < rows.length; start += 100) {
+      final end = (start + 100 < rows.length) ? start + 100 : rows.length;
+      await client.from(table).upsert(
+        rows.sublist(start, end),
+        onConflict: 'user_id,client_id',
+      );
+    }
+  }
+
+  Future<void> _insertImmutableTransactions(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    for (var start = 0; start < rows.length; start += 100) {
+      final end = (start + 100 < rows.length) ? start + 100 : rows.length;
+      await client.from('debt_case_transactions').upsert(
+        rows.sublist(start, end),
+        onConflict: 'user_id,client_id',
+        ignoreDuplicates: true,
+      );
+    }
+  }
+}
+
+class DebtLedgerSyncResult {
+  const DebtLedgerSyncResult({
+    required this.uploadedCases,
+    required this.uploadedEntries,
+    required this.uploadedTransactions,
+    required this.downloadedCases,
+    required this.downloadedEntries,
+    required this.downloadedTransactions,
+  });
+
+  final int uploadedCases;
+  final int uploadedEntries;
+  final int uploadedTransactions;
+  final int downloadedCases;
+  final int downloadedEntries;
+  final int downloadedTransactions;
+}
