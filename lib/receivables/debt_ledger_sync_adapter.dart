@@ -30,8 +30,32 @@ class DebtLedgerSyncAdapter {
         deletedCaseIds.add(row['client_id'].toString());
       }
     }
+    // The legacy finance_items table does not carry direction. Restore the
+    // receivable marker from the independent ledger before uploading stale
+    // rows from another device, so a credit can never be reclassified as debt.
+    final initialRemoteEntries = await client.from('debt_case_entries')
+      .select('client_id,direction,deleted_at')
+      .eq('user_id', user.id);
+    final remoteEntryById = <String, Map<String, dynamic>>{
+      for (final raw in initialRemoteEntries as List)
+        Map<String, dynamic>.from(raw as Map)['client_id'].toString():
+          Map<String, dynamic>.from(raw as Map),
+    };
+    for (final item in items) {
+      final remote = remoteEntryById[item['id']?.toString() ?? ''];
+      if (remote == null || remote['deleted_at'] != null) continue;
+      if (remote['direction'] == 'receivable') {
+        item['type'] = 'طلب';
+        item['direction'] = 'receivable';
+        item['kind'] = 'طلب';
+      } else if (item['type'] == 'طلب') {
+        item['type'] = 'بدهی';
+        item['direction'] = 'payable';
+        item.remove('kind');
+      }
+    }
     final debtItems = items.where((item) =>
-      item['type'] == 'بدهی' &&
+      (item['type'] == 'بدهی' || item['type'] == 'طلب') &&
       !deletedItemIds.contains(item['id']?.toString() ?? '')
     ).toList(growable: false);
 
@@ -82,11 +106,26 @@ class DebtLedgerSyncAdapter {
           'updated_at': now,
         });
 
+        final isReceivable = item['direction'] == 'receivable' ||
+            item['kind'] == 'طلب' || item['type'] == 'طلب';
         for (final payment in history.where((entry) =>
           entry['id']?.toString() == itemId &&
           ((entry['amount'] as num?)?.round() ?? 0) > 0
         )) {
           final paymentAmount = (payment['amount'] as num).round();
+          final existingEvent = (payment['event_type'] ?? '').toString();
+          final existingCloudId = (payment['cloud_id'] ?? '').toString();
+          if (isReceivable) {
+            payment['direction'] = 'receivable';
+            payment['event_type'] = existingEvent.isNotEmpty
+                ? existingEvent
+                : (existingCloudId.endsWith('_created')
+                    ? 'receivableCreated'
+                    : 'collection');
+          } else {
+            payment['direction'] = 'payable';
+            payment['event_type'] = existingEvent.isNotEmpty ? existingEvent : 'payment';
+          }
           final parsed = DateTime.parse(payment['date'].toString());
           final utc = parsed.toUtc();
           final stableId = (payment['cloud_id'] ??
@@ -95,7 +134,11 @@ class DebtLedgerSyncAdapter {
             'client_id': stableId,
             'case_client_id': caseId,
             'entry_client_id': itemId,
-            'transaction_type': (item['direction'] == 'receivable' || item['kind'] == 'طلب') ? 'collection' : 'payment',
+            'transaction_type': payment['event_type'] == 'receivableCreated'
+              ? 'receivable_created'
+              : (payment['event_type'] == 'reversal'
+                  ? 'reversal'
+                  : (isReceivable ? 'collection' : 'payment')),
             'amount': paymentAmount,
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
