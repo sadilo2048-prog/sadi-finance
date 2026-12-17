@@ -2343,7 +2343,66 @@ void _scheduleAutoSync(){
    ctrl.dispose();
   }
 
- Future<void> payForDebt(Map<String,dynamic> x) async {
+ DateTime _debtWindowActivity(Map<String,dynamic> item) {
+   final id=item['id']?.toString()??'';
+   DateTime? latest;
+   for(final event in history.where((entry)=>entry['id']?.toString()==id)){
+    final date=DateTime.tryParse(event['date']?.toString()??'');
+    if(date!=null&&(latest==null||date.isAfter(latest!)))latest=date;
+   }
+   return latest??DateTime.tryParse((item['createdAt']??item['due']??'').toString())??DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  Future<void> _addDebtWindow(Map<String,dynamic> parent,{required bool receivable}) async {
+   final title=TextEditingController(text:receivable?'طلب جدید':'بدهی جدید');
+   final amount=TextEditingController();
+   var submitting=false;
+   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+    backgroundColor:panel,
+    title:Text(receivable?'ثبت پنجره طلب جدید':'ثبت پنجره بدهی جدید'),
+    content:Column(mainAxisSize:MainAxisSize.min,children:[
+     Text('پرونده مادر: ${_caseTitle(parent)}',style:const TextStyle(color:muted,fontSize:11)),
+     const SizedBox(height:12),
+     TextField(controller:title,decoration:InputDecoration(labelText:receivable?'عنوان طلب':'عنوان بدهی')),
+     const SizedBox(height:10),
+     TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ (تومان)')),
+    ]),
+    actions:[
+     TextButton(onPressed:submitting?null:()=>Navigator.pop(dc),child:const Text('انصراف')),
+     FilledButton(onPressed:submitting?null:()async{
+      final value=parseFaInt(amount.text);
+      if(title.text.trim().isEmpty||value==null||value<=0){
+       ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('عنوان و مبلغ معتبر وارد کنید.')));
+       return;
+      }
+      refresh(()=>submitting=true);
+      try{
+       final now=DateTime.now();
+       final caseId=parent['caseId']?.toString()??'';
+       if(caseId.isEmpty)throw StateError('شناسه پرونده مادر موجود نیست.');
+       final id='${receivable?'receivable':'payable'}_${now.microsecondsSinceEpoch}';
+       items.add({
+        'id':id,'caseId':caseId,'caseTitle':_caseTitle(parent),'bankTitle':_caseTitle(parent),
+        'title':title.text.trim(),'type':receivable?'طلب':'بدهی','kind':receivable?'طلب':'بدهی',
+        'direction':receivable?'receivable':'payable','amount':value,'paid':0,
+        'due':now.toIso8601String(),'createdAt':now.toIso8601String(),'updatedAt':now.toIso8601String(),
+        'bank':parent['bank']??'بدون بانک','category':parent['category']??'شخصی',
+       });
+       await save();
+       if(mounted)setState(()=>selectedDebtBank=caseId);
+       if(dc.mounted)Navigator.pop(dc);
+       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('پنجره ${receivable?'طلب':'بدهی'} جدید به پرونده اضافه شد.')));
+      }catch(error){
+       if(dc.mounted)refresh(()=>submitting=false);
+       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('ثبت پنجره انجام نشد: $error')));
+      }
+     },child:submitting?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Text('ثبت پنجره')),
+    ],
+   )));
+   title.dispose();amount.dispose();
+  }
+
+  Future<void> payForDebt(Map<String,dynamic> x) async {
   final isReceivable=_isReceivableItem(x);
   final ctrl=TextEditingController();
   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
@@ -3034,37 +3093,46 @@ Widget bankDebtListing(){
   final archivedCount=debtCases.where(_isDebtCaseArchived).length;
   final available=debtCases.where((item)=>!_isDebtCaseArchived(item)).toList();
   final archiveAction=Container(
-   decoration:BoxDecoration(
-    gradient:LinearGradient(colors:[gold.withOpacity(.18),gold.withOpacity(.07)]),
-    borderRadius:BorderRadius.circular(13),
-    border:Border.all(color:gold.withOpacity(.48)),
-   ),
-   child:TextButton.icon(
-    style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:13,vertical:10)),
-    onPressed:_openDebtArchive,
-    icon:const Icon(Icons.archive_rounded,color:gold,size:25),
-    label:Text('آرشیو ${fa(archivedCount.toString())}',style:const TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.w800)),
-   ),
+   decoration:BoxDecoration(gradient:LinearGradient(colors:[gold.withOpacity(.18),gold.withOpacity(.07)]),borderRadius:BorderRadius.circular(13),border:Border.all(color:gold.withOpacity(.48))),
+   child:TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:13,vertical:10)),onPressed:_openDebtArchive,icon:const Icon(Icons.archive_rounded,color:gold,size:25),label:Text('آرشیو ${fa(archivedCount.toString())}',style:const TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.w800))),
   );
-  if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[
-   sadiPageHeader('پرونده بدهی‌ها','مدیریت و پیگیری تعهدات مالی',trailing:archiveAction),
-   empty('بدهی بازی وجود ندارد. پرونده‌های تسویه‌شده در آرشیو قرار دارند.')
-  ]);
+  if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[sadiPageHeader('پرونده بدهی‌ها','مدیریت و پیگیری تعهدات مالی',trailing:archiveAction),empty('بدهی بازی وجود ندارد. پرونده‌های تسویه‌شده در آرشیو قرار دارند.')]);
   final selected=available.firstWhere((x)=>x['caseId'].toString()==selectedDebtBank,orElse:()=>available.first),caseId=selected['caseId'].toString(),bank=selected['bank']?.toString()??'بدون بانک';
-  final bankItems=_caseItems(caseId),ids=bankItems.map((x)=>x['id']?.toString()??'').toSet(),payments=history.where((h)=>ids.contains(h['id']?.toString())).toList();
-  return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:sadiPageHeader('پرونده بدهی‌ها','هر پرونده مستقل، حتی در یک بانک مشترک',trailing:archiveAction)),Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankDebtRailTab(item,item['caseId'].toString()==caseId)).toList())),
-   Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
-    Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))),IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(selected),icon:const Icon(Icons.share_rounded,color:gold))]),const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),Text('مانده بدهی: '+cash(_debtCaseRemaining(caseId)),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
-     if(_debtCaseReceivableRemaining(caseId)>0)Text('مانده طلب: '+cash(_debtCaseReceivableRemaining(caseId)),style:const TextStyle(color:Colors.lightGreenAccent,fontWeight:FontWeight.bold)),
-     if(_debtCaseReceivableRemaining(caseId)>0)Text('مانده طلب: '+cash(_debtCaseReceivableRemaining(caseId)),style:const TextStyle(color:Colors.lightGreenAccent,fontWeight:FontWeight.bold)),TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))])),
-    const SizedBox(height:14),...bankItems.map(tile),
-    const SizedBox(height:12),const Text('تاریخچه پرداخت',style:TextStyle(fontWeight:FontWeight.bold)),...payments.map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(_paymentHistoryDescription(h)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11))))
+  final bankItems=_caseItems(caseId),ids=bankItems.map((x)=>x['id']?.toString()??'').toSet();
+  final payments=history.where((h)=>ids.contains(h['id']?.toString())).toList()..sort((a,b)=>DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+  final openWindows=bankItems.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList()..sort((a,b)=>_debtWindowActivity(b).compareTo(_debtWindowActivity(a)));
+  final settledWindows=bankItems.where((x)=>(x['amount'] as num)<=(x['paid'] as num)).toList()..sort((a,b)=>_debtWindowActivity(b).compareTo(_debtWindowActivity(a)));
+  return Column(children:[
+   Padding(padding:const EdgeInsets.fromLTRB(18,16,18,12),child:sadiPageHeader('پرونده بدهی‌ها','هر پرونده مستقل، حتی در یک بانک مشترک',trailing:archiveAction)),
+   Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankDebtRailTab(item,item['caseId'].toString()==caseId)).toList())),
+    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
+     Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))),IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(selected),icon:const Icon(Icons.share_rounded,color:gold))]),
+      const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),
+      Text('مانده بدهی: '+cash(_debtCaseRemaining(caseId)),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),
+      if(_debtCaseReceivableRemaining(caseId)>0)Text('مانده طلب: '+cash(_debtCaseReceivableRemaining(caseId)),style:const TextStyle(color:Colors.lightGreenAccent,fontWeight:FontWeight.bold)),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:8,children:[
+       OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:false),icon:const Icon(Icons.add_circle_outline,color:Colors.redAccent,size:18),label:const Text('ثبت بدهی')),
+       OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:true),icon:const Icon(Icons.add_circle_outline,color:Colors.lightGreenAccent,size:18),label:const Text('ثبت طلب')),
+      ]),
+      Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>showCaseDetails(selected),icon:const Icon(Icons.analytics_outlined),label:const Text('جزئیات کامل پرونده'))),
+     ])),
+     const SizedBox(height:14),
+     Row(children:[const Icon(Icons.folder_open_rounded,color:gold,size:18),const SizedBox(width:7),const Text('پنجره‌های باز',style:TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text(fa(openWindows.length.toString()),style:const TextStyle(color:gold,fontSize:11))]),
+     const SizedBox(height:8),if(openWindows.isEmpty)empty('پنجره باز بدهی یا طلب وجود ندارد.'),...openWindows.map(tile),
+     const SizedBox(height:14),
+     Row(children:[const Icon(Icons.task_alt_rounded,color:Colors.greenAccent,size:18),const SizedBox(width:7),const Text('پنجره‌های تسویه‌شده',style:TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text(fa(settledWindows.length.toString()),style:const TextStyle(color:Colors.greenAccent,fontSize:11))]),
+     const SizedBox(height:8),if(settledWindows.isEmpty)empty('هنوز پنجره‌ای به‌طور کامل تسویه نشده است.'),...settledWindows.map(tile),
+     const SizedBox(height:12),const Text('تاریخچه همه تراکنش‌های پرونده',style:TextStyle(fontWeight:FontWeight.bold)),
+     ...payments.map((h)=>ListTile(dense:true,title:Text(h['title'].toString()),subtitle:Text(_paymentHistoryDescription(h)),trailing:Text(h['reversed_at']!=null?'لغوشده':cash((h['amount'] as num).round()),style:TextStyle(color:h['reversed_at']!=null?muted:gold,fontSize:11)))),
+    ]))
    ]))
-  ]))]);
+  ]);
  }
 
- Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
+Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
   final bank=item['bank']?.toString()??'بدون بانک',caseId=item['caseId'].toString();
   final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length,color=bankColor(bank);
   return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedDebtBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'بدهی'),child:Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.15):panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:selected?gold:color.withOpacity(.3))),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(color:color.withOpacity(.2),borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.55))),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),const SizedBox(height:6),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:selected?gold:Colors.white70)),const SizedBox(height:5),Text(fa(count.toString()),style:const TextStyle(color:gold,fontSize:10)),IconButton(tooltip:'اشتراک‌گذاری پرونده',visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:24,height:24),onPressed:()=>_shareCase(item),icon:const Icon(Icons.share_rounded,color:gold,size:15))]))));
@@ -3136,7 +3204,7 @@ Widget bankDebtListing(){
       Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
       Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
      ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
-     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
+     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(left),style:TextStyle(color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,fontSize:12,fontWeight:FontWeight.w700))]),
      const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,backgroundColor:Colors.white10)),
      if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
