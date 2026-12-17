@@ -2977,14 +2977,6 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  Future<void> _openInstallmentBanksOverview() async {
   await Navigator.push(context,MaterialPageRoute(builder:(_)=>BankInstallmentsOverview(cases:installmentCases,debtCases:debtCases,items:items,bankColor:bankColor,hasRisk:thirdOverdueRisks.isNotEmpty,riskBannerBuilder:_thirdOverdueRiskBanner,onSelected:(caseId,type){Navigator.pop(context);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_openCaseFromChart(caseId,type);});})));
  }
- int _debtCaseRemaining(String caseId) {
-  return _caseItems(caseId).where((item)=>!_isReceivableItem(item)).fold<int>(0,(sum,item)=>
-   sum+((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60).toInt());
- }
- int _debtCaseReceivableRemaining(String caseId) {
-  return _caseItems(caseId).where(_isReceivableItem).fold<int>(0,(sum,item)=>
-   sum+((item['amount'] as num).round()-(item['paid'] as num).round()).clamp(0,1<<60).toInt());
- }
  bool _isDebtCaseSettled(Map<String,dynamic> debtCase) {
   final group=_caseItems(debtCase['caseId'].toString());
   return group.isNotEmpty && group.every((item)=>
