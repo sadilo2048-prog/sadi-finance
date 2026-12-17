@@ -3240,7 +3240,6 @@ Widget bankDebtListing(){
       const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),
       Text('مانده خالص (${_netBalanceLabel(_debtCaseNetBalance(caseId))}): ${_signedNetAmount(_debtCaseNetBalance(caseId))} تومان',style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontWeight:FontWeight.bold)),
       const SizedBox(height:3),
-      Text('بدهی ${cash(_debtCaseRemaining(caseId))}  •  طلب ${cash(_debtCaseReceivableRemaining(caseId))}',style:const TextStyle(color:muted,fontSize:10)),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
        OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:false),icon:const Icon(Icons.add_circle_outline,color:Colors.redAccent,size:18),label:const Text('ثبت بدهی')),
