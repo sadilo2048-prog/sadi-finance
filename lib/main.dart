@@ -20,9 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:cross_file/cross_file.dart';
-import 'package:pdf/pdf.dart' as pdf;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:arabic_reshaper/arabic_reshaper.dart';
+import 'package:payv/payv.dart' as payv;
 import 'package:share_plus/share_plus.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
@@ -2582,23 +2580,21 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     ));
     return;
    }
-   final font=pw.Font.ttf(ByteData.sublistView(await _loadArabicPdfFont()));
-   final document=pw.Document(theme:pw.ThemeData.withFont(base:font));
-   final reshaper=ArabicReshaper.instance;
+   final font=payv.PayvFont.load(await _loadArabicPdfFont());
+   final document=payv.PayvDocument(title:'Sadi Finance - ${_caseTitle(source)}',language:'fa');
    final lines=_caseShareText(source).split('\n');
-   document.addPage(pw.MultiPage(
-    pageFormat:pdf.PdfPageFormat.a4,
-    margin:const pw.EdgeInsets.all(32),
-    build:(context)=>[
-     for(final line in lines)
-      pw.Text(
-       reshaper.reshape(line.isEmpty?' ':line),
-       textDirection:pw.TextDirection.rtl,
-       style:pw.TextStyle(font:font,fontSize:line.startsWith('گزارش')?15:10),
-      ),
-    ],
-   ));
-   final bytes=await document.save();
+   const linesPerPage=28;
+   for(var start=0;start<lines.length;start+=linesPerPage){
+    final page=document.addPage(format:payv.PageFormat.a4);
+    final end=(start+linesPerPage<lines.length)?start+linesPerPage:lines.length;
+    page.textBox(
+     lines.sublist(start,end).join('\n'),
+     rect:payv.PdfRect(40,40,page.width-80,page.height-80),
+     style:payv.TextStyle(font:font,size:10,lineHeight:17),
+     align:payv.PayvTextAlign.start,
+    );
+   }
+   final bytes=document.save();
    await SharePlus.instance.share(ShareParams(
     title:'گزارش پرونده ${_caseTitle(source)}',
     text:'گزارش پرونده ${_caseTitle(source)}',
