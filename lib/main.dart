@@ -2355,8 +2355,11 @@ void _scheduleAutoSync(){
 
   List<Map<String,dynamic>> _debtWindowTransactions(Map<String,dynamic> item) {
    final id=item['id']?.toString()??'';
-   final rows=history.where((event)=>event['id']?.toString()==id&&
-    (event['event_type']=='payment'||event['event_type']=='collection'||event['event_type']=='overpayment'||event['event_type']=='reversal'||event['event_type']=='adjustment')).toList();
+   final rows=history.where((event){
+    final type=event['event_type']?.toString()??'';
+    return event['id']?.toString()==id&&((event['amount'] as num?)?.round()??0)>0&&
+     (type.isEmpty||type=='payment'||type=='collection'||type=='overpayment'||type=='reversal'||type=='adjustment');
+   }).toList();
    rows.sort((a,b)=>(DateTime.tryParse(b['date']?.toString()??'')??DateTime(0)).compareTo(DateTime.tryParse(a['date']?.toString()??'')??DateTime(0)));
    return rows;
   }
