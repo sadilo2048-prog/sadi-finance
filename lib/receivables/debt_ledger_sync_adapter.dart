@@ -78,13 +78,29 @@ class DebtLedgerSyncAdapter {
             'client_id': stableId,
             'case_client_id': caseId,
             'entry_client_id': itemId,
-            'transaction_type': payment['reversed_at'] == null ? 'payment' : 'reversal',
+            'transaction_type': 'payment',
             'amount': paymentAmount,
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
             'occurred_offset_minutes': parsed.timeZoneOffset.inMinutes,
             'note': (payment['title'] ?? '').toString(),
           });
+          final reversedAt = payment['reversed_at'];
+          if (reversedAt != null) {
+            final reversalTime = DateTime.parse(reversedAt.toString());
+            transactions.add({
+              'client_id': '${stableId}_reversal',
+              'case_client_id': caseId,
+              'entry_client_id': itemId,
+              'transaction_type': 'reversal',
+              'amount': paymentAmount,
+              'occurred_at': reversalTime.toUtc().toIso8601String(),
+              'occurred_timezone': reversalTime.isUtc ? 'UTC' : DateTime.now().timeZoneName,
+              'occurred_offset_minutes': reversalTime.timeZoneOffset.inMinutes,
+              'note': 'برگشت پرداخت',
+              'reverses_transaction_client_id': stableId,
+            });
+          }
         }
       }
     }
