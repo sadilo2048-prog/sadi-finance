@@ -32,6 +32,7 @@ import 'due_urgency_color.dart';
 import 'diagnostics.dart';
 import 'payment_allocation.dart';
 import 'receivables/debt_ledger_sync_adapter.dart';
+import 'receivables/debt_net_position.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -1862,6 +1863,30 @@ void _scheduleAutoSync(){
   bool _isReceivableItem(Map<String,dynamic> item) =>
    item['direction']=='receivable' || item['kind']=='طلب' || item['type']=='طلب';
 
+  int _debtCaseRemaining(String caseId) => _caseItems(caseId)
+   .where((item)=>!_isReceivableItem(item))
+   .fold<int>(0,(sum,item){
+    final amount=(item['amount'] as num?)?.round()??0;
+    final paid=(item['paid'] as num?)?.round()??0;
+    return sum+(amount-paid).clamp(0,1<<60).toInt();
+   });
+
+  int _debtCaseReceivableRemaining(String caseId) => _caseItems(caseId)
+   .where(_isReceivableItem)
+   .fold<int>(0,(sum,item){
+    final amount=(item['amount'] as num?)?.round()??0;
+    final paid=(item['paid'] as num?)?.round()??0;
+    return sum+(amount-paid).clamp(0,1<<60).toInt();
+   });
+
+  int _debtCaseNetBalance(String caseId) => calculateNetDebtReceivableBalance(
+   debtRemaining:_debtCaseRemaining(caseId),
+   receivableRemaining:_debtCaseReceivableRemaining(caseId),
+  );
+
+  String _signedNetAmount(int value)=>value>0?'+${cash(value)}':value<0?'−${cash(-value)}':cash(0);
+  Color _netBalanceColor(int value)=>value>0?Colors.lightGreenAccent:value<0?Colors.redAccent:muted;
+
   String _caseTitle(Map<String,dynamic> item) {
    final saved=item['caseTitle']?.toString().trim()??'';
    if(saved.isNotEmpty)return saved;
@@ -3159,8 +3184,23 @@ Widget bankDebtListing(){
      Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))),IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(selected),icon:const Icon(Icons.share_rounded,color:gold))]),
       const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),
-      Text('مانده بدهی: '+cash(_debtCaseRemaining(caseId)),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),
-      if(_debtCaseReceivableRemaining(caseId)>0)Text('مانده طلب: '+cash(_debtCaseReceivableRemaining(caseId)),style:const TextStyle(color:Colors.lightGreenAccent,fontWeight:FontWeight.bold)),
+      Container(
+       width:double.infinity,
+       padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+       decoration:BoxDecoration(
+        color:_netBalanceColor(_debtCaseNetBalance(caseId)).withOpacity(.08),
+        borderRadius:BorderRadius.circular(13),
+        border:Border.all(color:_netBalanceColor(_debtCaseNetBalance(caseId)).withOpacity(.38)),
+       ),
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('مجموع حسابرسی',style:TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600)),
+        const SizedBox(height:5),
+        Text(
+         _signedNetAmount(_debtCaseNetBalance(caseId))+' تومان',
+         style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontWeight:FontWeight.w900,fontSize:23),
+        ),
+       ]),
+      ),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
        OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:false),icon:const Icon(Icons.add_circle_outline,color:Colors.redAccent,size:18),label:const Text('ثبت بدهی')),
