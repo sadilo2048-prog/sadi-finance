@@ -3238,8 +3238,29 @@ Widget bankDebtListing(){
      Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[caseBankLogo(bank,_caseTitle(selected),size:40),const SizedBox(width:9),Expanded(child:Text(_caseTitle(selected),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))),IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(selected),icon:const Icon(Icons.share_rounded,color:gold))]),
       const SizedBox(height:8),Text(bank,style:const TextStyle(color:muted,fontSize:11)),
-      Text('مانده خالص (${_netBalanceLabel(_debtCaseNetBalance(caseId))}): ${_signedNetAmount(_debtCaseNetBalance(caseId))} تومان',style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontWeight:FontWeight.bold)),
-      const SizedBox(height:3),
+      Container(
+       width:double.infinity,
+       padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),
+       decoration:BoxDecoration(
+        color:_netBalanceColor(_debtCaseNetBalance(caseId)).withOpacity(.08),
+        borderRadius:BorderRadius.circular(13),
+        border:Border.all(color:_netBalanceColor(_debtCaseNetBalance(caseId)).withOpacity(.38)),
+       ),
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('مجموع حسابرسی',style:TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600)),
+        const SizedBox(height:5),
+        Text(
+         _signedNetAmount(_debtCaseNetBalance(caseId))+' تومان',
+         style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontWeight:FontWeight.w900,fontSize:23),
+        ),
+        const SizedBox(height:3),
+        Text(
+         _debtCaseNetBalance(caseId)>0?'طلبکار از شخص':_debtCaseNetBalance(caseId)<0?'بدهکار به شخص':'تسویه متقابل',
+         style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontSize:11,fontWeight:FontWeight.w700),
+        ),
+       ]),
+      ),
+      const SizedBox(height::3),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
        OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:false),icon:const Icon(Icons.add_circle_outline,color:Colors.redAccent,size:18),label:const Text('ثبت بدهی')),
