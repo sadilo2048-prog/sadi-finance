@@ -54,6 +54,37 @@ void main() {
       expect(rows.map((row) => row['id']).toList(), ['today', 'three-days']);
     });
 
+    test('keeps receivable credits out of payable balances and payment totals', () {
+      final metrics = FinanceDashboardMetrics.calculate(
+        items: [
+          {'id': 'debt', 'type': 'بدهی', 'amount': 1000, 'paid': 100, 'due': '2026-12-10T00:00:00.000'},
+          {'id': 'credit', 'type': 'طلب', 'direction': 'receivable', 'kind': 'طلب', 'amount': 300, 'paid': 0, 'due': '2026-12-09T00:00:00.000'},
+        ],
+        paymentHistory: [
+          {'id': 'debt', 'amount': 100},
+          {'id': 'credit', 'amount': 300, 'direction': 'receivable', 'event_type': 'receivableCreated'},
+          {'id': 'credit', 'amount': 50, 'direction': 'receivable', 'event_type': 'collection'},
+        ],
+        monthStart: monthStart,
+        nextMonthStart: nextMonthStart,
+        today: today,
+      );
+
+      expect(metrics.remainingBalance, 900);
+      expect(metrics.paidTotal, 100);
+      expect(metrics.nearestDueItem?['id'], 'debt');
+      expect(metrics.largestCommitmentItem?['id'], 'debt');
+      expect(
+        FinanceDashboardMetrics.upcomingOpenItems(
+          items: [
+            {'id': 'credit', 'direction': 'receivable', 'amount': 300, 'paid': 0, 'due': '2026-12-09T00:00:00.000'},
+          ],
+          today: today,
+        ),
+        isEmpty,
+      );
+    });
+
     test('returns empty-safe metrics when there are no open records', () {
       final metrics = FinanceDashboardMetrics.calculate(
         items: [
