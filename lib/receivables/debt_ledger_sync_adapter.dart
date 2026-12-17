@@ -58,7 +58,7 @@ class DebtLedgerSyncAdapter {
         entries.add({
           'client_id': itemId,
           'case_client_id': caseId,
-          'direction': 'payable',
+          'direction': (item['direction'] == 'receivable' || item['kind'] == 'طلب') ? 'receivable' : 'payable',
           'title': (item['title'] ?? title).toString(),
           'amount': amount,
           'settled_amount': paid,
@@ -105,6 +105,9 @@ class DebtLedgerSyncAdapter {
       }
     }
 
+    for (final row in cases) { row['user_id'] = user.id; }
+    for (final row in entries) { row['user_id'] = user.id; }
+    for (final row in transactions) { row['user_id'] = user.id; }
     await _upsert('debt_cases', cases);
     await _upsert('debt_case_entries', entries);
     await _insertImmutableTransactions(transactions);
