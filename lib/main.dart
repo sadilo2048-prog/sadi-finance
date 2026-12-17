@@ -362,7 +362,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.14+34';
+const appReleaseVersion = '0.4.15+36';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -3308,9 +3308,9 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
      const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,backgroundColor:Colors.white10)),
      if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
-      IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
-      IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
-      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>[const PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),if(isInstallment)const PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),const PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین مورد')),const PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
+      IconButton(tooltip:'ویرایش همین مورد',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
+      if(isInstallment)IconButton(tooltip:'ویرایش پرونده اقساط',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
+      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu'&&isInstallment)_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>[const PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),if(isInstallment)const PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),const PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین مورد')),if(isInstallment)const PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده اقساط'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
       if(!done&&isInstallment)IconButton(tooltip:'ثبت پرداخت قسط',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
