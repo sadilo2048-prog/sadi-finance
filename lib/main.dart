@@ -2389,14 +2389,6 @@ void _scheduleAutoSync(){
    return rows;
   }
 
-  String _debtEventDateTime(Map<String,dynamic> event) {
-   final date=DateTime.tryParse(event['date']?.toString()??'');
-   if(date==null)return 'زمان ثبت نامشخص';
-   final time=event['time']?.toString();
-   final clock=(time!=null&&time.isNotEmpty)?time:'${fa(date.hour.toString().padLeft(2,'0'))}:${fa(date.minute.toString().padLeft(2,'0'))}:${fa(date.second.toString().padLeft(2,'0'))}';
-   return '${jdate(date)} • $clock';
-  }
-
   Future<void> _addDebtWindow(Map<String,dynamic> parent,{required bool receivable}) async {
    final title=TextEditingController(text:receivable?'طلب جدید':'بدهی جدید');
    final amount=TextEditingController();
