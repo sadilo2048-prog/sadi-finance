@@ -163,3 +163,33 @@ DebtPaymentAllocation allocateDebtPayment({
     receivableAmount: paymentAmount - settled,
   );
 }
+
+
+/// The result of receiving money against an existing receivable.
+/// Any excess becomes a new payable debt, never a negative receivable.
+class ReceivableCollectionAllocation {
+  const ReceivableCollectionAllocation({
+    required this.receivableSettledAmount,
+    required this.payableAmount,
+  });
+
+  final int receivableSettledAmount;
+  final int payableAmount;
+}
+
+ReceivableCollectionAllocation allocateReceivableCollection({
+  required int remainingReceivable,
+  required int receivedAmount,
+}) {
+  if (remainingReceivable < 0 || receivedAmount < 0) {
+    throw ArgumentError('Receivable and received amounts must not be negative.');
+  }
+
+  final settled = receivedAmount < remainingReceivable
+      ? receivedAmount
+      : remainingReceivable;
+  return ReceivableCollectionAllocation(
+    receivableSettledAmount: settled,
+    payableAmount: receivedAmount - settled,
+  );
+}
