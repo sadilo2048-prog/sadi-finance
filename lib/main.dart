@@ -2380,12 +2380,13 @@ void _scheduleAutoSync(){
    final childId=event['created_entry_id']?.toString();
    Map<String,dynamic>? childWindow;
    if(childId!=null){for(final candidate in items){if(candidate['id']?.toString()==childId){childWindow=candidate;break;}}}
+   final linkedWindow=childWindow;
    final reversed=event['reversed_at']!=null;
    return Container(margin:const EdgeInsets.only(top:7,right:13),padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:accent.withOpacity(.055),borderRadius:BorderRadius.circular(13),border:Border.all(color:accent.withOpacity(.27))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[Icon(Icons.subdirectory_arrow_left_rounded,color:accent,size:17),const SizedBox(width:6),Expanded(child:Text(event['title']?.toString()??'تراکنش',style:TextStyle(color:accent,fontWeight:FontWeight.w800,fontSize:11))),Text(reversed?'لغوشده':cash(amount),style:TextStyle(color:reversed?muted:accent,fontWeight:FontWeight.bold,fontSize:11))]),
     const SizedBox(height:5),Text(_debtEventDateTime(event),style:const TextStyle(color:muted,fontSize:10)),
     if(!reversed)Padding(padding:const EdgeInsets.only(top:4),child:Text('اعمال‌شده روی اصل: ${cash(applied)}${excess>0?' • مازاد: ${cash(excess)}':''}',style:const TextStyle(color:Colors.white70,fontSize:10))),
-    if(childWindow=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(childWindow)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>showCaseDetails(childWindow),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${childWindow['title']}')))),
+    if(linkedWindow!=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(linkedWindow)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>showCaseDetails(linkedWindow),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${linkedWindow['title']}')))),
    ]));
   }
 
