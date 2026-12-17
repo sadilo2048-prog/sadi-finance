@@ -2286,7 +2286,8 @@ void _scheduleAutoSync(){
    final allocations=(payment['allocations'] as List?)?.whereType<Map>().toList() ?? const [];
    final allocated=allocations.fold<int>(0,(sum,row)=>sum+((row['amount'] as num?)?.round()??0));
    final unallocated=(payment['unallocated_amount'] as num?)?.round()??0;
-   final labels=<String>[jdate(date)];
+   final time=' ${fa(date.hour.toString().padLeft(2,'0'))}:${fa(date.minute.toString().padLeft(2,'0'))}:${fa(date.second.toString().padLeft(2,'0'))}';
+   final labels=<String>['${jdate(date)} • ساعت$time'];
    if(payment['reversed_at']!=null)labels.add('لغوشده');
    if(allocations.isNotEmpty){
     labels.add('سهم قسط جاری: ${cash(current)} • کسر از اقساط بعدی: ${cash(allocated)}');
@@ -2358,55 +2359,63 @@ void _scheduleAutoSync(){
      inputFormatters:[ThousandsSeparatorInputFormatter()],
      decoration:InputDecoration(
       labelText:isReceivable?'مبلغ دریافتی':'مبلغ پرداختی',
-      helperText:isReceivable?'مبلغ دریافت نباید از مانده طلب بیشتر باشد.':'مبلغ بیشتر از مانده بدهی به طلب مستقل همین پرونده تبدیل می‌شود.',
+      helperText:isReceivable?'دریافت بدون سقف است؛ ابتدا طلب را تسویه می‌کند و مازاد به بدهی تبدیل می‌شود.':'پرداخت بدون سقف است؛ ابتدا بدهی را تسویه می‌کند و مازاد به طلب تبدیل می‌شود.',
      ),
      onChanged:(_)=>refresh((){}),
     ),
     TextButton(onPressed:(){ctrl.text=currentLeft.toString();refresh((){});},child:Text(isReceivable?'دریافت کامل طلب':'پرداخت کامل بدهی')),
-    if(!isReceivable&&(parseFaInt(ctrl.text)??0)>currentLeft)
+    if((parseFaInt(ctrl.text)??0)>currentLeft)
      Container(
       width:double.infinity,
       padding:const EdgeInsets.all(10),
-      decoration:BoxDecoration(color:gold.withOpacity(.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:gold.withOpacity(.25))),
-      child:Text('مازاد پرداخت: ${cash((parseFaInt(ctrl.text)??0)-currentLeft)}؛ این مبلغ به‌صورت طلب مستقل ثبت می‌شود و به اقساط منتقل نخواهد شد.',style:const TextStyle(color:gold,fontSize:11,height:1.6)),
+      decoration:BoxDecoration(color:(isReceivable?Colors.redAccent:Colors.lightGreenAccent).withOpacity(.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:(isReceivable?Colors.redAccent:Colors.lightGreenAccent).withOpacity(.25))),
+      child:Text(isReceivable
+       ?'مازاد دریافت: ${cash((parseFaInt(ctrl.text)??0)-currentLeft)}؛ این مبلغ به‌صورت بدهی جدید ثبت می‌شود.'
+       :'مازاد پرداخت: ${cash((parseFaInt(ctrl.text)??0)-currentLeft)}؛ این مبلغ به‌صورت طلب مستقل ثبت می‌شود و به اقساط منتقل نخواهد شد.',
+       style:TextStyle(color:isReceivable?Colors.redAccent:Colors.lightGreenAccent,fontSize:11,height:1.6)),
      ),
    ]),
    actions:[
     TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),
     FilledButton(onPressed:()async{
      final amount=parseFaInt(ctrl.text);
-     if(amount==null||amount<=0||(isReceivable&&amount>currentLeft)){
-      if(isReceivable&&amount!=null&&amount>currentLeft)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ دریافت نمی‌تواند از مانده طلب بیشتر باشد.')));
-      return;
-     }
+     if(amount==null||amount<=0)return;
      final now=DateTime.now();
      final allocation=isReceivable
-      ? DebtPaymentAllocation(debtSettledAmount:amount,receivableAmount:0)
+      ? allocateReceivableCollection(remainingReceivable:currentLeft,receivedAmount:amount)
       : allocateDebtPayment(remainingDebt:currentLeft,paymentAmount:amount);
-     x['paid']=(x['paid'] as num).round()+allocation.debtSettledAmount;
+     final settledAmount=isReceivable?allocation.receivableSettledAmount:allocation.debtSettledAmount;
+     final excessAmount=isReceivable?allocation.payableAmount:allocation.receivableAmount;
+     x['paid']=(x['paid'] as num).round()+settledAmount;
      final paymentCloudId='${x['id']}_${now.toUtc().toIso8601String()}_${amount}';
+     final recordedTime='${fa(now.hour.toString().padLeft(2,'0'))}:${fa(now.minute.toString().padLeft(2,'0'))}:${fa(now.second.toString().padLeft(2,'0'))}';
      history.insert(0,{
       'title':isReceivable?'دریافت طلب':'پرداخت بدهی',
       'amount':amount,
-      'current_applied_amount':allocation.debtSettledAmount,
+      'current_applied_amount':settledAmount,
       'date':now.toIso8601String(),
+      'time':recordedTime,
+      'time_zone':now.timeZoneName,
+      'utc_offset_minutes':now.timeZoneOffset.inMinutes,
+      'recorded_at_utc':now.toUtc().toIso8601String(),
       'id':x['id'],
       'direction':isReceivable?'receivable':'payable',
-      'event_type':isReceivable?'collection':allocation.receivableAmount>0?'overpayment':'payment',
+      'event_type':isReceivable?'collection':excessAmount>0?'overpayment':'payment',
       'cloud_id':paymentCloudId,
      });
-     if(allocation.receivableAmount>0){
-      final creditId='receivable_${x['id']}_${now.microsecondsSinceEpoch}';
+     if(excessAmount>0){
+      final extraIsReceivable=!isReceivable;
+      final extraId='${extraIsReceivable?'receivable':'payable'}_${x['id']}_${now.microsecondsSinceEpoch}';
       items.add({
-       'id':creditId,
+       'id':extraId,
        'caseId':x['caseId']??x['id'],
        'caseTitle':_caseTitle(x),
        'bankTitle':_caseTitle(x),
-       'title':'طلب ناشی از مازاد پرداخت',
-       'type':'طلب',
-       'kind':'طلب',
-       'direction':'receivable',
-       'amount':allocation.receivableAmount,
+       'title':extraIsReceivable?'طلب ناشی از مازاد پرداخت':'بدهی ناشی از مازاد دریافت طلب',
+       'type':extraIsReceivable?'طلب':'بدهی',
+       'kind':extraIsReceivable?'طلب':'بدهی',
+       'direction':extraIsReceivable?'receivable':'payable',
+       'amount':excessAmount,
        'paid':0,
        'due':now.toIso8601String(),
        'createdAt':now.toIso8601String(),
@@ -2414,13 +2423,17 @@ void _scheduleAutoSync(){
        'bank':x['bank']??'بدون بانک',
       });
       history.insert(0,{
-       'id':creditId,
-       'title':'ثبت طلب ناشی از مازاد پرداخت',
-       'amount':allocation.receivableAmount,
+       'id':extraId,
+       'title':'ثبت ${extraIsReceivable?'طلب':'بدهی'} ناشی از مازاد ${extraIsReceivable?'پرداخت':'دریافت طلب'}',
+       'amount':excessAmount,
        'date':now.toIso8601String(),
-       'direction':'receivable',
-       'event_type':'receivableCreated',
-       'cloud_id':'${creditId}_created',
+       'time':recordedTime,
+       'time_zone':now.timeZoneName,
+       'utc_offset_minutes':now.timeZoneOffset.inMinutes,
+       'recorded_at_utc':now.toUtc().toIso8601String(),
+       'direction':extraIsReceivable?'receivable':'payable',
+       'event_type':extraIsReceivable?'receivableCreated':'debtCreated',
+       'cloud_id':'${extraId}_created',
       });
      }
      await save();
@@ -2428,10 +2441,8 @@ void _scheduleAutoSync(){
      if(dc.mounted)Navigator.pop(dc);
      if(mounted){
       final message=isReceivable
-       ?'دریافت طلب ثبت شد.'
-       :allocation.receivableAmount>0
-        ?'بدهی تسویه شد؛ ${cash(allocation.receivableAmount)} به‌عنوان طلب مستقل ثبت شد.'
-        :'پرداخت بدهی ثبت شد.';
+       ?(excessAmount>0?'طلب تسویه شد؛ ${cash(excessAmount)} به‌عنوان بدهی جدید ثبت شد.':'دریافت طلب ثبت شد.')
+       :(excessAmount>0?'بدهی تسویه شد؛ ${cash(excessAmount)} به‌عنوان طلب مستقل ثبت شد.':'پرداخت بدهی ثبت شد.');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));
      }
     },child:Text(isReceivable?'ثبت دریافت':'ثبت پرداخت')),
@@ -3120,7 +3131,7 @@ Widget bankDebtListing(){
       Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
      ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
      const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
-     const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
+     const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,backgroundColor:Colors.white10)),
      if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
       IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
