@@ -2645,10 +2645,19 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  Widget bankDebtListing(){
   final archivedCount=debtCases.where(_isDebtCaseArchived).length;
   final available=debtCases.where((item)=>!_isDebtCaseArchived(item)).toList();
-  final archiveAction=TextButton.icon(
-   onPressed:_openDebtArchive,
-   icon:const Icon(Icons.archive_outlined,color:gold,size:19),
-   label:Text('آرشیو ${fa(archivedCount.toString())}',style:const TextStyle(color:gold,fontSize:11)));
+  final archiveAction=Container(
+   decoration:BoxDecoration(
+    gradient:LinearGradient(colors:[gold.withOpacity(.18),gold.withOpacity(.07)]),
+    borderRadius:BorderRadius.circular(13),
+    border:Border.all(color:gold.withOpacity(.48)),
+   ),
+   child:TextButton.icon(
+    style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:13,vertical:10)),
+    onPressed:_openDebtArchive,
+    icon:const Icon(Icons.archive_rounded,color:gold,size:25),
+    label:Text('آرشیو ${fa(archivedCount.toString())}',style:const TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.w800)),
+   ),
+  );
   if(available.isEmpty)return ListView(padding:const EdgeInsets.all(18),children:[
    sadiPageHeader('پرونده بدهی‌ها','مدیریت و پیگیری تعهدات مالی',trailing:archiveAction),
    empty('بدهی بازی وجود ندارد. پرونده‌های تسویه‌شده در آرشیو قرار دارند.')
