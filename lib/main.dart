@@ -2094,6 +2094,23 @@ void _scheduleAutoSync(){
       actions:[TextButton(onPressed:()=>Navigator.pop(confirmContext,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(confirmContext,true),child:const Text('ارسال به آرشیو'))],
      ));
      if(confirmed==true){
+      final editedAmount=parseFaInt(amount.text);
+      final caseItems=_caseItems(caseId);
+      final debtRows=caseItems.where((item)=>!_isReceivableItem(item)).toList();
+      final rowsToEdit=debtRows.isNotEmpty?debtRows:caseItems;
+      if(title.text.trim().isEmpty||editedAmount==null||editedAmount<=0||rowsToEdit.any((item)=>(item['paid'] as num).round()>editedAmount)){
+       ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('عنوان و مبلغ را بررسی کنید؛ مبلغ نباید از پرداخت‌های ثبت‌شده کمتر باشد.')));
+       return;
+      }
+      for(final row in rowsToEdit){
+       row['caseTitle']=title.text.trim();row['bankTitle']=title.text.trim();
+       row['title']=title.text.trim();row['amount']=editedAmount;
+       row['bank']=bank;row['category']=category;row['due']=due.toIso8601String();
+      }
+      for(final credit in caseItems.where(_isReceivableItem).where((row)=>!rowsToEdit.contains(row))){
+       credit['caseTitle']=title.text.trim();credit['bankTitle']=title.text.trim();
+       credit['bank']=bank;credit['category']=category;
+      }
       setState((){archivedDebtCaseIds.add(caseId);restoredDebtCaseIds.remove(caseId);deletedDebtCaseIds.remove(caseId);});
       await save();
       if(dc.mounted)Navigator.pop(dc);
