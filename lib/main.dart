@@ -20,6 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:pdf/pdf.dart' as pdf;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:arabic_reshaper/arabic_reshaper.dart';
 import 'package:share_plus/share_plus.dart';
@@ -2586,7 +2587,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
    final reshaper=ArabicReshaper.instance;
    final lines=_caseShareText(source).split('\n');
    document.addPage(pw.MultiPage(
-    pageFormat:pw.PdfPageFormat.a4,
+    pageFormat:pdf.PdfPageFormat.a4,
     margin:const pw.EdgeInsets.all(32),
     build:(context)=>[
      for(final line in lines)
