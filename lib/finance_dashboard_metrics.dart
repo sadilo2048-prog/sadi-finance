@@ -39,8 +39,17 @@ class FinanceDashboardMetrics {
     return DateTime.tryParse(value.toString());
   }
 
-  static int _remaining(Map<String, dynamic> item) =>
-      (_number(item['amount']) - _number(item['paid'])).clamp(0, 1 << 60).toInt();
+  static bool _isReceivable(Map<String, dynamic> item) =>
+      item['direction'] == 'receivable' ||
+      item['kind'] == 'طلب' ||
+      item['type'] == 'طلب';
+
+  static int _remaining(Map<String, dynamic> item) {
+    if (_isReceivable(item)) return 0;
+    return (_number(item['amount']) - _number(item['paid']))
+        .clamp(0, 1 << 60)
+        .toInt();
+  }
 
   static List<Map<String, dynamic>> upcomingOpenItems({
     required List<Map<String, dynamic>> items,
@@ -75,7 +84,12 @@ class FinanceDashboardMetrics {
     final remainingBalance = openItems.fold<int>(0, (sum, item) => sum + _remaining(item));
     final paidTotal = paymentHistory.fold<int>(0, (sum, payment) {
       final id = payment['id']?.toString();
-      return id != null && activeIds.contains(id) ? sum + _number(payment['amount']) : sum;
+      final isReceivableEvent = payment['direction'] == 'receivable' ||
+          payment['event_type'] == 'collection' ||
+          payment['event_type'] == 'receivableCreated';
+      return id != null && activeIds.contains(id) && !isReceivableEvent
+          ? sum + _number(payment['amount'])
+          : sum;
     });
 
     final monthStartDate = DateTime(monthStart.year, monthStart.month, monthStart.day);
