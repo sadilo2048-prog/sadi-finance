@@ -1925,6 +1925,7 @@ void _scheduleAutoSync(){
  Future<void> add(String type) async {
   final name = TextEditingController();
   final amount = TextEditingController();
+  final reason = TextEditingController();
   final count = TextEditingController(text: '12');
   String category = financeSections.isNotEmpty ? financeSections.first.name : 'شخصی', bank = 'بدون بانک';
   String selectedType = type;
@@ -1936,7 +1937,7 @@ void _scheduleAutoSync(){
     builder: (dc) => StatefulBuilder(
       builder: (c, refresh) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('ثبت قسط یا بدهی'),
+        title: const Text('ثبت پرونده مادر جدید'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1947,18 +1948,23 @@ void _scheduleAutoSync(){
                 items: const [
                   DropdownMenuItem(value: 'قسط', child: Text('قسط')),
                   DropdownMenuItem(value: 'بدهی', child: Text('بدهی')),
+                  DropdownMenuItem(value: 'طلب', child: Text('طلب')),
                 ],
                 onChanged: submitting ? null : (value) => refresh(() => selectedType = value ?? selectedType),
               ),
               const SizedBox(height: 10),
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'عنوان / نام طلبکار')),
+              TextField(controller: name, decoration: InputDecoration(labelText: selectedType == 'قسط' ? 'عنوان / نام طلبکار' : selectedType == 'طلب' ? 'عنوان / نام بدهکار' : 'عنوان / نام طلبکار')),
               const SizedBox(height: 10),
               TextField(
                 controller: amount,
                 keyboardType: TextInputType.number,
                 inputFormatters: [ThousandsSeparatorInputFormatter()],
-                decoration: InputDecoration(labelText: selectedType == 'قسط' ? 'مبلغ هر قسط (تومان)' : 'مبلغ بدهی (تومان)'),
+                decoration: InputDecoration(labelText: selectedType == 'قسط' ? 'مبلغ هر قسط (تومان)' : selectedType == 'طلب' ? 'مبلغ طلب (تومان)' : 'مبلغ بدهی (تومان)'),
               ),
+              if (selectedType != 'قسط') ...[
+                const SizedBox(height: 10),
+                TextField(controller: reason, maxLines: 2, decoration: const InputDecoration(labelText: 'بابت (اختیاری)', hintText: 'شرح دلیل ایجاد این بدهی یا طلب')),
+              ],
               if (selectedType == 'قسط') ...[
                 const SizedBox(height: 10),
                 TextField(controller: count, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'تعداد اقساط')),
@@ -1981,7 +1987,7 @@ void _scheduleAutoSync(){
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('تاریخ شروع اولین قسط / سررسید *'),
+                title: Text(selectedType == 'قسط' ? 'تاریخ شروع اولین قسط *' : selectedType == 'طلب' ? 'تاریخ ثبت / سررسید دریافت *' : 'تاریخ ثبت / سررسید بدهی *'),
                 subtitle: Text(due == null ? 'برای ثبت، انتخاب تاریخ الزامی است' : jdate(due!)),
                 leading: const Icon(Icons.calendar_month, color: gold),
                 onTap: submitting ? null : () async {
@@ -2034,6 +2040,8 @@ void _scheduleAutoSync(){
                     'id': '${DateTime.now().microsecondsSinceEpoch}_$i',
                     'title': selectedType == 'قسط' ? '${name.text.trim()} - قسط ${i + 1} از $n' : name.text.trim(),
                     'type': selectedType,
+                    if (selectedType == 'طلب') 'direction': 'receivable',
+                    if (selectedType != 'قسط' && reason.text.trim().isNotEmpty) 'reason': reason.text.trim(),
                     'amount': a,
                     'paid': 0,
                     'due': installmentDue.toIso8601String(),
@@ -2067,6 +2075,7 @@ void _scheduleAutoSync(){
   name.dispose();
   amount.dispose();
   count.dispose();
+  reason.dispose();
  }
  Future<void> editItem(Map<String,dynamic> x) async {
   final name=TextEditingController(text:x['title']?.toString()??'');
