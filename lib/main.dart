@@ -2469,9 +2469,32 @@ void _scheduleAutoSync(){
    title.dispose();amount.dispose();
   }
 
-  Future<void> payForDebt(Map<String,dynamic> x) async {
+    Future<void> _showNewDebtWindowMenu(Map<String,dynamic> parent) async {
+   final choice=await showModalBottomSheet<bool>(context:context,backgroundColor:panel,builder:(c)=>SafeArea(child:Wrap(children:[
+    ListTile(leading:const Icon(Icons.north_east,color:Colors.redAccent),title:const Text('ثبت بدهی جدید'),onTap:()=>Navigator.pop(c,false)),
+    ListTile(leading:const Icon(Icons.south_west,color:Colors.lightGreenAccent),title:const Text('ثبت طلب جدید'),onTap:()=>Navigator.pop(c,true)),
+   ])));
+   if(choice!=null)await _addDebtWindow(parent,receivable:choice);
+  }
+  Future<void> _payDebtFromParent(Map<String,dynamic> parent,{required bool receivable}) async {
+   final caseId=parent['caseId']?.toString()??'';
+   final candidates=_caseItems(caseId).where((item)=>_isReceivableItem(item)==receivable&&(item['amount'] as num)>(item['paid'] as num)).toList();
+   if(candidates.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(receivable?'طلب بازی برای دریافت وجود ندارد.':'بدهی بازی برای پرداخت وجود ندارد.')));return;}
+   Map<String,dynamic>? target=candidates.first;
+   if(candidates.length>1){
+    target=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:panel,isScrollControlled:true,builder:(c)=>SafeArea(child:ListView(padding:const EdgeInsets.all(14),shrinkWrap:true,children:[
+     Text(receivable?'انتخاب طلب برای دریافت':'انتخاب بدهی برای پرداخت',style:const TextStyle(color:gold,fontWeight:FontWeight.w900,fontSize:15)),
+     const SizedBox(height:8),
+     ...candidates.map((item){final left=((item['amount'] as num)-(item['paid'] as num)).round();return ListTile(leading:Icon(receivable?Icons.south_west:Icons.north_east,color:receivable?Colors.lightGreenAccent:Colors.redAccent),title:Text(item['title'].toString()),subtitle:Text('مانده: ${cash(left)}'),onTap:()=>Navigator.pop(c,Map<String,dynamic>.from(item)));}),
+    ])));
+   }
+   if(target!=null&&mounted)await payForDebt(target);
+  }
+
+Future<void> payForDebt(Map<String,dynamic> x) async {
   final isReceivable=_isReceivableItem(x);
   final ctrl=TextEditingController();
+  final reasonCtrl=TextEditingController();
   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
    backgroundColor:panel,
@@ -2489,6 +2512,8 @@ void _scheduleAutoSync(){
      ),
      onChanged:(_)=>refresh((){}),
     ),
+    const SizedBox(height:8),
+    TextField(controller:reasonCtrl,maxLines:2,decoration:const InputDecoration(labelText:'بابت (اختیاری)',hintText:'شرح دلیل پرداخت یا دریافت')),
     TextButton(onPressed:(){ctrl.text=currentLeft.toString();refresh((){});},child:Text(isReceivable?'دریافت کامل طلب':'پرداخت کامل بدهی')),
     if((parseFaInt(ctrl.text)??0)>currentLeft)
      Container(
@@ -2527,6 +2552,7 @@ void _scheduleAutoSync(){
      final recordedTime='${fa(now.hour.toString().padLeft(2,'0'))}:${fa(now.minute.toString().padLeft(2,'0'))}:${fa(now.second.toString().padLeft(2,'0'))}';
      history.insert(0,{
       'title':isReceivable?'دریافت طلب':'پرداخت بدهی',
+      'reason':reasonCtrl.text.trim(),
       'amount':amount,
       'current_applied_amount':settledAmount,
       'date':now.toIso8601String(),
@@ -2588,9 +2614,10 @@ void _scheduleAutoSync(){
    ],
   )));
   ctrl.dispose();
+  reasonCtrl.dispose();
  }
 
-Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);if(x['type']=='قسط'){payFor(x);}else{payForDebt(x);}},child:const Text('ادامه'))])));}
+Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='قسط').toList();if(installmentOpen.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=installmentOpen.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت قسط'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:installmentOpen.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
  Future<void> _openMakerWhatsApp() async {
   final uri=Uri.https('wa.me','/989398050961',{'text':'سلام، درباره برنامه Sadi Finance پیام می‌دهم.'});
   final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
@@ -3283,8 +3310,8 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
       IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
       IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
-      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
-      if(!done)IconButton(tooltip:isReceivable?'ثبت دریافت طلب':isInstallment?'ثبت پرداخت قسط':'ثبت پرداخت بدهی',visualDensity:VisualDensity.compact,onPressed:()=>isInstallment?payFor(x):payForDebt(x),icon:Icon(isReceivable?Icons.call_received_rounded:Icons.payments_outlined,size:19,color:Colors.white70)),
+      PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>[const PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),if(isInstallment)const PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),const PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین مورد')),const PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
+      if(!done&&isInstallment)IconButton(tooltip:'ثبت پرداخت قسط',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
    ),
