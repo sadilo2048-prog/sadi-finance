@@ -174,4 +174,50 @@ void main() {
       );
     });
   });
+
+  group('allocateReceivableCollection', () {
+    test('reduces receivable when received amount is below the balance', () {
+      final result = allocateReceivableCollection(
+        remainingReceivable: 1000000,
+        receivedAmount: 400000,
+      );
+      expect(result.receivableSettledAmount, 400000);
+      expect(result.payableAmount, 0);
+    });
+
+    test('fully settles receivable when received amount equals the balance', () {
+      final result = allocateReceivableCollection(
+        remainingReceivable: 1000000,
+        receivedAmount: 1000000,
+      );
+      expect(result.receivableSettledAmount, 1000000);
+      expect(result.payableAmount, 0);
+    });
+
+    test('turns excess received amount into a new payable debt', () {
+      final result = allocateReceivableCollection(
+        remainingReceivable: 1000000,
+        receivedAmount: 5000000,
+      );
+      expect(result.receivableSettledAmount, 1000000);
+      expect(result.payableAmount, 4000000);
+    });
+
+    test('rejects negative amounts', () {
+      expect(
+        () => allocateReceivableCollection(
+          remainingReceivable: -1,
+          receivedAmount: 10,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => allocateReceivableCollection(
+          remainingReceivable: 10,
+          receivedAmount: -1,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }
