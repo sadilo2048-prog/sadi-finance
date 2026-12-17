@@ -2387,13 +2387,84 @@ void _scheduleAutoSync(){
     Row(children:[Icon(Icons.subdirectory_arrow_left_rounded,color:accent,size:17),const SizedBox(width:6),Expanded(child:Text(event['title']?.toString()??'تراکنش',style:TextStyle(color:accent,fontWeight:FontWeight.w800,fontSize:11))),Text(reversed?'لغوشده':cash(amount),style:TextStyle(color:reversed?muted:accent,fontWeight:FontWeight.bold,fontSize:11))]),
     const SizedBox(height:5),Text(_debtEventDateTime(event),style:const TextStyle(color:muted,fontSize:10)),
     if(!reversed)Padding(padding:const EdgeInsets.only(top:4),child:Text('اعمال‌شده روی اصل: ${cash(applied)}${excess>0?' • مازاد: ${cash(excess)}':''}',style:const TextStyle(color:Colors.white70,fontSize:10))),
-    if(linkedWindow!=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(linkedWindow)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>showCaseDetails(linkedWindow),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${linkedWindow['title']}')))),
+    if(linkedWindow!=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(linkedWindow)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>_showSurplusWindowDetails(linkedWindow),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${linkedWindow['title']}')))),
    ]));
   }
 
   Widget _debtWindowTreeTile(Map<String,dynamic> item) {
    final events=_debtWindowTransactions(item);
    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[tile(item),if(events.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Padding(padding:const EdgeInsets.only(right:8,top:2),child:Text('تراکنش‌های این پنجره • ${fa(events.length.toString())}',style:const TextStyle(color:muted,fontSize:10,fontWeight:FontWeight.w700))),...events.map((event)=>_debtTransactionChild(item,event))]))]);
+  }
+
+  Future<void> _showSurplusWindowDetails(Map<String,dynamic> surplus) async {
+   final surplusId=surplus['id']?.toString()??'';
+   final originId=surplus['createdFromTransactionId']?.toString()??'';
+   final parentId=surplus['createdFromEntryId']?.toString()??'';
+   Map<String,dynamic>? originEvent;
+   for(final event in history){
+    if(event['cloud_id']?.toString()==originId){originEvent=event;break;}
+   }
+   Map<String,dynamic>? parentWindow;
+   for(final item in items){
+    if(item['id']?.toString()==parentId){parentWindow=item;break;}
+   }
+   final total=(surplus['amount'] as num?)?.round()??0;
+   final paid=(surplus['paid'] as num?)?.round()??0;
+   final remaining=(total-paid).clamp(0,1<<60).toInt();
+   final isReceivable=_isReceivableItem(surplus);
+   final accent=isReceivable?Colors.lightGreenAccent:Colors.redAccent;
+   final createdAt=DateTime.tryParse((surplus['createdAt']??surplus['due']??'').toString());
+   await Navigator.push<void>(context,MaterialPageRoute(builder:(detailContext)=>Scaffold(
+    backgroundColor:bg,
+    appBar:AppBar(
+     backgroundColor:panel,
+     title:Text(surplus['title']?.toString()??'جزئیات مازاد',maxLines:1,overflow:TextOverflow.ellipsis),
+     leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(detailContext)),
+    ),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+     Container(
+      padding:const EdgeInsets.all(16),
+      decoration:BoxDecoration(
+       gradient:const LinearGradient(colors:[Color(0xFF302719),Color(0xFF171717)]),
+       borderRadius:BorderRadius.circular(18),
+       border:Border.all(color:accent.withOpacity(.4)),
+      ),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Row(children:[Icon(Icons.account_tree_outlined,color:accent,size:25),const SizedBox(width:9),Expanded(child:Text(isReceivable?'پنجره طلب ناشی از مازاد':'پنجره بدهی ناشی از مازاد',style:TextStyle(color:accent,fontWeight:FontWeight.bold,fontSize:14)))]),
+       const SizedBox(height:14),
+       Text(surplus['title']?.toString()??'مازاد',style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+       const SizedBox(height:12),
+       Row(children:[
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مبلغ اولیه',style:TextStyle(color:muted,fontSize:10)),Text(cash(total),style:TextStyle(color:accent,fontWeight:FontWeight.bold,fontSize:17))])),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('تسویه‌شده',style:TextStyle(color:muted,fontSize:10)),Text(cash(paid),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:14))])),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('مانده',style:TextStyle(color:muted,fontSize:10)),Text(cash(remaining),style:TextStyle(color:accent,fontWeight:FontWeight.bold,fontSize:14))])),
+       ]),
+       const SizedBox(height:10),
+       Text('وضعیت: ${remaining==0?'تسویه‌شده':'باز'}',style:TextStyle(color:remaining==0?Colors.greenAccent:accent,fontSize:11)),
+       if(createdAt!=null)Text('زمان ایجاد: ${jdate(createdAt)} • ${fa(createdAt.hour.toString().padLeft(2,'0'))}:${fa(createdAt.minute.toString().padLeft(2,'0'))}:${fa(createdAt.second.toString().padLeft(2,'0'))}',style:const TextStyle(color:muted,fontSize:10)),
+      ]),
+     ),
+     const SizedBox(height:14),
+     Container(
+      padding:const EdgeInsets.all(14),
+      decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15),border:Border.all(color:Colors.white12)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       const Text('منشأ این پنجره',style:TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:13)),
+       const SizedBox(height:8),
+       Text(parentWindow?['title']?.toString()??'پنجره مالی اصلی',style:const TextStyle(fontWeight:FontWeight.w700)),
+       if(originEvent!=null)...[
+        const SizedBox(height:8),
+        Text(originEvent['title']?.toString()??'تراکنش منشأ',style:const TextStyle(color:Colors.white70,fontSize:11)),
+        Text('مبلغ تراکنش: ${cash((originEvent['amount'] as num?)?.round()??0)}',style:const TextStyle(color:muted,fontSize:11)),
+        Text(_debtEventDateTime(originEvent),style:const TextStyle(color:muted,fontSize:10)),
+       ]else
+        const Text('جزئیات تراکنش منشأ در این دستگاه در دسترس نیست؛ اطلاعات پنجره مازاد محفوظ است.',style:TextStyle(color:muted,fontSize:10,height:1.5)),
+      ]),
+     ),
+     const SizedBox(height:12),
+     Text('شناسه پنجره: $surplusId',style:const TextStyle(color:muted,fontSize:9)),
+    ]),
+   )));
   }
 
   Future<void> _addDebtWindow(Map<String,dynamic> parent,{required bool receivable}) async {
