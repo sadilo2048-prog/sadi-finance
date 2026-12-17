@@ -137,11 +137,13 @@ class DebtLedgerSyncAdapter {
             'entry_client_id': itemId,
             'transaction_type': payment['event_type'] == 'receivableCreated'
               ? 'receivable_created'
-              : (payment['event_type'] == 'reversal'
-                  ? 'reversal'
-                  : (payment['event_type'] == 'overpayment'
-                      ? 'overpayment'
-                      : (isReceivable ? 'collection' : 'payment'))),
+              : (payment['event_type'] == 'debtCreated'
+                  ? 'debt_created'
+                  : (payment['event_type'] == 'reversal'
+                      ? 'reversal'
+                      : (payment['event_type'] == 'overpayment'
+                          ? 'overpayment'
+                          : (isReceivable ? 'collection' : 'payment')))),
             'amount': paymentAmount,
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
