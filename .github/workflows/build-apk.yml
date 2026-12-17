@@ -25,15 +25,6 @@ jobs:
         run: flutter create . --platforms=android --project-name=sadi_finance
       - name: Configure Sadi Finance launcher icon
         run: python3 tool/configure_android_launcher_icon.py
-      - name: Cache Gradle dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle*', 'android/build.gradle*') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
       - name: Configure scheduled notifications
         run: python3 tool/configure_android_notifications.py
       - name: Configure permanent release signing
