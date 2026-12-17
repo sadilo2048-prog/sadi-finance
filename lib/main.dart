@@ -2375,7 +2375,7 @@ void _scheduleAutoSync(){
       'date':now.toIso8601String(),
       'id':x['id'],
       'direction':isReceivable?'receivable':'payable',
-      'event_type':isReceivable?'collection':'payment',
+      'event_type':isReceivable?'collection':allocation.receivableAmount>0?'overpayment':'payment',
       'cloud_id':paymentCloudId,
      });
      if(allocation.receivableAmount>0){
