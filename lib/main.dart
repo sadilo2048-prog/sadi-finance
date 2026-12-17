@@ -2381,11 +2381,17 @@ void _scheduleAutoSync(){
      final amount=parseFaInt(ctrl.text);
      if(amount==null||amount<=0)return;
      final now=DateTime.now();
-     final allocation=isReceivable
-      ? allocateReceivableCollection(remainingReceivable:currentLeft,receivedAmount:amount)
-      : allocateDebtPayment(remainingDebt:currentLeft,paymentAmount:amount);
-     final settledAmount=isReceivable?allocation.receivableSettledAmount:allocation.debtSettledAmount;
-     final excessAmount=isReceivable?allocation.payableAmount:allocation.receivableAmount;
+     late final int settledAmount;
+     late final int excessAmount;
+     if(isReceivable){
+      final allocation=allocateReceivableCollection(remainingReceivable:currentLeft,receivedAmount:amount);
+      settledAmount=allocation.receivableSettledAmount;
+      excessAmount=allocation.payableAmount;
+     }else{
+      final allocation=allocateDebtPayment(remainingDebt:currentLeft,paymentAmount:amount);
+      settledAmount=allocation.debtSettledAmount;
+      excessAmount=allocation.receivableAmount;
+     }
      x['paid']=(x['paid'] as num).round()+settledAmount;
      final paymentCloudId='${x['id']}_${now.toUtc().toIso8601String()}_${amount}';
      final recordedTime='${fa(now.hour.toString().padLeft(2,'0'))}:${fa(now.minute.toString().padLeft(2,'0'))}:${fa(now.second.toString().padLeft(2,'0'))}';
