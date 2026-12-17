@@ -977,6 +977,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  int tab=0;bool loading=true;bool remindersEnabled=true;int reminderHour=9,reminderMinute=0;String? selectedInstallmentBank, selectedDebtBank; String reportPeriod='همه';
  List<String> installmentBankOrder=[], debtBankOrder=[];
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
+ Set<String> archivedDebtCaseIds={},restoredDebtCaseIds={},deletedDebtCaseIds={};
  List<FinanceSection> financeSections=FinanceSection.defaults();
  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_riskBannerController=AnimationController(vsync:this,duration:const Duration(seconds:12))..repeat();load();_loadMusicSettings();_loadMusicControlPosition();}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -1335,6 +1336,9 @@ void _scheduleAutoSync(){
   _ensureCaseIds();
   final deleted=p.getStringList('sf_deleted_item_ids')??<String>[];
   deletedItemIds=deleted.toSet();
+  archivedDebtCaseIds=(p.getStringList('sf_archived_debt_case_ids')??<String>[]).toSet();
+  restoredDebtCaseIds=(p.getStringList('sf_restored_debt_case_ids')??<String>[]).toSet();
+  deletedDebtCaseIds=(p.getStringList('sf_deleted_debt_case_ids')??<String>[]).toSet();
   _cloudChangesPending=p.getBool('sf_cloud_changes_pending')??false;
   _localChangeRevision=p.getInt('sf_local_change_revision')??0;
   final lastSyncMs=p.getInt('sf_last_background_sync_ms');
@@ -1375,6 +1379,9 @@ void _scheduleAutoSync(){
    await p.setString('sf_items', jsonEncode(items));
    await p.setString('sf_history', jsonEncode(history));
    await p.setStringList('sf_deleted_item_ids', deletedItemIds.toList());
+   await p.setStringList('sf_archived_debt_case_ids',archivedDebtCaseIds.toList());
+   await p.setStringList('sf_restored_debt_case_ids',restoredDebtCaseIds.toList());
+   await p.setStringList('sf_deleted_debt_case_ids',deletedDebtCaseIds.toList());
    _localChangeRevision++;
    await p.setInt('sf_local_change_revision',_localChangeRevision);
    _cloudChangesPending=true;
@@ -1838,7 +1845,7 @@ void _scheduleAutoSync(){
    return result;
   }
   List<Map<String,dynamic>> get installmentCases=>_casesForType('قسط');
-  List<Map<String,dynamic>> get debtCases=>_casesForType('بدهی');
+  List<Map<String,dynamic>> get debtCases=>_casesForType('بدهی').where((item)=>!deletedDebtCaseIds.contains(item['caseId']?.toString()??'')).toList();
  Future<void> add(String type) async {
   final name = TextEditingController();
   final amount = TextEditingController();
@@ -2534,8 +2541,29 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   return group.isNotEmpty && group.every((item)=>
    (item['paid'] as num).round()>=(item['amount'] as num).round());
  }
+ bool _isDebtCaseArchived(Map<String,dynamic> debtCase) {
+  final id=debtCase['caseId'].toString();
+  if(deletedDebtCaseIds.contains(id)||restoredDebtCaseIds.contains(id))return false;
+  return archivedDebtCaseIds.contains(id)||_isDebtCaseSettled(debtCase);
+ }
+ Future<void> _restoreArchivedDebtCase(Map<String,dynamic> item) async {
+  final id=item['caseId'].toString();
+  setState((){archivedDebtCaseIds.remove(id);restoredDebtCaseIds.add(id);});
+  await save();
+ }
+ Future<void> _deleteArchivedDebtCase(Map<String,dynamic> item) async {
+  final id=item['caseId'].toString();
+  final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   backgroundColor:panel,title:const Text('بستن و حذف پرونده آرشیو'),
+   content:Text('پرونده «${_caseTitle(item)}» از فهرست آرشیو و بدهی‌ها پنهان می‌شود. گزارش و سوابق مالی برای مطالعه باقی می‌مانند.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('تأیید حذف'))],
+  ));
+  if(confirmed!=true)return;
+  setState((){deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);});
+  await save();
+ }
  Future<void> _openDebtArchive() async {
-  final archived=debtCases.where(_isDebtCaseSettled).toList();
+  final archived=debtCases.where(_isDebtCaseArchived).toList();
   await Navigator.push<void>(context,MaterialPageRoute(builder:(archiveContext)=>Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:const Text('آرشیو پرونده‌های بدهی'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(archiveContext))),
@@ -2560,7 +2588,28 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
        leading:Container(width:42,height:42,decoration:BoxDecoration(color:gold.withOpacity(.12),borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.inventory_2_outlined,color:gold)),
        title:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12)),
        subtitle:Text('$bank • ${fa(group.length.toString())} مورد • تسویه کامل',style:const TextStyle(color:muted,fontSize:10)),
-       trailing:Text(cash(paid==total?total:paid),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.bold)),
+       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+        Text(cash(paid==total?total:paid),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.bold)),
+        PopupMenuButton<String>(
+         icon:const Icon(Icons.more_vert,color:gold,size:20),
+         onSelected:(action)async{
+          if(action=='edit'){
+           setState((){archivedDebtCaseIds.add(id);restoredDebtCaseIds.remove(id);});
+           await save();
+           if(mounted)editCase(item);
+          }else if(action=='restore'){
+           await _restoreArchivedDebtCase(item);
+          }else if(action=='delete'){
+           await _deleteArchivedDebtCase(item);
+          }
+         },
+         itemBuilder:(_)=>const [
+          PopupMenuItem(value:'edit',child:Text('ویرایش پرونده')),
+          PopupMenuItem(value:'restore',child:Text('بازگشت به فهرست بدهی‌ها')),
+          PopupMenuItem(value:'delete',child:Text('حذف و بستن پرونده')),
+         ],
+        ),
+       ]),
        onTap:(){
         Navigator.pop(archiveContext);
         WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)showCaseDetails(item);});
@@ -2571,8 +2620,8 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   )));
  }
  Widget bankDebtListing(){
-  final archivedCount=debtCases.where(_isDebtCaseSettled).length;
-  final available=debtCases.where((item)=>!_isDebtCaseSettled(item)).toList();
+  final archivedCount=debtCases.where(_isDebtCaseArchived).length;
+  final available=debtCases.where((item)=>!_isDebtCaseArchived(item)).toList();
   final archiveAction=TextButton.icon(
    onPressed:_openDebtArchive,
    icon:const Icon(Icons.archive_outlined,color:gold,size:19),
