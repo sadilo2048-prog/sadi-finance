@@ -947,6 +947,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      items:items,
      history:history,
      deletedItemIds:deletedItemIds,
+     archivedCaseIds:archivedDebtCaseIds,
+     restoredCaseIds:restoredDebtCaseIds,
+     deletedCaseIds:deletedDebtCaseIds,
     );
    }
    final prefs = await SharedPreferences.getInstance();
