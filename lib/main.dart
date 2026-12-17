@@ -3304,10 +3304,82 @@ Widget _parentActivityTile(Map<String,dynamic> event){
 }
 
 Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
-  final bank=item['bank']?.toString()??'بدون بانک',caseId=item['caseId'].toString();
-  final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length,color=bankColor(bank);
-  final card=Container(padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(color:selected?gold.withOpacity(.15):panel,borderRadius:BorderRadius.circular(14)),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(color:color.withOpacity(.2),borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.55))),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),const SizedBox(height:6),Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:selected?gold:Colors.white70))),const SizedBox(height:5),Text(fa(count.toString()),style:const TextStyle(color:gold,fontSize:10)),IconButton(tooltip:'اشتراک‌گذاری پرونده',visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:24,height:24),onPressed:()=>_shareCase(item),icon:const Icon(Icons.share_rounded,color:gold,size:15))]));
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedDebtBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'بدهی'),child:AnimatedBuilder(animation:_riskBannerController,builder:(context,child)=>Container(padding:EdgeInsets.all(selected?2.0:1.0),decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),border:selected?null:Border.all(color:color.withOpacity(.3)),gradient:selected?SweepGradient(transform:GradientRotation(_riskBannerController.value*math.pi*2),colors:const [Color(0xFF5C451B),Color(0xFFFFE08A),Color(0xFFFFFFFF),Color(0xFFB8872C),Color(0xFF5C451B)]):null,boxShadow:selected?[BoxShadow(color:gold.withOpacity(.18),blurRadius:9,spreadRadius:.3)]:null),child:Container(decoration:BoxDecoration(color:selected?const Color(0xFF211B10):panel,borderRadius:BorderRadius.circular(14)),child:child)),child:card))));
+  final bank=item['bank']?.toString()??'بدون بانک';
+  final caseId=item['caseId'].toString();
+  final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
+  final color=bankColor(bank);
+  final net=_debtCaseNetBalance(caseId);
+  final glowColor=_netBalanceColor(net);
+  final card=Container(
+    padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),
+    decoration:BoxDecoration(
+      color:selected?glowColor.withOpacity(.12):panel,
+      borderRadius:BorderRadius.circular(14),
+    ),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Container(width:43,height:43,decoration:BoxDecoration(
+        color:color.withOpacity(.2),
+        borderRadius:BorderRadius.circular(13),
+        border:Border.all(color:color.withOpacity(.55)),
+      ),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),
+      const SizedBox(height:6),
+      Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
+        _caseTitle(item),textAlign:TextAlign.center,maxLines:2,
+        overflow:TextOverflow.ellipsis,
+        style:TextStyle(fontSize:9,color:selected?glowColor:Colors.white70),
+      )),
+      const SizedBox(height:5),
+      Text(fa(count.toString()),style:const TextStyle(color:gold,fontSize:10)),
+      IconButton(tooltip:'اشتراک‌گذاری پرونده',visualDensity:VisualDensity.compact,
+        padding:EdgeInsets.zero,
+        constraints:const BoxConstraints.tightFor(width:24,height:24),
+        onPressed:()=>_shareCase(item),
+        icon:const Icon(Icons.share_rounded,color:gold,size:15),
+      ),
+    ]),
+  );
+  return Padding(
+    padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
+    child:InkWell(
+      borderRadius:BorderRadius.circular(17),
+      onTap:()=>setState(()=>selectedDebtBank=caseId),
+      onLongPress:()=>_showBankTabMenu(caseId,'بدهی'),
+      child:AnimatedBuilder(
+        animation:_riskBannerController,
+        builder:(context,child){
+          final sweep=selected?SweepGradient(
+            transform:GradientRotation(_riskBannerController.value*math.pi*2),
+            colors:[
+              glowColor.withOpacity(.30),
+              glowColor,
+              Colors.white,
+              glowColor,
+              glowColor.withOpacity(.30),
+            ],
+          ):null;
+          return Container(
+            padding:EdgeInsets.all(selected?2.0:1.0),
+            decoration:BoxDecoration(
+              borderRadius:BorderRadius.circular(16),
+              border:selected?null:Border.all(color:color.withOpacity(.3)),
+              gradient:sweep,
+              boxShadow:selected?[
+                BoxShadow(color:glowColor.withOpacity(.20),blurRadius:9,spreadRadius:.3),
+              ]:null,
+            ),
+            child:Container(
+              decoration:BoxDecoration(
+                color:selected?const Color(0xFF211B10):panel,
+                borderRadius:BorderRadius.circular(14),
+              ),
+              child:child,
+            ),
+          );
+        },
+        child:card,
+      ),
+    ),
+  );
  }
  String bankMark(String bank) {
   const marks={'بدون بانک':'—','بانک ملی':'مل','بانک ملت':'مت','بانک تجارت':'تج','بانک سپه':'سپ','بانک صادرات':'صا','بانک رفاه':'رف','بانک مسکن':'مس','بانک کشاورزی':'کش','بانک پاسارگاد':'پا','بانک پارسیان':'پر','بانک سامان':'سا','بانک اقتصاد نوین':'ان','بانک شهر':'شه','بانک دی':'دی','بانک آینده':'آی','بانک گردشگری':'گر','بانک سینا':'سی','بانک سرمایه':'سر','بانک کارآفرین':'کا','بانک خاورمیانه':'خم','بانک قرض‌الحسنه مهر ایران':'مه','بانک قرض‌الحسنه رسالت':'رس','پست بانک ایران':'پب','بانک توسعه تعاون':'تت','بانک صنعت و معدن':'صم','بانک توسعه صادرات':'تص'};
