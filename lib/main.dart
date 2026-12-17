@@ -25,6 +25,7 @@ import 'finance_case_risk.dart';
 import 'due_urgency_color.dart';
 import 'diagnostics.dart';
 import 'payment_allocation.dart';
+import 'receivables/debt_ledger_sync_adapter.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -660,6 +661,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
  String? syncError;
  DateTime? lastSyncAt;
  int lastUploadedItems=0,lastUploadedPayments=0,lastDownloadedItems=0,lastDownloadedPayments=0;
+ DebtLedgerSyncResult? lastDebtLedgerSync;
  final AudioPlayer _musicPlayer=AudioPlayer();
  bool musicEnabled=false;
  double musicVolume=0.18;
@@ -730,7 +732,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
   try {
    do {
     _syncAgainRequested = false;
-    await _runCloudSyncWithRetry();
+    await _runCloudSyncWithRetry(showMessage:_syncShowMessageRequested);
    } while (_syncAgainRequested);
 
    if (_syncShowMessageRequested && mounted) {
@@ -938,6 +940,15 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
    items = mergedItems.values.toList();
   _ensureParentCaseIds(items);
    history = mergedPayments.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
+   // The independent ledger is synchronized only during an explicit/manual sync.
+   // It receives debt records only; installment data and legacy tables are untouched.
+   if(showMessage){
+    lastDebtLedgerSync=await DebtLedgerSyncAdapter(client).sync(
+     items:items,
+     history:history,
+     deletedItemIds:deletedItemIds,
+    );
+   }
    final prefs = await SharedPreferences.getInstance();
    await prefs.setString('sf_items', jsonEncode(items));
    await prefs.setString('sf_history', jsonEncode(history));
