@@ -1863,7 +1863,7 @@ void _scheduleAutoSync(){
   bool _isReceivableItem(Map<String,dynamic> item) =>
    item['direction']=='receivable' || item['kind']=='طلب' || item['type']=='طلب';
 
-  int _debtCaseRemaining(String caseId) => _caseItems(caseId)
+  int _netDebtCaseRemaining(String caseId) => _caseItems(caseId)
    .where((item)=>!_isReceivableItem(item))
    .fold<int>(0,(sum,item){
     final amount=(item['amount'] as num?)?.round()??0;
@@ -1871,7 +1871,7 @@ void _scheduleAutoSync(){
     return sum+(amount-paid).clamp(0,1<<60).toInt();
    });
 
-  int _debtCaseReceivableRemaining(String caseId) => _caseItems(caseId)
+  int _netDebtCaseReceivableRemaining(String caseId) => _caseItems(caseId)
    .where(_isReceivableItem)
    .fold<int>(0,(sum,item){
     final amount=(item['amount'] as num?)?.round()??0;
@@ -1880,8 +1880,8 @@ void _scheduleAutoSync(){
    });
 
   int _debtCaseNetBalance(String caseId) => calculateNetDebtReceivableBalance(
-   debtRemaining:_debtCaseRemaining(caseId),
-   receivableRemaining:_debtCaseReceivableRemaining(caseId),
+   debtRemaining:_netDebtCaseRemaining(caseId),
+   receivableRemaining:_netDebtCaseReceivableRemaining(caseId),
   );
 
   String _signedNetAmount(int value)=>value>0?'+${cash(value)}':value<0?'−${cash(-value)}':cash(0);
