@@ -135,6 +135,10 @@ class DebtLedgerSyncAdapter {
       await client.from('debt_case_entries').update({'deleted_at': now})
         .eq('user_id', user.id).inFilter('client_id', deletedItemIds.toList());
     }
+    if (deletedCaseIds.isNotEmpty) {
+      await client.from('debt_case_entries').update({'deleted_at': now})
+        .eq('user_id', user.id).inFilter('case_client_id', deletedCaseIds.toList());
+    }
 
     // Read-after-write verification: a successful upload is not reported until
     // all three independent datasets can be read back for this account.
