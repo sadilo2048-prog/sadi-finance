@@ -3237,7 +3237,6 @@ Widget bankDebtListing(){
     if((parent['reason']?.toString()??'').trim().isNotEmpty) Padding(padding:const EdgeInsets.only(top:5),child:_parentInfoRow(Icons.notes_rounded,'بابت',parent['reason'].toString())),
    ]))
   ]))),
-  ),
   const SizedBox(height:13),
   Container(padding:const EdgeInsets.fromLTRB(15,16,15,14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF302719),Color(0xFF17130D),Color(0xFF111111)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:gold.withOpacity(.17),blurRadius:19)]),child:Column(children:[const Text('مجموع حسابرسی',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:8),Text(_signedNetAmount(net)+' تومان',style:TextStyle(color:color,fontSize:30,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(net>0?'طلب خالص شما از این شخص':net<0?'بدهی خالص شما به این شخص':'حساب دوطرفه تسویه است',style:TextStyle(color:net==0?muted:color,fontSize:11)),const SizedBox(height:12),Container(height:1,color:gold.withOpacity(.2)),const SizedBox(height:10),Row(children:[Expanded(child:_parentBalanceMini('مجموع طلب باز',_netDebtCaseReceivableRemaining(id),Colors.lightGreenAccent)),Container(width:1,height:34,color:Colors.white12),Expanded(child:_parentBalanceMini('مجموع بدهی باز',_netDebtCaseRemaining(id),Colors.redAccent))])])),
   const SizedBox(height:13),
