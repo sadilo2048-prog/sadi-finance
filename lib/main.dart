@@ -2385,7 +2385,7 @@ void _scheduleAutoSync(){
     Row(children:[Icon(Icons.subdirectory_arrow_left_rounded,color:accent,size:17),const SizedBox(width:6),Expanded(child:Text(event['title']?.toString()??'تراکنش',style:TextStyle(color:accent,fontWeight:FontWeight.w800,fontSize:11))),Text(reversed?'لغوشده':cash(amount),style:TextStyle(color:reversed?muted:accent,fontWeight:FontWeight.bold,fontSize:11))]),
     const SizedBox(height:5),Text(_debtEventDateTime(event),style:const TextStyle(color:muted,fontSize:10)),
     if(!reversed)Padding(padding:const EdgeInsets.only(top:4),child:Text('اعمال‌شده روی اصل: ${cash(applied)}${excess>0?' • مازاد: ${cash(excess)}':''}',style:const TextStyle(color:Colors.white70,fontSize:10))),
-    if(childWindow!=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(childWindow!)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>showCaseDetails(childWindow!),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${childWindow!['title']}')))),
+    if(childWindow=null)Padding(padding:const EdgeInsets.only(top:7),child:Align(alignment:Alignment.centerRight,child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:_isReceivableItem(childWindow)?Colors.lightGreenAccent:Colors.redAccent,padding:const EdgeInsets.symmetric(horizontal:8,vertical:3)),onPressed:()=>showCaseDetails(childWindow),icon:const Icon(Icons.account_tree_outlined,size:16),label:Text('مشاهده پنجره مازاد: ${childWindow['title']}')))),
    ]));
   }
 
