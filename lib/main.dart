@@ -2058,10 +2058,13 @@ void _scheduleAutoSync(){
   _ensureCaseIds();
   final caseId=source['caseId'].toString(),group=_caseItems(source['caseId'].toString());
   if(group.isEmpty)return;
-  final first=group.first;
+  final payableGroup=group.where((item)=>!_isReceivableItem(item)).toList();
+  final ordered=payableGroup.isNotEmpty?payableGroup:group;
+  final first=ordered.first;
+  final isInstallment=first['type']=='قسط';
   final title=TextEditingController(text:_caseTitle(first));
   final amount=TextEditingController(text:(first['amount'] as num).round().toString());
-  final count=TextEditingController(text:group.length.toString());
+  final count=TextEditingController(text:(isInstallment?ordered.length:1).toString());
   var bank=first['bank']?.toString()??'بدون بانک',category=first['category']?.toString()??'شخصی';
   var due=DateTime.parse(first['due'].toString()),busy=false;
   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
@@ -2069,7 +2072,7 @@ void _scheduleAutoSync(){
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان اصلی پرونده')),
     const SizedBox(height:10),
-    TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:first['type']=='قسط'?'مبلغ هر قسط (تومان)':'مبلغ بدهی (تومان)')),
+    TextField(controller:amount,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:isInstallment?'مبلغ هر قسط (تومان)':_isReceivableItem(first)?'مبلغ طلب (تومان)':'مبلغ بدهی (تومان)')),
     if(first['type']=='قسط')...[
      const SizedBox(height:10),
      TextField(controller:count,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'تعداد کل اقساط')),
@@ -2080,32 +2083,51 @@ void _scheduleAutoSync(){
     DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'نوع حساب'),isExpanded:true,items:_sectionDropdownItems(),onChanged:busy?null:(v)=>refresh(()=>category=v??category)),
     ListTile(title:const Text('تاریخ اولین سررسید'),subtitle:Text(jdate(due)),onTap:busy?null:()async{final d=await pick(due);if(d!=null)refresh(()=>due=d);}),
     const SizedBox(height:6),
-    const Text('این تغییرات روی تمام اقساط همین پرونده اعمال می‌شود. برای تغییر مستقل، گزینه ویرایش همان قسط را انتخاب کن.',style:TextStyle(color:muted,fontSize:11,height:1.6))
+    Text(isInstallment?'این تغییرات روی تمام اقساط همین پرونده اعمال می‌شود. برای تغییر مستقل، گزینه ویرایش همان قسط را انتخاب کن.':'ویرایش پرونده بدهی و طلب؛ سوابق پرداخت و دریافت حفظ می‌شوند.',style:const TextStyle(color:muted,fontSize:11,height:1.6))
    ])),
-   actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:busy?null:()async{
-    final a=parseFaInt(amount.text),n=first['type']=='قسط'?(parseFaInt(count.text)??0):1;
-    if(title.text.trim().isEmpty||a==null||a<=0||n<1||n>600){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('عنوان، مبلغ و تعداد اقساط را بررسی کنید.')));return;}
-    final ordered=_caseItems(caseId);
-    if(ordered.any((item)=>(item['paid'] as num).round()>a)){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ هر قسط نمی‌تواند کمتر از پرداخت‌های ثبت‌شده همان قسط باشد.')));return;}
-    if(n<ordered.length && ordered.skip(n).any((item)=>(item['paid'] as num).round()>0)){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('تعداد را نمی‌توان کمتر از اقساط انتهایی دارای پرداخت کرد.')));return;}
+   actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(dc),child:const Text('انصراف')),
+    if(!isInstallment)TextButton.icon(onPressed:busy?null:()async{
+     final confirmed=await showDialog<bool>(context:c,builder:(confirmContext)=>AlertDialog(
+      backgroundColor:panel,
+      title:const Text('ارسال مجدد به آرشیو'),
+      content:const Text('پرونده از فهرست فعال خارج و در آرشیو قرار می‌گیرد. سوابق مالی حفظ می‌شود. ادامه می‌دهید؟'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(confirmContext,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(confirmContext,true),child:const Text('ارسال به آرشیو'))],
+     ));
+     if(confirmed==true){
+      setState((){archivedDebtCaseIds.add(caseId);restoredDebtCaseIds.remove(caseId);deletedDebtCaseIds.remove(caseId);});
+      await save();
+      if(dc.mounted)Navigator.pop(dc);
+     }
+    },icon:const Icon(Icons.archive_rounded),label:const Text('ارسال مجدد به آرشیو')),
+    FilledButton(onPressed:busy?null:()async{
+    final a=parseFaInt(amount.text),n=isInstallment?(parseFaInt(count.text)??0):ordered.length;
+    if(title.text.trim().isEmpty||a==null||a<=0||n<1||(isInstallment&&n>600)){ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(isInstallment?'عنوان، مبلغ و تعداد اقساط را بررسی کنید.':'عنوان و مبلغ را بررسی کنید.')));return;}
+    final currentOrdered=isInstallment?_caseItems(caseId):_caseItems(caseId).where((item)=>!_isReceivableItem(item)).toList();
+    if(currentOrdered.any((item)=>(item['paid'] as num).round()>a)){ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(isInstallment?'مبلغ هر قسط نمی‌تواند کمتر از پرداخت‌های ثبت‌شده همان قسط باشد.':'مبلغ جدید نمی‌تواند کمتر از مبلغ پرداخت‌شده بدهی باشد.')));return;}
+    if(isInstallment&&n<currentOrdered.length&&currentOrdered.skip(n).any((item)=>(item['paid'] as num).round()>0)){ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('تعداد را نمی‌توان کمتر از اقساط انتهایی دارای پرداخت کرد.')));return;}
     refresh(()=>busy=true);
     try{
+     final ordered=currentOrdered;
      final j=Jalali.fromDateTime(due),keep=math.min(n,ordered.length);
      for(var i=0;i<keep;i++){
       final month=Jalali(j.year,j.month,1).addMonths(i),next=month.addMonths(1).toDateTime(),start=month.toDateTime();
       final length=next.difference(start).inDays,nextDue=Jalali(month.year,month.month,math.min(j.day,length)).toDateTime();
       final item=ordered[i];
       item['caseTitle']=title.text.trim();item['bankTitle']=title.text.trim();
-      item['title']=first['type']=='قسط'?title.text.trim()+' - قسط '+(i+1).toString()+' از '+n.toString():title.text.trim();
-      item['amount']=a;item['bank']=bank;item['category']=category;item['due']=nextDue.toIso8601String();
+      item['title']=isInstallment?title.text.trim()+' - قسط '+(i+1).toString()+' از '+n.toString():title.text.trim();
+      item['amount']=a;item['bank']=bank;item['category']=category;item['due']=isInstallment?nextDue.toIso8601String():due.toIso8601String();
      }
-     if(n>ordered.length){
+     for(final credit in group.where(_isReceivableItem)){
+      credit['caseTitle']=title.text.trim();credit['bankTitle']=title.text.trim();
+      credit['bank']=bank;credit['category']=category;
+     }
+     if(isInstallment&&n>ordered.length){
       for(var i=ordered.length;i<n;i++){
        final month=Jalali(j.year,j.month,1).addMonths(i),next=month.addMonths(1).toDateTime(),start=month.toDateTime();
        final length=next.difference(start).inDays,nextDue=Jalali(month.year,month.month,math.min(j.day,length)).toDateTime();
        items.add({'id':DateTime.now().microsecondsSinceEpoch.toString()+'_'+i.toString(),'caseId':caseId,'caseTitle':title.text.trim(),'bankTitle':title.text.trim(),'title':title.text.trim()+' - قسط '+(i+1).toString()+' از '+n.toString(),'type':'قسط','amount':a,'paid':0,'due':nextDue.toIso8601String(),'category':category,'bank':bank});
       }
-     }else if(n<ordered.length){
+     }else if(isInstallment&&n<ordered.length){
       final removed=ordered.skip(n).map((item)=>item['id'].toString()).toSet();
       deletedItemIds.addAll(removed);items.removeWhere((item)=>removed.contains(item['id'].toString()));
      }
