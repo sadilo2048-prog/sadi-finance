@@ -2828,80 +2828,175 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
   if(deletedDebtCaseIds.contains(id)||restoredDebtCaseIds.contains(id))return false;
   return archivedDebtCaseIds.contains(id)||_isDebtCaseSettled(debtCase);
  }
+ 
  Future<void> _restoreArchivedDebtCase(Map<String,dynamic> item) async {
   final id=item['caseId'].toString();
-  setState((){archivedDebtCaseIds.remove(id);restoredDebtCaseIds.add(id);});
-  await save();
- }
- Future<void> _deleteArchivedDebtCase(Map<String,dynamic> item) async {
-  final id=item['caseId'].toString();
   final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-   backgroundColor:panel,title:const Text('بستن و حذف پرونده آرشیو'),
-   content:Text('پرونده «${_caseTitle(item)}» از فهرست آرشیو و بدهی‌ها پنهان می‌شود. گزارش و سوابق مالی برای مطالعه باقی می‌مانند.'),
-   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('تأیید حذف'))],
+   backgroundColor:panel,
+   title:const Text('بازگردانی پرونده'),
+   content:Text('پرونده «${_caseTitle(item)}» با همان شناسه و تاریخچه به فهرست فعال بدهی‌ها بازگردد؟'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('بازگردانی'))],
   ));
   if(confirmed!=true)return;
-  setState((){deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);});
+  setState((){archivedDebtCaseIds.remove(id);restoredDebtCaseIds.add(id);deletedDebtCaseIds.remove(id);});
   await save();
  }
- Future<void> _openDebtArchive() async {
-  final archived=debtCases.where(_isDebtCaseArchived).toList();
-  await Navigator.push<void>(context,MaterialPageRoute(builder:(archiveContext)=>Scaffold(
+
+ List<Map<String,dynamic>> _deletedDebtCases(){
+  final seen=<String>{};
+  return items.where((item)=>item['type']=='بدهی'||item['type']=='طلب')
+   .where((item)=>deletedDebtCaseIds.contains(item['caseId']?.toString()??''))
+   .where((item)=>seen.add(item['caseId']?.toString()??''))
+   .toList();
+ }
+
+ Future<void> _showDebtHistoricalReport(Map<String,dynamic> item) async {
+  final id=item['caseId'].toString();
+  final group=items.where((x)=>x['caseId']?.toString()==id).toList();
+  final ids=group.map((x)=>x['id']?.toString()??'').toSet();
+  final events=history.where((h)=>ids.contains(h['id']?.toString())).toList()
+   ..sort((a,b)=>(DateTime.tryParse(a['date']?.toString()??'')??DateTime(1970))
+    .compareTo(DateTime.tryParse(b['date']?.toString()??'')??DateTime(1970)));
+  final payable=group.where((x)=>!_isReceivableItem(x)).toList();
+  final receivable=group.where(_isReceivableItem).toList();
+  int totalOf(List<Map<String,dynamic>> rows)=>rows.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
+  int paidOf(List<Map<String,dynamic>> rows)=>rows.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
+  await Navigator.push<void>(context,MaterialPageRoute(builder:(reportContext)=>Scaffold(
    backgroundColor:bg,
-   appBar:AppBar(backgroundColor:panel,title:const Text('آرشیو پرونده‌های بدهی'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(archiveContext))),
+   appBar:AppBar(backgroundColor:panel,title:const Text('گزارش تاریخی پرونده'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(reportContext))),
    body:ListView(padding:const EdgeInsets.all(16),children:[
-    Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(
-     gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),
-     borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.32))),
-     child:Row(children:[const Icon(Icons.archive_outlined,color:gold,size:25),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('پرونده‌های تسویه‌شده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:14)),
-      const SizedBox(height:4),Text('سوابق پرداخت محفوظ است • ${fa(archived.length.toString())} پرونده',style:const TextStyle(color:muted,fontSize:10))
-     ]))])),
-    const SizedBox(height:14),
-    if(archived.isEmpty) empty('هنوز پرونده بدهیِ تسویه‌شده‌ای برای آرشیو وجود ندارد.'),
-    ...archived.map((item){
-     final id=item['caseId'].toString(),group=_caseItems(id);
-     final total=group.fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
-     final paid=group.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
-     final title=_caseTitle(item),bank=item['bank']?.toString()??'بدون بانک';
-     return Container(margin:const EdgeInsets.only(bottom:9),decoration:BoxDecoration(
-      color:panel,borderRadius:BorderRadius.circular(15),border:Border.all(color:gold.withOpacity(.22))),
-      child:ListTile(
-       leading:Container(width:42,height:42,decoration:BoxDecoration(color:gold.withOpacity(.12),borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.inventory_2_outlined,color:gold)),
-       title:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12)),
-       subtitle:Text('$bank • ${fa(group.length.toString())} مورد • تسویه کامل',style:const TextStyle(color:muted,fontSize:10)),
-       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-        Text(cash(paid==total?total:paid),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.bold)),
-        PopupMenuButton<String>(
-         icon:const Icon(Icons.more_vert,color:gold,size:20),
-         onSelected:(action)async{
-          if(action=='edit'){
-           setState((){archivedDebtCaseIds.add(id);restoredDebtCaseIds.remove(id);});
-           await save();
-           if(mounted)editCase(item);
-          }else if(action=='restore'){
-           await _restoreArchivedDebtCase(item);
-          }else if(action=='delete'){
-           await _deleteArchivedDebtCase(item);
-          }
-         },
-         itemBuilder:(_)=>const [
-          PopupMenuItem(value:'edit',child:Text('ویرایش پرونده')),
-          PopupMenuItem(value:'restore',child:Text('بازگشت به فهرست بدهی‌ها')),
-          PopupMenuItem(value:'delete',child:Text('حذف و بستن پرونده')),
-         ],
-        ),
-       ]),
-       onTap:(){
-        Navigator.pop(archiveContext);
-        WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)showCaseDetails(item);});
-       },
-      ));
-    }),
+    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[const Icon(Icons.description_outlined,color:gold,size:28),const SizedBox(width:10),Expanded(child:Text(_caseTitle(item),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)))]),
+     const SizedBox(height:8),Text('بانک: ${item['bank']??'بدون بانک'} • فقط‌خواندنی',style:const TextStyle(color:muted,fontSize:11)),
+     const SizedBox(height:12),Row(children:[Expanded(child:Text('مانده بدهی: ${cash((totalOf(payable)-paidOf(payable)).clamp(0,1<<60))}',style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),Expanded(child:Text('مانده طلب: ${cash((totalOf(receivable)-paidOf(receivable)).clamp(0,1<<60))}',style:const TextStyle(color:Colors.lightGreenAccent,fontWeight:FontWeight.bold)))]),
+     const SizedBox(height:8),Text('مجموع پرداخت بدهی: ${cash(paidOf(payable))} • مجموع دریافت طلب: ${cash(paidOf(receivable))}',style:const TextStyle(color:muted,fontSize:11)),
+    ])),
+    const SizedBox(height:18),const Text('اقلام پرونده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+    ...group.map((x){final credit=_isReceivableItem(x),amount=(x['amount'] as num).round(),paid=(x['paid'] as num).round(),due=DateTime.tryParse(x['due']?.toString()??'');return Card(color:panel,child:ListTile(leading:Icon(credit?Icons.call_received_rounded:Icons.payments_outlined,color:credit?Colors.lightGreenAccent:gold),title:Text(x['title']?.toString()??''),subtitle:Text('${credit?'طلب':'بدهی'} • سررسید: ${due==null?'—':jdate(due)}'),trailing:Text('${cash(amount)}\nمانده: ${cash((amount-paid).clamp(0,1<<60))}',textAlign:TextAlign.end,style:const TextStyle(color:gold,fontSize:10))));}),
+    const SizedBox(height:18),const Text('تاریخچه کامل تراکنش‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+    if(events.isEmpty)empty('برای این پرونده رویداد ثبت‌شده‌ای وجود ندارد.'),
+    ...events.map((h){final date=DateTime.tryParse(h['date']?.toString()??'');return ListTile(dense:true,leading:const Icon(Icons.history,color:muted),title:Text(h['title']?.toString()??'رویداد مالی'),subtitle:Text(date==null?'':jdate(date)+' • '+date.toLocal().toString().substring(11,16)),trailing:Text(cash((h['amount'] as num?)?.round()??0),style:const TextStyle(color:gold,fontSize:11)));}),
+    const SizedBox(height:12),const Text('این گزارش فقط برای مطالعه است؛ هیچ پرداخت، ویرایش یا حذف سوابق از این صفحه انجام نمی‌شود.',style:TextStyle(color:muted,fontSize:11,height:1.6)),
    ]),
   )));
  }
- Widget bankDebtListing(){
+
+ Future<void> _deleteArchivedDebtCase(Map<String,dynamic> item) async {
+  final id=item['caseId'].toString();
+  final first=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   backgroundColor:panel,title:const Text('خروج پرونده از آرشیو'),
+   content:Text('پرونده «${_caseTitle(item)}» از آرشیو خارج شود؟ گزارش تاریخی و سوابق مالی باقی می‌مانند.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('ادامه'))],
+  ));
+  if(first!=true)return;
+  final second=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+   backgroundColor:panel,title:const Text('تأیید نهایی و غیرقابل‌بازگشت'),
+   content:const Text('پس از تأیید، پرونده از آرشیو و فهرست‌های عملیاتی پنهان می‌شود و فقط گزارش تاریخیِ فقط‌خواندنی باقی می‌ماند. ادامه می‌دهید؟'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('بازگشت')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('تأیید نهایی'))],
+  ));
+  if(second!=true)return;
+  setState((){deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);});
+  await save();
+ }
+
+ Future<void> _openDebtArchive() async {
+  final searchController=TextEditingController();
+  var filter='archived',sort='date';
+  try{
+   await Navigator.push<void>(context,MaterialPageRoute(builder:(archiveContext)=>StatefulBuilder(builder:(archiveContext,setArchiveState){
+    final allById=<String,Map<String,dynamic>>{};
+    for(final item in items.where((x)=>x['type']=='بدهی'||x['type']=='طلب')){
+     final id=item['caseId']?.toString()??'';
+     if(id.isNotEmpty)allById.putIfAbsent(id,()=>item);
+    }
+    final archived=allById.values.where(_isDebtCaseArchived).toList();
+    final deleted=_deletedDebtCases();
+    final visible=filter=='archived'?archived:filter=='deleted'?deleted:<Map<String,dynamic>>[...archived,...deleted];
+    final query=searchController.text.trim().toLowerCase();
+    final filtered=visible.where((item){
+     final id=item['caseId'].toString(),group=_caseItems(id);
+     final searchText=[_caseTitle(item),item['bank']?.toString()??'',item['partyName']?.toString()??'',...group.map((x)=>x['title']?.toString()??'')].join(' ').toLowerCase();
+     return query.isEmpty||searchText.contains(query);
+    }).toList();
+    int totalPaid(Map<String,dynamic> item)=>_caseItems(item['caseId'].toString()).fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
+    int totalAmount(Map<String,dynamic> item)=>_caseItems(item['caseId'].toString()).fold<int>(0,(sum,x)=>sum+(x['amount'] as num).round());
+    DateTime caseDate(Map<String,dynamic> item){
+     final dates=_caseItems(item['caseId'].toString()).map((x)=>DateTime.tryParse(x['createdAt']?.toString()??x['due']?.toString()??'')).whereType<DateTime>().toList();
+     if(dates.isEmpty)return DateTime(1970);
+     return dates.reduce((a,b)=>a.isAfter(b)?a:b);
+    }
+    if(sort=='title')filtered.sort((a,b)=>_caseTitle(a).compareTo(_caseTitle(b)));
+    else if(sort=='amount')filtered.sort((a,b)=>totalAmount(b).compareTo(totalAmount(a)));
+    else filtered.sort((a,b)=>caseDate(b).compareTo(caseDate(a)));
+    final paidSum=filtered.fold<int>(0,(sum,item)=>sum+totalPaid(item));
+    final deletedMode=filter=='deleted';
+    return Scaffold(
+     backgroundColor:bg,
+     appBar:AppBar(backgroundColor:panel,title:const Text('آرشیو پرونده‌های بدهی'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(archiveContext))),
+     body:Column(children:[
+      Padding(padding:const EdgeInsets.fromLTRB(14,14,14,8),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[
+       Container(width:54,height:54,decoration:BoxDecoration(color:gold.withOpacity(.14),borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.archive_rounded,color:gold,size:34)),
+       const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('مدیریت آرشیو و گزارش‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+        Text('${fa(archived.length.toString())} پرونده آرشیوشده • ${fa(deleted.length.toString())} گزارش تاریخی',style:const TextStyle(color:muted,fontSize:10)),
+       ])),
+      ]))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:TextField(controller:searchController,onChanged:(_)=>setArchiveState((){}),decoration:InputDecoration(prefixIcon:const Icon(Icons.search,color:gold),hintText:'جست‌وجو: نام شخص، عنوان پرونده یا بانک',suffixIcon:searchController.text.isEmpty?null:IconButton(onPressed:(){searchController.clear();setArchiveState((){});},icon:const Icon(Icons.close)),filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),child:Row(children:[
+       Expanded(child:Wrap(spacing:6,children:[
+        ChoiceChip(label:const Text('آرشیو'),selected:filter=='archived',onSelected:(_)=>setArchiveState(()=>filter='archived')),
+        ChoiceChip(label:const Text('گزارش‌های بسته‌شده'),selected:filter=='deleted',onSelected:(_)=>setArchiveState(()=>filter='deleted')),
+        ChoiceChip(label:const Text('همه'),selected:filter=='all',onSelected:(_)=>setArchiveState(()=>filter='all')),
+       ])),
+       DropdownButton<String>(value:sort,underline:const SizedBox.shrink(),items:const [
+        DropdownMenuItem(value:'date',child:Text('تاریخ')),
+        DropdownMenuItem(value:'title',child:Text('عنوان')),
+        DropdownMenuItem(value:'amount',child:Text('مبلغ')),
+       ],onChanged:(v)=>setArchiveState(()=>sort=v??sort)),
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Row(children:[
+       Expanded(child:Text('${fa(filtered.length.toString())} پرونده',style:const TextStyle(color:muted,fontSize:11))),
+       Text('مجموع پرداخت/تسویه: ${cash(paidSum)}',style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:11)),
+      ])),
+      Expanded(child:filtered.isEmpty?empty(deletedMode?'گزارش تاریخی‌ای پیدا نشد.':'پرونده‌ای با این جست‌وجو در آرشیو پیدا نشد.'):ListView.builder(padding:const EdgeInsets.fromLTRB(14,2,14,18),itemCount:filtered.length,itemBuilder:(context,index){
+       final item=filtered[index],id=item['caseId'].toString(),group=_caseItems(id),isDeleted=deletedDebtCaseIds.contains(id);
+       final paid=totalPaid(item),total=totalAmount(item),title=_caseTitle(item),bank=item['bank']?.toString()??'بدون بانک';
+       return Container(margin:const EdgeInsets.only(bottom:9),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:isDeleted?muted.withOpacity(.3):gold.withOpacity(.22))),child:ListTile(
+        leading:Container(width:48,height:48,decoration:BoxDecoration(color:gold.withOpacity(.12),borderRadius:BorderRadius.circular(13)),child:Icon(isDeleted?Icons.description_outlined:Icons.inventory_2_outlined,color:isDeleted?muted:gold,size:28)),
+        title:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12)),
+        subtitle:Text('$bank • ${fa(group.length.toString())} مورد • ${isDeleted?'گزارش تاریخی فقط‌خواندنی':'پرونده آرشیوشده'}',style:const TextStyle(color:muted,fontSize:10)),
+        trailing:isDeleted?const Icon(Icons.visibility_outlined,color:muted):Row(mainAxisSize:MainAxisSize.min,children:[
+         Text(cash(paid==total?total:paid),style:const TextStyle(color:gold,fontSize:10,fontWeight:FontWeight.bold)),
+         PopupMenuButton<String>(icon:const Icon(Icons.more_vert,color:gold,size:22),onSelected:(action)async{
+          if(action=='edit'){
+           Navigator.pop(archiveContext);
+           WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)editCase(item);});
+          }else if(action=='restore'){
+           await _restoreArchivedDebtCase(item);
+           setArchiveState((){});
+          }else if(action=='delete'){
+           await _deleteArchivedDebtCase(item);
+           setArchiveState((){});
+          }
+         },itemBuilder:(_)=>const [
+          PopupMenuItem(value:'edit',child:Text('ویرایش پرونده')),
+          PopupMenuItem(value:'restore',child:Text('بازگشت به فهرست بدهی‌ها')),
+          PopupMenuItem(value:'delete',child:Text('حذف از آرشیو و نگهداری گزارش')),
+         ]),
+        ]),
+        onTap:(){
+         Navigator.pop(archiveContext);
+         WidgetsBinding.instance.addPostFrameCallback((_){if(mounted){if(isDeleted){_showDebtHistoricalReport(item);}else{showCaseDetails(item);}}});
+        },
+       ));
+      })),
+     ]),
+    );
+   })));
+  }finally{searchController.dispose();}
+ }
+
+Widget bankDebtListing(){
   final archivedCount=debtCases.where(_isDebtCaseArchived).length;
   final available=debtCases.where((item)=>!_isDebtCaseArchived(item)).toList();
   final archiveAction=Container(
