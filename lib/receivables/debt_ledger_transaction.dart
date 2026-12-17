@@ -84,7 +84,8 @@ class DebtLedgerTransaction {
     final local = recordedLocalTime;
     return _toPersianDigits(
       '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}',
+      '${local.minute.toString().padLeft(2, '0')}:'
+      '${local.second.toString().padLeft(2, '0')}',
     );
   }
 
