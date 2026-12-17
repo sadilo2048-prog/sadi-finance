@@ -3242,7 +3242,7 @@ Future<void> _showDebtAuditReport({Map<String,dynamic>? parent}) async {
  Text(net>0?'طلب خالص':net<0?'بدهی خالص':'تسویه متقابل',style:TextStyle(color:_netBalanceColor(net),fontSize:11)),
  const SizedBox(height:10),Row(children:[Expanded(child:_parentBalanceMini('مجموع بدهی باز',debt,Colors.redAccent)),Container(width:1,height:35,color:Colors.white24),Expanded(child:_parentBalanceMini('مجموع طلب باز',credit,Colors.lightGreenAccent))])
  ])),
- const SizedBox(height:15),Text(global?'تحلیل کل اشخاص':'تحلیل مالی '+_caseTitle(parent),style:const TextStyle(color:gold,fontSize:15,fontWeight:FontWeight.w900)),
+ const SizedBox(height:15),Text(global?'تحلیل کل اشخاص':'تحلیل مالی '+_caseTitle(parent!),style:const TextStyle(color:gold,fontSize:15,fontWeight:FontWeight.w900)),
  const SizedBox(height:8),GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:2.2,crossAxisSpacing:8,mainAxisSpacing:8,children:[
  _auditMetricTile('پرونده‌های مادر',parents.length,Icons.people_alt_outlined,gold),
  _auditMetricTile('پنجره‌های باز',open.length,Icons.folder_open,Colors.orangeAccent),
