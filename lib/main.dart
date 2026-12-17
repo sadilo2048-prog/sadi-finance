@@ -2348,7 +2348,7 @@ void _scheduleAutoSync(){
    DateTime? latest;
    for(final event in history.where((entry)=>entry['id']?.toString()==id)){
     final date=DateTime.tryParse(event['date']?.toString()??'');
-    if(date!=null&&(latest==null||date.isAfter(latest!)))latest=date;
+    if(date!=null&&(latest==null||date.isAfter(latest)))latest=date;
    }
    return latest??DateTime.tryParse((item['createdAt']??item['due']??'').toString())??DateTime.fromMillisecondsSinceEpoch(0);
   }
@@ -3177,6 +3177,7 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
  Widget tile(Map<String,dynamic> x){
  final total=(x['amount'] as num).round(),p=(x['paid'] as num).round(),left=total-p,d=DateTime.parse(x['due']);
  final now=DateTime.now(),today=DateTime(now.year,now.month,now.day),due=DateTime(d.year,d.month,d.day);
+ final activity=_debtWindowActivity(x);
  final days=due.difference(today).inDays,done=left<=0,late=!done&&days<0;
  final urgency=Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;
  final bank=x['bank']?.toString()??'بدون بانک';
@@ -3202,7 +3203,8 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
      Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(x['title'],style:const TextStyle(fontWeight:FontWeight.bold)),
       Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
-      Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
+      Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11)),
+      if(!isInstallment)Text('آخرین فعالیت: '+jdate(activity)+' • '+fa(activity.hour.toString().padLeft(2,'0'))+':'+fa(activity.minute.toString().padLeft(2,'0'))+':'+fa(activity.second.toString().padLeft(2,'0')),style:const TextStyle(color:muted,fontSize:10))
      ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
      const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(left),style:TextStyle(color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,fontSize:12,fontWeight:FontWeight.w700))]),
      const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:isReceivable?Colors.lightGreenAccent:isInstallment?gold:Colors.redAccent,backgroundColor:Colors.white10)),
