@@ -16,8 +16,8 @@ void main() {
 
       expect(transaction.weekdayName, 'پنجشنبه');
       expect(transaction.jalaliDate, '۱۴۰۵/۰۹/۲۶');
-      expect(transaction.recordedTime, '۰۱:۰۰');
-      expect(transaction.displayDateTime, 'پنجشنبه، ۱۴۰۵/۰۹/۲۶ - ۰۱:۰۰');
+      expect(transaction.recordedTime, '۰۱:۰۰:۰۰');
+      expect(transaction.displayDateTime, 'پنجشنبه، ۱۴۰۵/۰۹/۲۶ - ۰۱:۰۰:۰۰');
     });
 
     test('serializes the timestamp, timezone and offset for cloud sync', () {
