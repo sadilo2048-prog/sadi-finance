@@ -119,7 +119,8 @@ class DebtLedgerSyncAdapter {
             payment['direction'] = 'receivable';
             payment['event_type'] = existingEvent.isNotEmpty
                 ? existingEvent
-                : (existingCloudId.endsWith('_created')
+                : (existingCloudId.endsWith('_created') ||
+                    payment['title'].toString().contains('ثبت طلب ناشی از مازاد پرداخت')
                     ? 'receivableCreated'
                     : 'collection');
           } else {
@@ -138,7 +139,9 @@ class DebtLedgerSyncAdapter {
               ? 'receivable_created'
               : (payment['event_type'] == 'reversal'
                   ? 'reversal'
-                  : (isReceivable ? 'collection' : 'payment')),
+                  : (payment['event_type'] == 'overpayment'
+                      ? 'overpayment'
+                      : (isReceivable ? 'collection' : 'payment'))),
             'amount': paymentAmount,
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
