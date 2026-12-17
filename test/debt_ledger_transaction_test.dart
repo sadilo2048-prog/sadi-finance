@@ -9,15 +9,15 @@ void main() {
         caseId: 'case-1',
         type: DebtLedgerEventType.payment,
         amount: 125000,
-        occurredAtUtc: DateTime.utc(2026, 12, 16, 21, 30),
+        occurredAtUtc: DateTime.utc(2026, 12, 16, 21, 30, 45),
         timeZoneName: 'Asia/Tehran',
         utcOffsetMinutes: 210,
       );
 
       expect(transaction.weekdayName, 'پنجشنبه');
       expect(transaction.jalaliDate, '۱۴۰۵/۰۹/۲۶');
-      expect(transaction.recordedTime, '۰۱:۰۰:۰۰');
-      expect(transaction.displayDateTime, 'پنجشنبه، ۱۴۰۵/۰۹/۲۶ - ۰۱:۰۰:۰۰');
+      expect(transaction.recordedTime, '۰۱:۰۰:۴۵');
+      expect(transaction.displayDateTime, 'پنجشنبه، ۱۴۰۵/۰۹/۲۶ - ۰۱:۰۰:۴۵');
     });
 
     test('serializes the timestamp, timezone and offset for cloud sync', () {
