@@ -84,7 +84,7 @@ class DebtLedgerSyncAdapter {
             'client_id': stableId,
             'case_client_id': caseId,
             'entry_client_id': itemId,
-            'transaction_type': 'payment',
+            'transaction_type': (item['direction'] == 'receivable' || item['kind'] == 'طلب') ? 'collection' : 'payment',
             'amount': paymentAmount,
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
@@ -118,6 +118,13 @@ class DebtLedgerSyncAdapter {
     await _upsert('debt_case_entries', entries);
     await _insertImmutableTransactions(transactions);
 
+    // Propagate item-level tombstones into the independent ledger without
+    // physically deleting any financial history.
+    if (deletedItemIds.isNotEmpty) {
+      await client.from('debt_case_entries').update({'deleted_at': now})
+        .eq('user_id', user.id).inFilter('client_id', deletedItemIds.toList());
+    }
+
     // Read-after-write verification: a successful upload is not reported until
     // all three independent datasets can be read back for this account.
     final remoteCases = await client.from('debt_cases')
@@ -137,6 +144,7 @@ class DebtLedgerSyncAdapter {
       downloadedCases: (remoteCases as List).length,
       downloadedEntries: (remoteEntries as List).length,
       downloadedTransactions: (remoteTransactions as List).length,
+      remoteCaseStates: (remoteCases as List).map((row) => Map<String, dynamic>.from(row as Map)).toList(),
     );
   }
 
@@ -172,6 +180,7 @@ class DebtLedgerSyncResult {
     required this.downloadedCases,
     required this.downloadedEntries,
     required this.downloadedTransactions,
+    required this.remoteCaseStates,
   });
 
   final int uploadedCases;
@@ -180,4 +189,5 @@ class DebtLedgerSyncResult {
   final int downloadedCases;
   final int downloadedEntries;
   final int downloadedTransactions;
+  final List<Map<String, dynamic>> remoteCaseStates;
 }
