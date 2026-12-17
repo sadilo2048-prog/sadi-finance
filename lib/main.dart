@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -20,7 +21,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf_multilingual/pdf_multilingual.dart';
+import 'package:arabic_reshaper/arabic_reshaper.dart';
 import 'package:share_plus/share_plus.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
@@ -2580,20 +2581,19 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
     ));
     return;
    }
-   final font=MultilingualFont(await _loadArabicPdfFont());
-   final document=pw.Document(theme:MultilingualTheme.withFonts(base:font));
+   final font=pw.Font.ttf(ByteData.sublistView(await _loadArabicPdfFont()));
+   final document=pw.Document(theme:pw.ThemeData.withFont(base:font));
+   final reshaper=ArabicReshaper.instance;
    final lines=_caseShareText(source).split('\n');
    document.addPage(pw.MultiPage(
     pageFormat:pw.PdfPageFormat.a4,
     margin:const pw.EdgeInsets.all(32),
     build:(context)=>[
      for(final line in lines)
-      pw.Directionality(
+      pw.Text(
+       reshaper.reshape(line.isEmpty?' ':line),
        textDirection:pw.TextDirection.rtl,
-       child:MlParagraph(
-        text:line.isEmpty?' ':line,
-        style:pw.TextStyle(font:font,fontSize:line.startsWith('گزارش')?15:10),
-       ),
+       style:pw.TextStyle(font:font,fontSize:line.startsWith('گزارش')?15:10),
       ),
     ],
    ));
