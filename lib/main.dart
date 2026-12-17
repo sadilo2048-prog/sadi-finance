@@ -3179,7 +3179,7 @@ Widget bankDebtListing(){
  final archived=allDebtParents.where(_isDebtCaseArchived).length;
  final available=allDebtParents.where((x)=>!_isDebtCaseArchived(x)).toList();
  final archive=TextButton.icon(onPressed:_openDebtArchive,icon:const Icon(Icons.archive_rounded,color:gold,size:22),label:Text('آرشیو ${fa(archived.toString())}',style:const TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.w800)));
- if(available.isEmpty)return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:sadiPageHeader('پرونده اشخاص','مدیریت حساب‌های دوطرفه',trailing:archive)),Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[_globalDebtAuditCard(),empty('پرونده فعالی وجود ندارد.')]))]);
+ if(available.isEmpty)return Column(children:[Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:sadiPageHeader('پرونده اشخاص','مدیریت حساب‌های دوطرفه',trailing:archive)),Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:_globalDebtAuditCard()),Expanded(child:ListView(padding:const EdgeInsets.all(18),children:[empty('پرونده فعالی وجود ندارد.')]))]);
  final parent=available.firstWhere((x)=>x['caseId'].toString()==selectedDebtBank,orElse:()=>available.first);
  final id=parent['caseId'].toString(),bank=parent['bank']?.toString()??'بدون بانک',group=_caseItems(id);
  final open=group.where((x)=>(x['amount'] as num)>(x['paid'] as num)).toList()..sort((x,y)=>_debtWindowActivity(y).compareTo(_debtWindowActivity(x)));
@@ -3190,11 +3190,11 @@ Widget bankDebtListing(){
  final net=_debtCaseNetBalance(id),color=_netBalanceColor(net);
  return Column(children:[
   Padding(padding:const EdgeInsets.fromLTRB(14,12,14,8),child:sadiPageHeader('پرونده اشخاص','مدیریت حساب‌های دوطرفه',trailing:archive)),
+  Padding(padding:const EdgeInsets.fromLTRB(14,0,14,9),child:_globalDebtAuditCard()),
   Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankDebtRailTab(item,item['caseId'].toString()==id)).toList())),
    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
-  _globalDebtAuditCard(),
-  const SizedBox(height:12),
+  const SizedBox(height:3),
   Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF28231A),Color(0xFF151515),Color(0xFF101010)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.4)),boxShadow:[BoxShadow(color:gold.withOpacity(.08),blurRadius:18)]),child:Column(children:[
    Row(children:[Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF6D552A),Color(0xFF211B11)]),border:Border.all(color:gold,width:1.4)),child:const Icon(Icons.person_rounded,color:gold,size:35)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده ${_caseTitle(parent)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900)),const SizedBox(height:5),Row(children:[const Icon(Icons.circle,color:Colors.lightGreenAccent,size:8),const SizedBox(width:5),const Text('پرونده فعال',style:TextStyle(color:Colors.lightGreenAccent,fontSize:10)),const SizedBox(width:8),Text('• ${bank}',style:const TextStyle(color:muted,fontSize:10))])])),IconButton(onPressed:()=>_shareCase(parent),icon:const Icon(Icons.share_rounded,color:gold)),PopupMenuButton<String>(icon:const Icon(Icons.more_vert,color:gold),onSelected:(v){if(v=='edit')editCase(parent);if(v=='details')showCaseDetails(parent);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('ویرایش مشخصات پرونده')),PopupMenuItem(value:'details',child:Text('گزارش کامل پرونده'))])]),
    const SizedBox(height:9),
