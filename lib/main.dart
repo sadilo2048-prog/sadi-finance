@@ -3237,7 +3237,7 @@ Future<void> _showDebtAuditReport({Map<String,dynamic>? parent}) async {
  appBar:AppBar(backgroundColor:panel,title:Text(global?'گزارش کامل حسابرسی کل':'گزارش کامل '+_caseTitle(parent!),maxLines:1,overflow:TextOverflow.ellipsis),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.pop(rc))),
  body:ListView(padding:const EdgeInsets.all(14),children:[
  Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF302719),Color(0xFF17130D)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.5))),child:Column(children:[
- Text(global?'حسابرسی کل':'حسابرسی '+_caseTitle(parent),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w900)),
+ Text(global?'حسابرسی کل':'حسابرسی '+_caseTitle(parent!),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w900)),
  const SizedBox(height:8),Text(_signedNetAmount(net)+' تومان',style:TextStyle(color:_netBalanceColor(net),fontSize:26,fontWeight:FontWeight.w900)),
  Text(net>0?'طلب خالص':net<0?'بدهی خالص':'تسویه متقابل',style:TextStyle(color:_netBalanceColor(net),fontSize:11)),
  const SizedBox(height:10),Row(children:[Expanded(child:_parentBalanceMini('مجموع بدهی باز',debt,Colors.redAccent)),Container(width:1,height:35,color:Colors.white24),Expanded(child:_parentBalanceMini('مجموع طلب باز',credit,Colors.lightGreenAccent))])
