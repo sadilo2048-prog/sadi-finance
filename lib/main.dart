@@ -3260,7 +3260,7 @@ Widget bankDebtListing(){
         ),
        ]),
       ),
-      const SizedBox(height::3),
+      const SizedBox(height:3),
       const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
        OutlinedButton.icon(onPressed:()=>_addDebtWindow(selected,receivable:false),icon:const Icon(Icons.add_circle_outline,color:Colors.redAccent,size:18),label:const Text('ثبت بدهی')),
