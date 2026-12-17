@@ -37,7 +37,7 @@ class DebtLedgerSyncAdapter {
       .select('client_id,direction,deleted_at')
       .eq('user_id', user.id);
     final remoteEntryById = <String, Map<String, dynamic>>{
-      for (final raw in initialRemoteEntries as List)
+      for (final raw in initialRemoteEntries)
         Map<String, dynamic>.from(raw as Map)['client_id'].toString():
           Map<String, dynamic>.from(raw as Map),
     };
