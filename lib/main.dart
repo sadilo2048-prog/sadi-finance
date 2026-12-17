@@ -1889,6 +1889,7 @@ void _scheduleAutoSync(){
 
   String _signedNetAmount(int value)=>value>0?'+${cash(value)}':value<0?'−${cash(-value)}':cash(0);
   Color _netBalanceColor(int value)=>value>0?Colors.lightGreenAccent:value<0?Colors.redAccent:muted;
+  Color _netPositionGlowColor(int value)=>value>0?Colors.lightGreenAccent:value<0?Colors.redAccent:Colors.lightBlueAccent;
 
   String _caseTitle(Map<String,dynamic> item) {
    final saved=item['caseTitle']?.toString().trim()??'';
@@ -3187,7 +3188,7 @@ Widget bankDebtListing(){
  final shown=debtParentFilter=='باز'?open:debtParentFilter=='تسویه‌شده'?closed:[...open,...closed];
  final ids=group.map((x)=>x['id'].toString()).toSet();
  final activity=history.where((x)=>ids.contains(x['id']?.toString())||ids.contains(x['source_entry_id']?.toString())).toList()..sort((x,y)=>DateTime.parse(y['date'].toString()).compareTo(DateTime.parse(x['date'].toString())));
- final net=_debtCaseNetBalance(id),color=_netBalanceColor(net);
+ final net=_debtCaseNetBalance(id),color=_netBalanceColor(net),glowColor=_netPositionGlowColor(net);
  return Column(children:[
   Padding(padding:const EdgeInsets.fromLTRB(14,12,14,8),child:sadiPageHeader('پرونده اشخاص','مدیریت حساب‌های دوطرفه',trailing:archive)),
   Padding(padding:const EdgeInsets.fromLTRB(14,0,14,7),child:_globalDebtAuditCard()),
@@ -3195,7 +3196,38 @@ Widget bankDebtListing(){
    SizedBox(width:94,child:ListView(padding:const EdgeInsets.only(top:3,bottom:12),children:available.map((item)=>bankDebtRailTab(item,item['caseId'].toString()==id)).toList())),
    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(7,3,14,20),children:[
   const SizedBox(height:3),
-  Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF28231A),Color(0xFF151515),Color(0xFF101010)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.4)),boxShadow:[BoxShadow(color:gold.withOpacity(.08),blurRadius:18)]),child:Column(children:[
+  AnimatedBuilder(
+   animation:_riskBannerController,
+   builder:(context,child){
+    final comet=glowColor;
+    final sweep=SweepGradient(
+     transform:GradientRotation(_riskBannerController.value*math.pi*2),
+     colors:[
+      comet.withOpacity(.10),
+      comet.withOpacity(.22),
+      comet.withOpacity(.58),
+      comet,
+      Colors.white,
+      comet,
+      comet.withOpacity(.55),
+      comet.withOpacity(.16),
+     ],
+     stops:const [0.0,.62,.75,.785,.80,.815,.88,1.0],
+    );
+    return Container(
+     padding:const EdgeInsets.all(2.2),
+     decoration:BoxDecoration(
+      borderRadius:BorderRadius.circular(22),
+      gradient:sweep,
+      boxShadow:[
+       BoxShadow(color:comet.withOpacity(.34),blurRadius:15,spreadRadius:1),
+       BoxShadow(color:Colors.white.withOpacity(.20),blurRadius:7,spreadRadius:.2),
+      ],
+     ),
+     child:child,
+    );
+   },
+   child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF28231A),Color(0xFF151515),Color(0xFF101010)]),borderRadius:BorderRadius.circular(20)),child:Column(children:[
    Row(children:[Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF6D552A),Color(0xFF211B11)]),border:Border.all(color:gold,width:1.4)),child:const Icon(Icons.person_rounded,color:gold,size:35)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('پرونده ${_caseTitle(parent)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900)),const SizedBox(height:5),Row(children:[const Icon(Icons.circle,color:Colors.lightGreenAccent,size:8),const SizedBox(width:5),const Text('پرونده فعال',style:TextStyle(color:Colors.lightGreenAccent,fontSize:10)),const SizedBox(width:8),Text('• ${bank}',style:const TextStyle(color:muted,fontSize:10))])])),IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(parent),icon:const Icon(Icons.share_rounded,color:gold)),IconButton(tooltip:'ویرایش پرونده شخص',onPressed:()=>editCase(parent),icon:const Icon(Icons.edit_rounded,color:gold)),PopupMenuButton<String>(icon:const Icon(Icons.more_vert,color:gold),onSelected:(v){if(v=='details')showCaseDetails(parent);},itemBuilder:(_)=>const [PopupMenuItem(value:'details',child:Text('گزارش کامل پرونده'))])]),
    const SizedBox(height:10),
    Padding(padding:const EdgeInsets.fromLTRB(5,2,5,3),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -3204,7 +3236,8 @@ Widget bankDebtListing(){
     Row(children:[Expanded(child:Text('${parent['category']?.toString()??'شخصی'} • ${bank}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:10))),const SizedBox(width:8),Flexible(child:Text(_signedNetAmount(net)+' تومان',textAlign:TextAlign.end,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:_netBalanceColor(net),fontSize:15,fontWeight:FontWeight.w900)))]),
     if((parent['reason']?.toString()??'').trim().isNotEmpty) Padding(padding:const EdgeInsets.only(top:5),child:_parentInfoRow(Icons.notes_rounded,'بابت',parent['reason'].toString())),
    ]))
-  ])),
+  ]))),
+  );
   const SizedBox(height:13),
   Container(padding:const EdgeInsets.fromLTRB(15,16,15,14),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF302719),Color(0xFF17130D),Color(0xFF111111)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:gold.withOpacity(.17),blurRadius:19)]),child:Column(children:[const Text('مجموع حسابرسی',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),const SizedBox(height:8),Text(_signedNetAmount(net)+' تومان',style:TextStyle(color:color,fontSize:30,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text(net>0?'طلب خالص شما از این شخص':net<0?'بدهی خالص شما به این شخص':'حساب دوطرفه تسویه است',style:TextStyle(color:net==0?muted:color,fontSize:11)),const SizedBox(height:12),Container(height:1,color:gold.withOpacity(.2)),const SizedBox(height:10),Row(children:[Expanded(child:_parentBalanceMini('مجموع طلب باز',_netDebtCaseReceivableRemaining(id),Colors.lightGreenAccent)),Container(width:1,height:34,color:Colors.white12),Expanded(child:_parentBalanceMini('مجموع بدهی باز',_netDebtCaseRemaining(id),Colors.redAccent))])])),
   const SizedBox(height:13),
@@ -3309,7 +3342,7 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
   final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
   final color=bankColor(bank);
   final net=_debtCaseNetBalance(caseId);
-  final glowColor=_netBalanceColor(net);
+  final glowColor=_netPositionGlowColor(net);
   final card=Container(
     padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),
     decoration:BoxDecoration(
