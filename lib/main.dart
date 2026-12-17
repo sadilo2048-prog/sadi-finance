@@ -24,6 +24,7 @@ import 'package:payv/payv.dart' as payv;
 import 'package:share_plus/share_plus.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
+import 'finance_ledger.dart';
 import 'finance_section.dart';
 import 'music_control_position.dart';
 import 'finance_case_risk.dart';
@@ -1443,14 +1444,18 @@ void _scheduleAutoSync(){
    _scheduleAutoSync();
   });
  }
- int get remaining=>items.fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
+ int get remaining=>items.where((x)=>!_isReceivableItem(x)).fold(0,(s,x)=>s+((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60));
  // Cancelled payments remain in the audit ledger but never contribute to totals or reports.
  List<Map<String,dynamic>> get activePaymentHistory {
   final activeIds=items.map((item)=>item['id']?.toString()).whereType<String>().toSet();
   return history.where((entry){
    final id=entry['id']?.toString();
    return id!=null && activeIds.contains(id) && !deletedItemIds.contains(id) &&
-    entry['reversed_at'] == null && ((entry['amount'] as num?)?.round() ?? 0) > 0;
+    entry['reversed_at'] == null &&
+    entry['direction'] != 'receivable' &&
+    entry['event_type'] != 'collection' &&
+    entry['event_type'] != 'receivableCreated' &&
+    ((entry['amount'] as num?)?.round() ?? 0) > 0;
   }).toList();
  }
  int get paid=>activePaymentHistory.fold(0,(s,x)=>s+(x['amount'] as num).round());
@@ -1853,6 +1858,9 @@ void _scheduleAutoSync(){
  }
 
   void _ensureCaseIds() => _ensureParentCaseIds(items);
+
+  bool _isReceivableItem(Map<String,dynamic> item) =>
+   item['direction']=='receivable' || item['kind']=='طلب' || item['type']=='طلب';
 
   String _caseTitle(Map<String,dynamic> item) {
    final saved=item['caseTitle']?.toString().trim()??'';
@@ -2294,7 +2302,106 @@ void _scheduleAutoSync(){
    )));
    ctrl.dispose();
   }
-Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
+
+ Future<void> payForDebt(Map<String,dynamic> x) async {
+  final isReceivable=_isReceivableItem(x);
+  final ctrl=TextEditingController();
+  final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+   backgroundColor:panel,
+   title:Text(isReceivable?'ثبت دریافت طلب':'ثبت پرداخت بدهی'),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(x['title'] as String),
+    Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(currentLeft),style:const TextStyle(color:gold)),
+    TextField(
+     controller:ctrl,
+     keyboardType:TextInputType.number,
+     inputFormatters:[ThousandsSeparatorInputFormatter()],
+     decoration:InputDecoration(
+      labelText:isReceivable?'مبلغ دریافتی':'مبلغ پرداختی',
+      helperText:isReceivable?'مبلغ دریافت نباید از مانده طلب بیشتر باشد.':'مبلغ بیشتر از مانده بدهی به طلب مستقل همین پرونده تبدیل می‌شود.',
+     ),
+     onChanged:(_)=>refresh((){}),
+    ),
+    TextButton(onPressed:(){ctrl.text=currentLeft.toString();refresh((){});},child:Text(isReceivable?'دریافت کامل طلب':'پرداخت کامل بدهی')),
+    if(!isReceivable&&(parseFaInt(ctrl.text)??0)>currentLeft)
+     Container(
+      width:double.infinity,
+      padding:const EdgeInsets.all(10),
+      decoration:BoxDecoration(color:gold.withOpacity(.08),borderRadius:BorderRadius.circular(12),border:Border.all(color:gold.withOpacity(.25))),
+      child:Text('مازاد پرداخت: ${cash((parseFaInt(ctrl.text)??0)-currentLeft)}؛ این مبلغ به‌صورت طلب مستقل ثبت می‌شود و به اقساط منتقل نخواهد شد.',style:const TextStyle(color:gold,fontSize:11,height:1.6)),
+     ),
+   ]),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),
+    FilledButton(onPressed:()async{
+     final amount=parseFaInt(ctrl.text);
+     if(amount==null||amount<=0||(isReceivable&&amount>currentLeft)){
+      if(isReceivable&&amount!=null&&amount>currentLeft)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('مبلغ دریافت نمی‌تواند از مانده طلب بیشتر باشد.')));
+      return;
+     }
+     final now=DateTime.now();
+     final allocation=isReceivable
+      ? DebtPaymentAllocation(debtSettledAmount:amount,receivableAmount:0)
+      : allocateDebtPayment(remainingDebt:currentLeft,paymentAmount:amount);
+     x['paid']=(x['paid'] as num).round()+allocation.debtSettledAmount;
+     final paymentCloudId='${x['id']}_${now.toUtc().toIso8601String()}_${amount}';
+     history.insert(0,{
+      'title':isReceivable?'دریافت طلب':'پرداخت بدهی',
+      'amount':amount,
+      'current_applied_amount':allocation.debtSettledAmount,
+      'date':now.toIso8601String(),
+      'id':x['id'],
+      'direction':isReceivable?'receivable':'payable',
+      'event_type':isReceivable?'collection':'payment',
+      'cloud_id':paymentCloudId,
+     });
+     if(allocation.receivableAmount>0){
+      final creditId='receivable_${x['id']}_${now.microsecondsSinceEpoch}';
+      items.add({
+       'id':creditId,
+       'caseId':x['caseId']??x['id'],
+       'caseTitle':_caseTitle(x),
+       'bankTitle':_caseTitle(x),
+       'title':'طلب ناشی از مازاد پرداخت',
+       'type':'طلب',
+       'kind':'طلب',
+       'direction':'receivable',
+       'amount':allocation.receivableAmount,
+       'paid':0,
+       'due':now.toIso8601String(),
+       'createdAt':now.toIso8601String(),
+       'category':x['category']??'شخصی',
+       'bank':x['bank']??'بدون بانک',
+      });
+      history.insert(0,{
+       'id':creditId,
+       'title':'ثبت طلب ناشی از مازاد پرداخت',
+       'amount':allocation.receivableAmount,
+       'date':now.toIso8601String(),
+       'direction':'receivable',
+       'event_type':'receivableCreated',
+       'cloud_id':'${creditId}_created',
+      });
+     }
+     await save();
+     if(mounted)setState((){});
+     if(dc.mounted)Navigator.pop(dc);
+     if(mounted){
+      final message=isReceivable
+       ?'دریافت طلب ثبت شد.'
+       :allocation.receivableAmount>0
+        ?'بدهی تسویه شد؛ ${cash(allocation.receivableAmount)} به‌عنوان طلب مستقل ثبت شد.'
+        :'پرداخت بدهی ثبت شد.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));
+     }
+    },child:Text(isReceivable?'ثبت دریافت':'ثبت پرداخت')),
+   ],
+  )));
+  ctrl.dispose();
+ }
+
+Future<void> pay()async{if(open.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک بدهی یا قسط ثبت کنید.')));return;}String id=open.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:open.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);if(x['type']=='قسط'){payFor(x);}else{payForDebt(x);}},child:const Text('ادامه'))])));}
  Future<void> _openMakerWhatsApp() async {
   final uri=Uri.https('wa.me','/989398050961',{'text':'سلام، درباره برنامه Sadi Finance پیام می‌دهم.'});
   final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
@@ -2830,7 +2937,7 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
  final urgency=Color.lerp(Colors.redAccent,Colors.green,(days/30).clamp(0.0,1.0))??gold;
  final bank=x['bank']?.toString()??'بدون بانک';
  final dueText=days==0?'امروز، موعد پرداخت':days>0?(fa(days.toString())+' روز تا سررسید'):(fa((-days).toString())+' روز تأخیر');
- final isInstallment=x['type']=='قسط';
+ final isInstallment=x['type']=='قسط',isReceivable=_isReceivableItem(x);
  return Container(
   margin:const EdgeInsets.only(bottom:11),
   decoration:BoxDecoration(
@@ -2853,14 +2960,14 @@ Widget quick(IconData i,String t,VoidCallback f)=>Expanded(child:InkWell(onTap:f
       Row(children:[Icon(Icons.account_balance,size:14,color:bankColor(bank)),const SizedBox(width:4),Text(bank+' • '+(x['category']??'شخصی'),style:const TextStyle(color:muted,fontSize:11))]),
       Text('سررسید '+jdate(d),style:const TextStyle(color:muted,fontSize:11))
      ])),Text(done?'تسویه':late?'معوق':'باز',style:TextStyle(color:done?Colors.green:late?Colors.redAccent:gold))]),
-     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text('مانده: '+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
+     const SizedBox(height:10),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('کل: '+cash(total),style:const TextStyle(color:muted,fontSize:11)),Text((isReceivable?'مانده طلب: ':'مانده بدهی: ')+cash(left),style:const TextStyle(color:gold,fontSize:12))]),
      const SizedBox(height:8),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total==0?0:p/total,minHeight:5,color:gold,backgroundColor:Colors.white10)),
      if(!done)...[const SizedBox(height:9),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:days<=0?1:1-(days/30).clamp(0.0,1.0),minHeight:6,color:days<=0?Colors.redAccent:urgency,backgroundColor:Colors.white10)),Align(alignment:Alignment.centerRight,child:Text(dueText,style:TextStyle(color:days<=1?Colors.redAccent:urgency,fontSize:11,fontWeight:FontWeight.w600)))],
      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
       IconButton(tooltip:'ویرایش همین قسط',visualDensity:VisualDensity.compact,onPressed:()=>editItem(x),icon:const Icon(Icons.edit_rounded,size:19,color:gold)),
       IconButton(tooltip:'ویرایش پرونده مادر',visualDensity:VisualDensity.compact,onPressed:()=>editCase(x),icon:const Icon(Icons.edit_note_rounded,size:21,color:gold)),
       PopupMenuButton<String>(tooltip:'سایر عملیات',onSelected:(v){if(v=='delete_item')deleteItem(x);if(v=='details')showCaseDetails(x);if(v=='case_menu')_showBankTabMenu(x['caseId'].toString(),x['type'].toString());if(v=='reverse_payment')_reversePaymentForItem(x);},itemBuilder:(c)=>const [PopupMenuItem(value:'details',child:Text('جزئیات کامل پرونده')),PopupMenuItem(value:'reverse_payment',child:Text('لغو ثبت یک تراکنش پرداخت')),PopupMenuItem(value:'delete_item',child:Text('حذف فقط همین قسط')),PopupMenuItem(value:'case_menu',child:Text('مدیریت پرونده مادر'))],icon:const Icon(Icons.more_vert,color:muted,size:20)),
-      if(!done)IconButton(tooltip:'ثبت پرداخت',visualDensity:VisualDensity.compact,onPressed:()=>payFor(x),icon:const Icon(Icons.payments_outlined,size:19,color:Colors.white70)),
+      if(!done)IconButton(tooltip:isReceivable?'ثبت دریافت طلب':isInstallment?'ثبت پرداخت قسط':'ثبت پرداخت بدهی',visualDensity:VisualDensity.compact,onPressed:()=>isInstallment?payFor(x):payForDebt(x),icon:Icon(isReceivable?Icons.call_received_rounded:Icons.payments_outlined,size:19,color:Colors.white70)),
      ])
     ])),
    ),
