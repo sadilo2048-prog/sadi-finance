@@ -3465,7 +3465,7 @@ Future<void> showBankSummary(String bank, String type) async {
    const Padding(padding:EdgeInsets.only(top:10,bottom:3),child:Text('حسابرسی همه پرونده‌های مادر',style:TextStyle(color:gold,fontSize:14,fontWeight:FontWeight.w900))),
    reportCard('مجموع بدهی باز همه اشخاص',_totalOpenParentDebt),
    reportCard('مجموع طلب باز همه اشخاص',_totalOpenParentReceivable),
-   reportCard('خالص حسابرسی همه اشخاص',_totalNetParentAudit),
+   reportNetCard('خالص حسابرسی همه اشخاص',_totalNetParentAudit),
    reportCard('پرداخت در بازه $periodLabel',periodPaid),
    Padding(padding:const EdgeInsets.only(top:8),child:Text('${fa(payments.length.toString())} تراکنش در این بازه',style:const TextStyle(color:muted,fontSize:11))),
    const SizedBox(height:18),
@@ -3509,6 +3509,7 @@ Future<void> showBankSummary(String bank, String type) async {
    )),
   ]);
  }
+ Widget reportNetCard(String title,int value)=>Padding(padding:const EdgeInsets.only(top:9),child:sadiGlassPanel(Row(children:[Expanded(child:Text(title,style:const TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w700))),const SizedBox(width:8),Flexible(child:Text(_signedNetAmount(value),textAlign:TextAlign.end,style:TextStyle(color:_netBalanceColor(value),fontWeight:FontWeight.w900,fontSize:13)))]),padding:const EdgeInsets.symmetric(horizontal:15,vertical:14),radius:17));
  Widget reportCard(String t,num n)=>Padding(padding:const EdgeInsets.only(top:9),child:sadiGlassPanel(Row(children:[Expanded(child:Text(t,style:const TextStyle(color:muted,fontSize:11,fontWeight:FontWeight.w600))),const SizedBox(width:8),Flexible(child:Text(cash(n),textAlign:TextAlign.end,style:const TextStyle(color:gold,fontWeight:FontWeight.w900,fontSize:12)))]),padding:const EdgeInsets.symmetric(horizontal:15,vertical:14),radius:17));
  Widget empty(String t)=>Padding(padding:const EdgeInsets.only(top:10),child:sadiGlassPanel(Row(children:[const Icon(Icons.inbox_outlined,color:gold,size:21),const SizedBox(width:10),Expanded(child:Text(t,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11,height:1.6)))]),padding:const EdgeInsets.all(20),radius:18));
 }
