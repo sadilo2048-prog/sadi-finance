@@ -951,8 +951,28 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver, 
      restoredCaseIds:restoredDebtCaseIds,
      deletedCaseIds:deletedDebtCaseIds,
     );
+    final localDebtCases={for(final item in _casesForType('بدهی')) item['caseId'].toString():item};
+    for(final remoteCase in lastDebtLedgerSync!.remoteCaseStates){
+     final id=(remoteCase['client_id']??'').toString();
+     if(id.isEmpty)continue;
+     if(remoteCase['deleted_at']!=null){
+      deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);
+     }else if(remoteCase['status']=='archived'){
+      archivedDebtCaseIds.add(id);restoredDebtCaseIds.remove(id);
+     }else{
+      archivedDebtCaseIds.remove(id);
+      final local=localDebtCases[id];
+      if(local!=null&&_isDebtCaseSettled(local))restoredDebtCaseIds.add(id);
+      else restoredDebtCaseIds.remove(id);
+     }
+    }
    }
    final prefs = await SharedPreferences.getInstance();
+   if(showMessage){
+    await prefs.setStringList('sf_archived_debt_case_ids',archivedDebtCaseIds.toList());
+    await prefs.setStringList('sf_restored_debt_case_ids',restoredDebtCaseIds.toList());
+    await prefs.setStringList('sf_deleted_debt_case_ids',deletedDebtCaseIds.toList());
+   }
    await prefs.setString('sf_items', jsonEncode(items));
    await prefs.setString('sf_history', jsonEncode(history));
    await prefs.setStringList('sf_deleted_item_ids',deletedItemIds.toList());
