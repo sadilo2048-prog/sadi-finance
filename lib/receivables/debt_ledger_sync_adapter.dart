@@ -19,6 +19,17 @@ class DebtLedgerSyncAdapter {
     if (user == null) {
       throw StateError('برای همگام‌سازی دفتر بدهی و طلب ابتدا وارد حساب شوید.');
     }
+    // Read remote case tombstones first; a stale device must never resurrect
+    // a case that another device has already closed and hidden.
+    final initialRemoteCases = await client.from('debt_cases')
+      .select('client_id,deleted_at')
+      .eq('user_id', user.id);
+    for (final raw in initialRemoteCases as List) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      if (row['deleted_at'] != null) {
+        deletedCaseIds.add(row['client_id'].toString());
+      }
+    }
     final debtItems = items.where((item) =>
       item['type'] == 'بدهی' &&
       !deletedItemIds.contains(item['id']?.toString() ?? '')
