@@ -146,7 +146,7 @@ class DebtLedgerSyncAdapter {
             'occurred_at': utc.toIso8601String(),
             'occurred_timezone': parsed.isUtc ? 'UTC' : DateTime.now().timeZoneName,
             'occurred_offset_minutes': parsed.timeZoneOffset.inMinutes,
-            'note': (payment['title'] ?? '').toString(),
+            'note': _transactionNote(payment),
           });
           final reversedAt = payment['reversed_at'];
           if (reversedAt != null) {
@@ -217,6 +217,23 @@ class DebtLedgerSyncAdapter {
         onConflict: 'user_id,client_id',
       );
     }
+  }
+
+
+  /// Carries the parent/child relationship in the existing note column,
+  /// so this remains compatible with the already-deployed debt ledger schema.
+  /// The tokens are stable client IDs and are intentionally not user-facing copy.
+  String _transactionNote(Map<String, dynamic> payment) {
+    final parts = <String>[(payment['title'] ?? '').toString()];
+    final createdEntry = payment['created_entry_id']?.toString();
+    final sourceTransaction = payment['source_transaction_id']?.toString();
+    if (createdEntry != null && createdEntry.isNotEmpty) {
+      parts.add('⟦sadi_child_entry:$createdEntry⟧');
+    }
+    if (sourceTransaction != null && sourceTransaction.isNotEmpty) {
+      parts.add('⟦sadi_source_transaction:$sourceTransaction⟧');
+    }
+    return parts.join(' ');
   }
 
   Future<void> _insertImmutableTransactions(
