@@ -3253,11 +3253,6 @@ Widget bankDebtListing(){
          _signedNetAmount(_debtCaseNetBalance(caseId))+' تومان',
          style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontWeight:FontWeight.w900,fontSize:23),
         ),
-        const SizedBox(height:3),
-        Text(
-         _debtCaseNetBalance(caseId)>0?'طلبکار از شخص':_debtCaseNetBalance(caseId)<0?'بدهکار به شخص':'تسویه متقابل',
-         style:TextStyle(color:_netBalanceColor(_debtCaseNetBalance(caseId)),fontSize:11,fontWeight:FontWeight.w700),
-        ),
        ]),
       ),
       const SizedBox(height:3),
