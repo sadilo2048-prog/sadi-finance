@@ -1216,17 +1216,6 @@ void _scheduleAutoSync(){
   _autoSyncTimer?.cancel();
   _autoSyncTimer=null;
  }
- Future<void> _runPendingAutoSync() async {
-  if(!_cloudChangesPending || signedInUser==null)return;
-  _autoSyncTimer?.cancel();
-  _autoSyncTimer=null;
-  try { await syncCloud(); }
-  catch(error){
-   if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی بعداً دوباره انجام می‌شود: $error'),
-    duration:const Duration(seconds:6)));
-  }
- }
  Future<void> _showWhatsNewIfNeeded() async {
   final prefs = await SharedPreferences.getInstance();
   final seenVersion = prefs.getString('sf_whats_new_seen_version');
