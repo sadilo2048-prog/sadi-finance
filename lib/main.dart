@@ -1643,6 +1643,61 @@ void _scheduleAutoSync(){
   );
  }
 
+ Future<void> openAppSettings() async {
+  await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+   builder:(pageContext){
+    Widget settingTile({required IconData icon,required String title,required String subtitle,VoidCallback? onTap,String? status})=>Padding(
+     padding:const EdgeInsets.only(bottom:11),
+     child:CometGlowFrame(animation:widget.cometAnimation,color:gold,radius:19,child:Material(
+      color:Colors.transparent,
+      child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(19),
+       child:Container(
+        padding:const EdgeInsets.symmetric(horizontal:14,vertical:15),
+        decoration:BoxDecoration(
+         gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[gold.withOpacity(.13),const Color(0xD91B1D22),const Color(0xC9101216)]),
+         borderRadius:BorderRadius.circular(19),
+         border:Border.all(color:gold.withOpacity(.22)),
+        ),
+        child:Row(children:[
+         Container(width:42,height:42,decoration:BoxDecoration(color:gold.withOpacity(.12),borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:gold,size:21)),
+         const SizedBox(width:12),
+         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(title,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900,color:Colors.white)),
+          const SizedBox(height:4),
+          Text(subtitle,style:const TextStyle(fontSize:9,color:muted,height:1.5)),
+         ])),
+         if(status!=null)Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:gold.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.25))),child:Text(status,style:const TextStyle(color:gold,fontSize:8,fontWeight:FontWeight.w800))),
+         if(onTap!=null)const Icon(Icons.chevron_left_rounded,color:gold,size:20),
+        ]),
+       ),
+      ),
+     )),
+    );
+    return Directionality(textDirection:TextDirection.rtl,child:Scaffold(
+     backgroundColor:bg,
+     appBar:AppBar(
+      backgroundColor:panel,
+      elevation:0,
+      title:const Text('تنظیمات برنامه',style:TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
+      leading:IconButton(tooltip:'بازگشت',icon:const Icon(Icons.arrow_back_rounded,color:gold),onPressed:()=>Navigator.of(pageContext).pop()),
+     ),
+     body:SafeArea(child:ListView(
+      physics:const BouncingScrollPhysics(),
+      padding:const EdgeInsets.fromLTRB(16,16,16,30),
+      children:[
+       sadiPageHeader('مرکز تنظیمات','تنظیمات برنامه به‌صورت مرحله‌ای در این بخش توسعه پیدا می‌کند.'),
+       settingTile(icon:Icons.palette_outlined,title:'شخصی‌سازی ظاهر و تم‌ها',subtitle:'انتخاب تم‌های جدید و تنظیم رنگ‌ها در مرحله بعدی توسعه فعال می‌شود. تم فعلی مشکی و طلایی بدون تغییر باقی می‌ماند.',status:'مرحله بعد'),
+       settingTile(icon:Icons.notifications_active_outlined,title:'یادآوری سررسیدها',subtitle:'فعال‌سازی اعلان‌ها و تعیین ساعت یادآوری پرداخت‌ها.',onTap:()=>notificationSettings()),
+       settingTile(icon:Icons.cloud_sync_outlined,title:'پشتیبان‌گیری و همگام‌سازی',subtitle:'دسترسی به گزینه‌های پشتیبان‌گیری و مدیریت اتصال ابری.',onTap:()=>backupRestoreMenu()),
+       const SizedBox(height:8),
+       Center(child:Text('SADI FINANCE  •  تنظیمات نسخه فعلی',style:TextStyle(color:muted,fontSize:9,letterSpacing:.5))),
+      ],
+     )),
+    ));
+   },
+  ));
+ }
+
  Future<void> notificationSettings() async {
   var enabled=remindersEnabled;
   var selected=TimeOfDay(hour:reminderHour,minute:reminderMinute);
@@ -2813,7 +2868,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
   )),
  );
  return Directionality(textDirection:TextDirection.rtl,child:ListView(physics:const BouncingScrollPhysics(parent:AlwaysScrollableScrollPhysics()),padding:const EdgeInsets.fromLTRB(16,13,16,34),children:[
- Row(children:[Container(width:46,height:46,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.7)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:16)]),child:const Icon(Icons.account_balance_wallet_rounded,color:Color(0xFF17130B),size:24)),const SizedBox(width:11),Expanded(child:InkWell(onTap:showAboutMaker,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('SADI FINANCE',style:TextStyle(color:Color(0xFFF0D49A),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:2)),Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]))),IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),IconButton(onPressed:notificationSettings,icon:const Icon(Icons.notifications_none_rounded,color:gold)),if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
+ Row(children:[Container(width:46,height:46,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.7)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:16)]),child:const Icon(Icons.account_balance_wallet_rounded,color:Color(0xFF17130B),size:24)),const SizedBox(width:11),Expanded(child:InkWell(onTap:showAboutMaker,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('SADI FINANCE',style:TextStyle(color:Color(0xFFF0D49A),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:2)),Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]))),IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),IconButton(onPressed:notificationSettings,icon:const Icon(Icons.notifications_none_rounded,color:gold)),IconButton(tooltip:'تنظیمات برنامه',onPressed:openAppSettings,icon:const Icon(Icons.settings_rounded,color:gold)),if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
  Padding(padding:const EdgeInsets.fromLTRB(2,5,2,14),child:Row(children:[const Icon(Icons.calendar_today_rounded,color:muted,size:12),const SizedBox(width:7),Text(jdate(now),style:const TextStyle(color:muted,fontSize:10)),const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:gold.withOpacity(.09),borderRadius:BorderRadius.circular(30),border:Border.all(color:gold.withOpacity(.2))),child:const Row(children:[Icon(Icons.auto_awesome,color:gold,size:12),SizedBox(width:5),Text('مرکز فرمان مالی',style:TextStyle(color:gold,fontSize:9,fontWeight:FontWeight.w800))]))])),
  glass(Stack(children:[Positioned(left:-35,top:-55,child:Container(width:175,height:175,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[gold.withOpacity(.18),gold.withOpacity(0)])))),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:8,height:8,decoration:const BoxDecoration(color:Color(0xFF8FD4A6),shape:BoxShape.circle)),const SizedBox(width:7),const Text('تصویر کلی وضعیت مالی',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w700)),const Spacer(),const Icon(Icons.insights_rounded,color:gold,size:19)]),const SizedBox(height:15),const Text('مانده کل تعهدات',style:TextStyle(color:Colors.white60,fontSize:11)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(cash(metrics.remainingBalance),style:const TextStyle(color:Color(0xFFF3D99F),fontSize:31,fontWeight:FontWeight.w900))),const SizedBox(height:5),const Text('مبلغی که هنوز باید پرداخت شود',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:17),ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(children:[Container(height:9,color:Colors.white.withOpacity(.1)),FractionallySizedBox(widthFactor:ratio,child:Container(height:9,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFFFFE6A8),gold,Color(0xFF8B642D)]))))])),const SizedBox(height:8),Row(children:[Text('تسویه‌شده '+fa((ratio*100).round().toString())+'٪',style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:10,fontWeight:FontWeight.w800)),const Spacer(),Text('از '+cash(total),style:const TextStyle(color:Colors.white54,fontSize:9))]),const SizedBox(height:16),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('پرداخت‌شده',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(cash(metrics.paidTotal),style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('اقساط باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openInstallments.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('بدهی باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openDebts.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))]))])])]),padding:const EdgeInsets.fromLTRB(18,18,18,17),radius:26,tint:const Color(0xFF29251D),onTap:()=>setState(()=>tab=3)),
  const SizedBox(height:12),
@@ -3411,12 +3466,12 @@ Widget _auditMetricTile(String label,int value,IconData icon,Color color,{bool m
 }
 Widget _globalDebtAuditCard(){
  final debt=_totalOpenParentDebt,receivable=_totalOpenParentReceivable,net=_totalNetParentAudit,color=_netBalanceColor(net);
- return SizedBox(height:72,width:double.infinity,child:CometGlowFrame(animation:widget.cometAnimation,color:_netPositionGlowColor(net),radius:16,child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(16),child:InkWell(onTap:()=>_showDebtAuditReport(),borderRadius:BorderRadius.circular(16),child:Container(width:double.infinity,height:72,padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF302719),Color(0xFF17130D),Color(0xFF111111)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.65))),child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
- Row(children:[const Expanded(child:Text('حسابرسی کل',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w900))),Text(_signedNetAmount(net)+' تومان',style:TextStyle(color:color,fontSize:18,fontWeight:FontWeight.w900)),const SizedBox(width:4),const Icon(Icons.analytics_outlined,color:gold,size:17)]),
- const SizedBox(height:5),Row(children:[Expanded(child:_parentBalanceMini('مجموع طلب باز',receivable,Colors.lightGreenAccent)),Container(width:1,height:26,color:Colors.white24),Expanded(child:_parentBalanceMini('مجموع بدهی باز',debt,Colors.redAccent))])
+ return SizedBox(height:92,width:double.infinity,child:CometGlowFrame(animation:widget.cometAnimation,color:_netPositionGlowColor(net),radius:16,child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(16),child:InkWell(onTap:()=>_showDebtAuditReport(),borderRadius:BorderRadius.circular(16),child:Container(width:double.infinity,height:92,padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF302719),Color(0xFF17130D),Color(0xFF111111)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.65))),child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+ Row(children:[const Expanded(child:Text('حسابرسی کل',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w900))),Flexible(fit:FlexFit.loose,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(_signedNetAmount(net)+' تومان',maxLines:1,softWrap:false,style:TextStyle(color:color,fontSize:18,fontWeight:FontWeight.w900)))),const SizedBox(width:4),const Icon(Icons.analytics_outlined,color:gold,size:17)]),
+ const SizedBox(height:7),Row(crossAxisAlignment:CrossAxisAlignment.center,children:[Expanded(child:_parentBalanceMini('مجموع طلب باز',receivable,Colors.lightGreenAccent)),Container(width:1,height:34,color:Colors.white24),Expanded(child:_parentBalanceMini('مجموع بدهی باز',debt,Colors.redAccent))])
  ]))))));
 }
-Widget _parentBalanceMini(String label,int value,Color color)=>Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Column(children:[Text(label,style:const TextStyle(color:muted,fontSize:9)),const SizedBox(height:4),Text(cash(value),style:TextStyle(color:color,fontSize:12,fontWeight:FontWeight.w900))]));
+Widget _parentBalanceMini(String label,int value,Color color)=>Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[SizedBox(width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,child:Text(label,maxLines:1,softWrap:false,style:const TextStyle(color:muted,fontSize:9)))),const SizedBox(height:4),SizedBox(width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,child:Text(cash(value),maxLines:1,softWrap:false,style:TextStyle(color:color,fontSize:12,fontWeight:FontWeight.w900))))]));
 Widget _parentActionButton({required IconData icon,required String label,required String hint,required Color color,required VoidCallback onTap})=>CometGlowFrame(animation:widget.cometAnimation,color:color,radius:17,child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(17),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:13),decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.23),const Color(0xFF151515)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:color.withOpacity(.85),width:1.2),boxShadow:[BoxShadow(color:color.withOpacity(.13),blurRadius:13)]),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:color.withOpacity(.18),shape:BoxShape.circle,border:Border.all(color:color.withOpacity(.65))),child:Icon(icon,color:color,size:25)),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900)),const SizedBox(height:3),Text(hint,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:8))]))])))));
 Widget _parentFilterChip(String label,bool selected,VoidCallback onTap)=>ChoiceChip(label:Text(label,style:TextStyle(fontSize:10,color:selected?bg:Colors.white70,fontWeight:FontWeight.w700)),selected:selected,onSelected:(_)=>onTap(),selectedColor:gold,backgroundColor:panel,side:BorderSide(color:selected?gold:Colors.white24),visualDensity:VisualDensity.compact);
 Widget _parentDebtWindowCard(Map<String,dynamic> item) {
