@@ -11,6 +11,8 @@ void main() {
     test('never includes installment records', () {
       expect(isDebtLedgerItemType('قسط'), isFalse);
       expect(isDebtLedgerItemType('اقساط'), isFalse);
+      expect(isDebtLedgerItemType(null), isFalse);
+      expect(isDebtLedgerItemType('سایر'), isFalse);
     });
 
     test('legacy mirror preserves installment type explicitly', () {
