@@ -2730,7 +2730,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
      subtitle:Text(risk.alreadyAtThreshold?'${risk.bank} • ${fa(risk.overdueCount.toString())} قسط معوق؛ حد خطر رد شده است':'${risk.bank} • دو قسط معوق؛ سررسید سوم ${risk.daysUntilThirdDue==0?'امروز':'تا '+fa(risk.daysUntilThirdDue.toString())+' روز دیگر'}'),
      trailing:const Icon(Icons.chevron_left,color:gold),onTap:(){Navigator.pop(dialogContext);WidgetsBinding.instance.addPostFrameCallback((_){final found=items.where((item)=>item['caseId']?.toString()==risk.caseId);if(mounted&&found.isNotEmpty)showCaseDetails(found.first);});})))),
    ]),
-   bottomNavigationBar:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg,padding:const EdgeInsets.symmetric(vertical:15)),onPressed:()=>Navigator.pop(dialogContext),icon:const Icon(Icons.check_circle_outline),label:const Text('متوجه شدم؛ ب)ررسی می‌کنم')))),
+   bottomNavigationBar:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg,padding:const EdgeInsets.symmetric(vertical:15)),onPressed:()=>Navigator.pop(dialogContext),icon:const Icon(Icons.check_circle_outline),label:const Text('متوجه شدم؛ بررسی می‌کنم')))),
   )));
  }
  Widget _thirdOverdueRiskBanner(){
