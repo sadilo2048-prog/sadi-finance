@@ -3499,8 +3499,7 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
     ])),
    ),
   )),
- );
-  );
+ ));
  }
 Future<void> showBankSummary(String bank, String type) async {
   final bankItems = items.where((x) =>
