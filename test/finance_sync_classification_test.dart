@@ -15,6 +15,15 @@ void main() {
       expect(isDebtLedgerItemType('سایر'), isFalse);
     });
 
+    test('only known debt entries receive deletion tombstones', () {
+      final deleted = {'debt-1', 'installment-1'};
+      final knownDebtEntries = {'debt-1', 'debt-2'};
+      expect(
+        debtLedgerDeletedEntryIds(deleted, knownDebtEntries),
+        {'debt-1'},
+      );
+    });
+
     test('legacy mirror preserves installment type explicitly', () {
       expect(legacyFinanceItemType('قسط'), 'قسط');
       expect(legacyFinanceItemType('بدهی'), 'بدهی');
