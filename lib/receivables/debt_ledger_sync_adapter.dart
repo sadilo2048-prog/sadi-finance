@@ -43,6 +43,8 @@ class DebtLedgerSyncAdapter {
           Map<String, dynamic>.from(raw as Map),
     };
     for (final item in items) {
+      // A legacy installment must never be reclassified by a debt-ledger row.
+      if (item['type'] == 'قسط') continue;
       final remote = remoteEntryById[item['id']?.toString() ?? ''];
       if (remote == null || remote['deleted_at'] != null) continue;
       if (remote['direction'] == 'receivable') {
@@ -55,9 +57,13 @@ class DebtLedgerSyncAdapter {
         item.remove('kind');
       }
     }
+    final deletedDebtEntryIds = debtLedgerDeletedEntryIds(
+      deletedItemIds,
+      remoteEntryById.keys,
+    );
     final debtItems = items.where((item) =>
       isDebtLedgerItemType(item['type']) &&
-      !deletedItemIds.contains(item['id']?.toString() ?? '')
+      !deletedDebtEntryIds.contains(item['id']?.toString() ?? '')
     ).toList(growable: false);
 
     final groups = <String, List<Map<String, dynamic>>>{};
@@ -180,9 +186,9 @@ class DebtLedgerSyncAdapter {
 
     // Propagate item-level tombstones into the independent ledger without
     // physically deleting any financial history.
-    if (deletedItemIds.isNotEmpty) {
+    if (deletedDebtEntryIds.isNotEmpty) {
       await client.from('debt_case_entries').update({'deleted_at': now})
-        .eq('user_id', user.id).inFilter('client_id', deletedItemIds.toList());
+        .eq('user_id', user.id).inFilter('client_id', deletedDebtEntryIds.toList());
     }
     if (deletedCaseIds.isNotEmpty) {
       await client.from('debt_case_entries').update({'deleted_at': now})
