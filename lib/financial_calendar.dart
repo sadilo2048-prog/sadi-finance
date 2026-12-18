@@ -43,6 +43,7 @@ class FinancialCalendarEvent {
     required this.amount,
     required this.remaining,
     required this.status,
+    required this.flow,
     required this.bank,
     required this.caseId,
     required this.caseTitle,
@@ -55,11 +56,15 @@ class FinancialCalendarEvent {
   final int amount;
   final int remaining;
   final String status;
+  final String flow;
   final String bank;
   final String caseId;
   final String caseTitle;
   final Map<String, dynamic> item;
 }
+
+bool _calendarIsReceivable(Map<String, dynamic> item) =>
+    item['direction'] == 'receivable' || item['kind'] == 'طلب' || item['type'] == 'طلب';
 
 String financialCalendarDueStatus({
   required DateTime dueDate,
@@ -105,6 +110,7 @@ List<FinancialCalendarEvent> buildFinancialCalendarEvents({
       amount: amount.round(),
       remaining: remaining,
       status: status,
+      flow: _calendarIsReceivable(item) ? 'receivable' : 'payable',
       bank: (item['bank'] ?? 'بدون بانک').toString(),
       caseId: (item['caseId'] ?? '').toString(),
       caseTitle: (item['caseTitle'] ?? item['bankTitle'] ?? title).toString(),
@@ -130,6 +136,7 @@ List<FinancialCalendarEvent> buildFinancialCalendarEvents({
       amount: amount,
       remaining: 0,
       status: 'paid',
+      flow: entry['direction'] == 'receivable' || _calendarIsReceivable(item) || entry['event_type'] == 'collection' ? 'receivable' : 'payable',
       bank: (item['bank'] ?? 'بدون بانک').toString(),
       caseId: (item['caseId'] ?? '').toString(),
       caseTitle: (item['caseTitle'] ?? item['bankTitle'] ?? item['title'] ?? title).toString(),
@@ -236,10 +243,10 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
   }
 
   String _statusLabel(FinancialCalendarEvent event) {
-    if (event.kind == 'payment') return 'پرداخت ثبت‌شده';
+    if (event.kind == 'payment') return event.flow == 'receivable' ? 'دریافت ثبت‌شده' : 'پرداخت ثبت‌شده';
     if (event.status == 'paid') return 'تسویه‌شده';
     if (event.status == 'overdue') return 'عقب‌افتاده';
-    return 'در انتظار پرداخت';
+    return event.flow == 'receivable' ? 'در انتظار دریافت' : 'در انتظار پرداخت';
   }
 
   Widget _glassCard(Widget child, {EdgeInsets padding = const EdgeInsets.all(13)}) {
@@ -420,6 +427,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
   Widget _eventTile(FinancialCalendarEvent event) {
     final color = _statusColor(event);
     final isPayment = event.kind == 'payment';
+    final isReceivable = event.flow == 'receivable';
     final amount = isPayment ? event.amount : event.remaining;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -432,7 +440,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
             Container(
               width: 39, height: 39,
               decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(12)),
-              child: Icon(isPayment ? Icons.payments_rounded : Icons.event_note_rounded, color: color, size: 21),
+              child: Icon(isPayment ? (isReceivable ? Icons.savings_rounded : Icons.payments_rounded) : Icons.event_note_rounded, color: color, size: 21),
             ),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -457,8 +465,10 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
     final monthLength = nextMonth.difference(firstDate).inDays;
     final selectedJalali = Jalali.fromDateTime(_selectedDate);
     final selectedDayEvents = _monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(_selectedDate)).toList();
-    final monthDue = _monthEvents.where((event) => event.kind == 'due' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
-    final monthPayments = _monthEvents.where((event) => event.kind == 'payment').fold<int>(0, (sum, event) => sum + event.amount);
+    final monthPayable = _monthEvents.where((event) => event.kind == 'due' && event.flow == 'payable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
+    final monthReceivable = _monthEvents.where((event) => event.kind == 'due' && event.flow == 'receivable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
+    final monthPayments = _monthEvents.where((event) => event.kind == 'payment' && event.flow == 'payable').fold<int>(0, (sum, event) => sum + event.amount);
+    final monthCollections = _monthEvents.where((event) => event.kind == 'payment' && event.flow == 'receivable').fold<int>(0, (sum, event) => sum + event.amount);
     final monthCount = _monthEvents.length;
 
     return Directionality(
@@ -486,10 +496,18 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
                 _visibleMonth = Jalali(today.year, today.month, 1);
               }), child: const Text('امروز', style: TextStyle(color: _calendarGold, fontSize: 10))),
             ]),
-            Row(children: [
-              _summaryCard('تعهد باز این ماه', _calendarCash(monthDue), Icons.account_balance_wallet_outlined, _calendarGold),
-              const SizedBox(width: 8),
-              _summaryCard('پرداخت‌های ماه', _calendarCash(monthPayments), Icons.payments_outlined, const Color(0xFF91D5A5)),
+            Column(children: [
+              Row(children: [
+                _summaryCard('پرداختنی این ماه', _calendarCash(monthPayable), Icons.outbox_rounded, _calendarGold),
+                const SizedBox(width: 8),
+                _summaryCard('دریافتنی این ماه', _calendarCash(monthReceivable), Icons.move_to_inbox_rounded, const Color(0xFF91D5A5)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                _summaryCard('پرداخت ثبت‌شده', _calendarCash(monthPayments), Icons.payments_outlined, _calendarGold),
+                const SizedBox(width: 8),
+                _summaryCard('دریافت ثبت‌شده', _calendarCash(monthCollections), Icons.savings_outlined, const Color(0xFF91D5A5)),
+              ]),
             ]),
             const SizedBox(height: 8),
             _glassCard(Row(children: [
