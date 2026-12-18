@@ -435,7 +435,6 @@ class _CometGlowPainter extends CustomPainter {
   final metric=path.computeMetrics().first;
   final point=metric.getTangentForOffset(metric.length*progress)?.position ?? Offset.zero;
   canvas.drawCircle(point,5.2,Paint()..color=color.withOpacity(.78)..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
-  canvas.drawCircle(point,2.4,Paint()..color=Colors.white);
  }
  @override bool shouldRepaint(covariant _CometGlowPainter old)=>old.progress!=progress||old.color!=color||old.radius!=radius||old.strokeWidth!=strokeWidth;
 }
@@ -680,7 +679,7 @@ class _AndroidBackExitGuardState extends State<_AndroidBackExitGuard> {
   final shouldExit = await showDialog<bool>(
    context: context,
    barrierDismissible: false,
-   builder: (dialogContext) => AlertDialog(
+   builder: (dialogContext) => CometGlowFrame(child:AlertDialog(
     title: const Text('خروج از برنامه'),
     content: const Text('آیا مطمئن هستید که می‌خواهید خارج شوید؟'),
     actions: [
@@ -693,7 +692,7 @@ class _AndroidBackExitGuardState extends State<_AndroidBackExitGuard> {
       child: const Text('بله'),
      ),
     ],
-   ),
+   )),
   );
   _exitDialogOpen = false;
   if (!mounted) return;
@@ -1150,7 +1149,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  }
  Future<void> _showMusicVolumeControl() async {
   var value=musicVolume;
-  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,
    title:const Row(children:[Icon(Icons.music_note,color:gold),SizedBox(width:8),Text('تنظیم صدای موسیقی')]),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -1159,7 +1158,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
     const Text('برای تغییر صدا، نشان موسیقی را چند لحظه نگه دار.',style:TextStyle(color:muted,fontSize:11)),
    ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))],
-  )));
+  ))));
   musicVolume=value;
   final prefs=await SharedPreferences.getInstance();
   await prefs.setDouble('sf_music_volume',value);
@@ -1231,7 +1230,7 @@ void _scheduleAutoSync(){
   await showDialog<void>(
    context: context,
    barrierDismissible: false,
-   builder: (dialogContext) => AlertDialog(
+   builder: (dialogContext) => CometGlowFrame(child:AlertDialog(
     backgroundColor: panel,
     title: const Text('تغییرات نسخه جدید'),
     content: SingleChildScrollView(
@@ -1377,7 +1376,7 @@ void _scheduleAutoSync(){
       child: const Text('متوجه شدم'),
      ),
     ],
-   ),
+   )),
   );
   await prefs.setString('sf_whats_new_seen_version', appReleaseVersion);
  }
@@ -1447,12 +1446,12 @@ void _scheduleAutoSync(){
  }
  Future<void> deleteItem(Map<String,dynamic> item) async {
   final id=item['id'].toString();
-  final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+  final confirmed=await showDialog<bool>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,
    title:const Text('حذف پرونده'),
    content:Text('«${item['title']}» از فهرست حذف شود؟ این حذف روی دستگاه‌های دیگر همگام می‌شود.'),
    actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))],
-  ));
+  )));
   if(confirmed!=true)return;
   setState((){deletedItemIds.add(id);items.removeWhere((x)=>x['id'].toString()==id);});
   await save();
@@ -1535,7 +1534,7 @@ void _scheduleAutoSync(){
         final cellCount = leadingEmptyDays + monthLength;
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: AlertDialog(
+          child: CometGlowFrame(child:AlertDialog(
             backgroundColor: panel,
             titlePadding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
             contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -1637,7 +1636,7 @@ void _scheduleAutoSync(){
                 child: const Text('امروز'),
               ),
             ],
-          ),
+          )),
         );
       },
     ),
@@ -1647,7 +1646,7 @@ void _scheduleAutoSync(){
  Future<void> notificationSettings() async {
   var enabled=remindersEnabled;
   var selected=TimeOfDay(hour:reminderHour,minute:reminderMinute);
-  await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+  await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,title:const Text('تنظیمات یادآوری'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('فعال‌سازی یادآوری سررسید'),subtitle:const Text('یک روز قبل از موعد پرداخت'),activeColor:gold,value:enabled,onChanged:(v)=>refresh(()=>enabled=v)),
@@ -1664,7 +1663,7 @@ void _scheduleAutoSync(){
     if(mounted)setState((){});
     if(dc.mounted)Navigator.pop(dc);
    },child:const Text('ذخیره تنظیمات'))]
-  )));
+  ))));
  }
 
  Future<void> backupData() async {
@@ -1797,7 +1796,7 @@ void _scheduleAutoSync(){
    if (!mounted) return;
    final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => CometGlowFrame(child:AlertDialog(
      backgroundColor: panel,
      title: const Text('تأیید بازیابی پشتیبان'),
      content: Text(
@@ -1816,7 +1815,7 @@ void _scheduleAutoSync(){
        child: const Text('جایگزینی و بازیابی'),
       ),
      ],
-    ),
+    )),
    );
    if (confirmed != true || !mounted) return;
 
@@ -1881,7 +1880,7 @@ void _scheduleAutoSync(){
  Future<void> backupRestoreMenu() async {
   await showDialog<void>(
    context: context,
-   builder: (dialogContext) => AlertDialog(
+   builder: (dialogContext) => CometGlowFrame(child:AlertDialog(
     backgroundColor: panel,
     title: const Text('پشتیبان‌گیری و بازیابی'),
     content: const Text(
@@ -1909,7 +1908,7 @@ void _scheduleAutoSync(){
       label: const Text('تهیه نسخه پشتیبان'),
      ),
     ],
-   ),
+   )),
   );
  }
 
@@ -1991,7 +1990,7 @@ void _scheduleAutoSync(){
   await showDialog(
     context: context,
     builder: (dc) => StatefulBuilder(
-      builder: (c, refresh) => AlertDialog(
+      builder: (c, refresh) => CometGlowFrame(child:AlertDialog(
         backgroundColor: panel,
         title: const Text('ثبت پرونده مادر جدید'),
         content: SingleChildScrollView(
@@ -2125,7 +2124,7 @@ void _scheduleAutoSync(){
                 : const Text('ثبت'),
           ),
         ],
-      ),
+      )),
     ),
   );
   name.dispose();
@@ -2138,7 +2137,7 @@ void _scheduleAutoSync(){
   final amount=TextEditingController(text:(x['amount'] as num).round().toString());
   var bank=x['bank']?.toString()??'بدون بانک',category=x['category']?.toString()??'شخصی';
   var due=DateTime.parse(x['due'].toString());
-  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,title:const Text('ویرایش فقط همین قسط / بدهی'),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     TextField(controller:name,decoration:const InputDecoration(labelText:'عنوان همین مورد')),
@@ -2156,7 +2155,7 @@ void _scheduleAutoSync(){
     x['title']=name.text.trim();x['amount']=a;x['bank']=bank;x['category']=category;x['due']=due.toIso8601String();
     await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
    },child:const Text('ذخیره فقط همین مورد'))]
-  )));
+  ))));
   name.dispose();amount.dispose();
  }
  Future<void> editCase(Map<String,dynamic> source) async {
@@ -2172,7 +2171,7 @@ void _scheduleAutoSync(){
   final count=TextEditingController(text:(isInstallment?ordered.length:1).toString());
   var bank=first['bank']?.toString()??'بدون بانک',category=first['category']?.toString()??'شخصی';
   var due=DateTime.parse(first['due'].toString()),busy=false;
-  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,title:Text('ویرایش کامل پرونده '+_caseTitle(first)),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان اصلی پرونده')),
@@ -2256,7 +2255,7 @@ void _scheduleAutoSync(){
      await save();if(mounted)setState((){});if(dc.mounted)Navigator.pop(dc);
     }catch(error){if(dc.mounted)refresh(()=>busy=false);if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('ویرایش پرونده انجام نشد: '+error.toString())));}
    },child:busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Text('اعمال تغییرات روی پرونده'))]
-  )));
+  ))));
   title.dispose();amount.dispose();count.dispose();
  }
  String _paymentCloudId(Map<String,dynamic> payment) {
@@ -2349,7 +2348,7 @@ void _scheduleAutoSync(){
   if(alreadyReversed)return;
   final confirmed=await showDialog<bool>(
    context:context,
-   builder:(dialogContext)=>AlertDialog(
+   builder:(dialogContext)=>CometGlowFrame(child:AlertDialog(
     backgroundColor:panel,
     title:const Text('تأیید لغو تراکنش'),
     content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟\nسایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
@@ -2357,7 +2356,7 @@ void _scheduleAutoSync(){
      TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('بازگشت')),
      FilledButton(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg),onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('لغو همین تراکنش')),
     ],
-   ),
+   )),
   );
   if(confirmed!=true||!mounted)return;
   Map<String,dynamic>? current;
@@ -2405,7 +2404,7 @@ void _scheduleAutoSync(){
    final ctrl=TextEditingController();
    final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
    final isInstallment=x['type']=='قسط';
-   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
     backgroundColor:panel,title:const Text('ثبت پرداخت'),
     content:Column(mainAxisSize:MainAxisSize.min,children:[
      Text(x['title'] as String),
@@ -2444,7 +2443,7 @@ void _scheduleAutoSync(){
       if(mounted&&extra>0){final allocated=extra-result.unallocatedAmount;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('پرداخت ثبت شد؛ ${cash(currentApplied)} برای قسط جاری و ${cash(allocated)} برای اقساط بعدی تخصیص یافت.${result.unallocatedAmount>0?' اعتبار باقی‌مانده: ${cash(result.unallocatedAmount)}':''}')));}
      },child:const Text('ثبت پرداخت')),
     ],
-   )));
+   ))));
    ctrl.dispose();
   }
 
@@ -2473,7 +2472,7 @@ void _scheduleAutoSync(){
    final title=TextEditingController(text:receivable?'طلب جدید':'بدهی جدید');
    final amount=TextEditingController();
    var submitting=false;
-   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+   await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
     backgroundColor:panel,
     title:Text(receivable?'ثبت پنجره طلب جدید':'ثبت پنجره بدهی جدید'),
     content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2514,7 +2513,7 @@ void _scheduleAutoSync(){
       }
      },child:submitting?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Text('ثبت پنجره')),
     ],
-   )));
+   ))));
    title.dispose();amount.dispose();
   }
 
@@ -2545,7 +2544,7 @@ Future<void> payForDebt(Map<String,dynamic> x) async {
   final ctrl=TextEditingController();
   final reasonCtrl=TextEditingController();
   final currentLeft=((x['amount'] as num).round()-(x['paid'] as num).round()).clamp(0,1<<60).toInt();
-  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+  await showDialog<void>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,
    title:Text(isReceivable?'ثبت دریافت طلب':'ثبت پرداخت بدهی'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -2661,12 +2660,12 @@ Future<void> payForDebt(Map<String,dynamic> x) async {
      }
     },child:Text(isReceivable?'ثبت دریافت':'ثبت پرداخت')),
    ],
-  )));
+  ))));
   ctrl.dispose();
   reasonCtrl.dispose();
  }
 
-Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='قسط').toList();if(installmentOpen.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک قسط باز ثبت کنید.')));return;}String id=installmentOpen.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت قسط'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:installmentOpen.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))])));}
+Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='قسط').toList();if(installmentOpen.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ابتدا یک قسط باز ثبت کنید.')));return;}String id=installmentOpen.first['id'] as String;await showDialog(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>CometGlowFrame(child:AlertDialog(backgroundColor:panel,title:const Text('ثبت پرداخت قسط'),content:DropdownButtonFormField<String>(isExpanded:true,value:id,items:installmentOpen.map((x)=>DropdownMenuItem(value:x['id'] as String,child:Text(x['title'] as String,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>refresh(()=>id=v??id)),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:(){final x=items.firstWhere((e)=>e['id']==id);Navigator.pop(dc);payFor(x);},child:const Text('ادامه'))]))));}
  Future<void> _openMakerWhatsApp() async {
   final uri=Uri.https('wa.me','/989398050961',{'text':'سلام، درباره برنامه Sadi Finance پیام می‌دهم.'});
   final opened=await launchUrl(uri,mode:LaunchMode.externalApplication);
@@ -2862,7 +2861,7 @@ Widget listing(String type){
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
-      builder: (context, refresh) => AlertDialog(
+      builder: (context, refresh) => CometGlowFrame(child:AlertDialog(
         backgroundColor: panel,
         title: Text('ترتیب بانک‌های ${type == 'قسط' ? 'اقساط' : 'بدهی‌ها'}'),
         content: SizedBox(
@@ -2908,7 +2907,7 @@ Widget listing(String type){
             child: const Text('ذخیره ترتیب'),
           ),
         ],
-      ),
+      )),
     ),
   );
  }
@@ -3078,11 +3077,11 @@ Widget listing(String type){
   if(action=='edit'){await editCase(first);return;}if(action=='details'){await showCaseDetails(first);return;}if(action=='reorder'){await _editBankOrder(type);return;}
   if(action=='rename'){
    final ctrl=TextEditingController(text:_caseTitle(first));
-   final nextName=await showDialog<String>(context:context,builder:(c)=>AlertDialog(backgroundColor:panel,title:const Text('تغییر عنوان پرونده'),content:TextField(controller:ctrl,decoration:const InputDecoration(labelText:'عنوان نمایشی جدید')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,ctrl.text.trim()),child:const Text('ذخیره'))]));
+   final nextName=await showDialog<String>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(backgroundColor:panel,title:const Text('تغییر عنوان پرونده'),content:TextField(controller:ctrl,decoration:const InputDecoration(labelText:'عنوان نمایشی جدید')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,ctrl.text.trim()),child:const Text('ذخیره'))])));
    if(nextName!=null&&nextName.isNotEmpty){for(final item in group){item['caseTitle']=nextName;item['bankTitle']=nextName;if(item['type']=='قسط'){final match=RegExp(r'قسط (\d+) از (\d+)').firstMatch(item['title'].toString());final suffix=match==null?'':' - قسط '+match.group(1)!+' از '+match.group(2)!;item['title']=nextName+suffix;}else{item['title']=nextName;}}await save();if(mounted)setState((){});}ctrl.dispose();return;
   }
   if(action=='delete'){
-   final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(backgroundColor:panel,title:const Text('حذف کامل پرونده'),content:Text('تمام اقساط یا بدهی‌های «'+_caseTitle(first)+'» حذف شوند؟'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('حذف کامل'))]));
+   final confirmed=await showDialog<bool>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(backgroundColor:panel,title:const Text('حذف کامل پرونده'),content:Text('تمام اقساط یا بدهی‌های «'+_caseTitle(first)+'» حذف شوند؟'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('حذف کامل'))])));
    if(confirmed==true){final ids=group.map((x)=>x['id'].toString()).toSet();deletedItemIds.addAll(ids);items.removeWhere((x)=>ids.contains(x['id'].toString()));await save();if(mounted)setState((){});}
   }
  }
@@ -3102,12 +3101,12 @@ Widget listing(String type){
  
  Future<void> _restoreArchivedDebtCase(Map<String,dynamic> item) async {
   final id=item['caseId'].toString();
-  final confirmed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+  final confirmed=await showDialog<bool>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,
    title:const Text('بازگردانی پرونده'),
    content:Text('پرونده «${_caseTitle(item)}» با همان شناسه و تاریخچه به فهرست فعال بدهی‌ها بازگردد؟'),
    actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('بازگردانی'))],
-  ));
+  )));
   if(confirmed!=true)return;
   setState((){archivedDebtCaseIds.remove(id);restoredDebtCaseIds.add(id);deletedDebtCaseIds.remove(id);});
   await save();
@@ -3154,17 +3153,17 @@ Widget listing(String type){
 
  Future<void> _deleteArchivedDebtCase(Map<String,dynamic> item) async {
   final id=item['caseId'].toString();
-  final first=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+  final first=await showDialog<bool>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,title:const Text('خروج پرونده از آرشیو'),
    content:Text('پرونده «${_caseTitle(item)}» از آرشیو خارج شود؟ گزارش تاریخی و سوابق مالی باقی می‌مانند.'),
    actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('ادامه'))],
-  ));
+  )));
   if(first!=true)return;
-  final second=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+  final second=await showDialog<bool>(context:context,builder:(c)=>CometGlowFrame(child:AlertDialog(
    backgroundColor:panel,title:const Text('تأیید نهایی و غیرقابل‌بازگشت'),
    content:const Text('پس از تأیید، پرونده از آرشیو و فهرست‌های عملیاتی پنهان می‌شود و فقط گزارش تاریخیِ فقط‌خواندنی باقی می‌ماند. ادامه می‌دهید؟'),
    actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('بازگشت')),FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.redAccent),onPressed:()=>Navigator.pop(c,true),child:const Text('تأیید نهایی'))],
-  ));
+  )));
   if(second!=true)return;
   setState((){deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);});
   await save();
@@ -3658,7 +3657,7 @@ Future<void> showBankSummary(String bank, String type) async {
   final left = bankItems.fold<int>(0, (s,x) => s + ((x['amount'] as num).round() - (x['paid'] as num).round()).clamp(0,1<<60));
   await showDialog<void>(
    context: context,
-   builder: (dc) => AlertDialog(
+   builder: (dc) => CometGlowFrame(child:AlertDialog(
     backgroundColor: panel,
     title: Text('خلاصه پرونده $bank'),
     content: SizedBox(
@@ -3696,7 +3695,7 @@ Future<void> showBankSummary(String bank, String type) async {
      ),
     ),
     actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('بستن'))],
-   ),
+   )),
   );
  }
 
