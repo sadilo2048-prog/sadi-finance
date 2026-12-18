@@ -58,6 +58,21 @@ void main() {
       );
     });
 
+
+    test('keeps receivable due dates separate from payable items', () {
+      final items = <Map<String, dynamic>>[
+        {'id': 'credit-1', 'title': 'طلب از مشتری', 'type': 'بدهی', 'direction': 'receivable', 'amount': 500, 'paid': 100, 'due': '2026-12-22'},
+      ];
+      final history = <Map<String, dynamic>>[
+        {'id': 'credit-1', 'amount': 100, 'date': '2026-12-12', 'direction': 'receivable', 'event_type': 'collection'},
+      ];
+
+      final events = buildFinancialCalendarEvents(items: items, history: history, now: today);
+
+      expect(events.where((event) => event.kind == 'due').single.flow, 'receivable');
+      expect(events.where((event) => event.kind == 'payment').single.flow, 'receivable');
+    });
+
     test('ignores reversed payments and payments for inactive items', () {
       final items = <Map<String, dynamic>>[
         {'id': 'active', 'title': 'بدهی', 'amount': 100, 'paid': 0, 'due': '2026-12-22'},
