@@ -20,3 +20,13 @@ String legacyFinanceItemType(Object? rawType) {
       throw ArgumentError.value(rawType, 'type', 'نوع پرونده برای همگام‌سازی معتبر نیست.');
   }
 }
+
+/// Restricts deletion propagation to IDs already known in the debt ledger.
+/// Installment tombstones in the shared legacy item list can never delete a
+/// debt entry, even if an ID is accidentally reused across domains.
+Set<String> debtLedgerDeletedEntryIds(
+  Set<String> deletedItemIds,
+  Iterable<String> knownDebtEntryIds,
+) {
+  return deletedItemIds.intersection(knownDebtEntryIds.toSet());
+}
