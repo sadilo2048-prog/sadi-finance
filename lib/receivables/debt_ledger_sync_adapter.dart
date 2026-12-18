@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../finance_sync_classification.dart';
 
 /// Mirrors only debt/receivable data into the independent ledger tables.
 /// Installments and the legacy finance tables are intentionally out of scope.
@@ -55,7 +56,7 @@ class DebtLedgerSyncAdapter {
       }
     }
     final debtItems = items.where((item) =>
-      (item['type'] == 'بدهی' || item['type'] == 'طلب') &&
+      isDebtLedgerItemType(item['type']) &&
       !deletedItemIds.contains(item['id']?.toString() ?? '')
     ).toList(growable: false);
 
