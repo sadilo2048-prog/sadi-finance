@@ -31,6 +31,7 @@ import 'finance_case_risk.dart';
 import 'due_urgency_color.dart';
 import 'diagnostics.dart';
 import 'payment_allocation.dart';
+import 'finance_sync_classification.dart';
 import 'receivables/debt_ledger_sync_adapter.dart';
 import 'receivables/debt_net_position.dart';
 
@@ -40,6 +41,7 @@ const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
 const sadiFinanceSyncTask = 'sadiFinanceCloudSync';
+const sadiFinanceBackgroundSyncEnabled = false;
 const sadiFinanceSyncUniqueName = 'sadi-finance-cloud-sync';
 
 void _ensureParentCaseIds(List<Map<String, dynamic>> sourceItems) {
@@ -106,7 +108,7 @@ void sadiFinanceBackgroundDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
-    if (task != sadiFinanceSyncTask) return true;
+    if (task != sadiFinanceSyncTask || !sadiFinanceBackgroundSyncEnabled) return true;
     try {
       return await _runBackgroundCloudSync();
     } catch (_) {
@@ -230,7 +232,7 @@ Future<bool> _runBackgroundCloudSync() async {
       'user_id': userId,
       'client_id': x['id'].toString(),
       'title': x['title'].toString(),
-      'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+      'item_type': legacyFinanceItemType(x['type']),
       'amount': (x['amount'] as num).round(),
       'paid': (x['paid'] as num).round(),
       'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
@@ -359,6 +361,11 @@ Future<void> main() async {
   }
   await NotificationService.initialize();
   await Workmanager().initialize(sadiFinanceBackgroundDispatcher);
+  // Cancel any one-off background sync queued by an older build. Financial
+  // synchronization is foreground-only by design.
+  try {
+    await Workmanager().cancelByUniqueName(sadiFinanceSyncUniqueName);
+  } catch (_) {}
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
@@ -863,7 +870,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    if (activeItems.isNotEmpty) {
     final rows = activeItems.map((x) => <String, dynamic>{
      'user_id': userId, 'client_id': x['id'].toString(),
-     'title': x['title'].toString(), 'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+     'title': x['title'].toString(), 'item_type': legacyFinanceItemType(x['type']),
      'amount': (x['amount'] as num).round(), 'paid': (x['paid'] as num).round(),
      'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
      'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
@@ -929,7 +936,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    if (appliedRemoteReversal && activeItems.isNotEmpty) {
     final reconciledRows = activeItems.map((x) => <String, dynamic>{
      'user_id': userId, 'client_id': x['id'].toString(),
-     'title': x['title'].toString(), 'item_type': x['type'] == 'قسط' ? 'قسط' : 'بدهی',
+     'title': x['title'].toString(), 'item_type': legacyFinanceItemType(x['type']),
      'amount': (x['amount'] as num).round(), 'paid': (x['paid'] as num).round(),
      'due_at': DateTime.parse(x['due'].toString()).toUtc().toIso8601String(),
      'category': (x['category'] ?? 'شخصی').toString(), 'bank': (x['bank'] ?? 'بدون بانک').toString(),
@@ -1002,39 +1009,35 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
    items = mergedItems.values.toList();
   _ensureParentCaseIds(items);
    history = mergedPayments.values.toList()..sort((a,b) => DateTime.parse(b['date'].toString()).compareTo(DateTime.parse(a['date'].toString())));
-   // The independent ledger is synchronized only during an explicit/manual sync.
-   // It receives debt records only; installment data and legacy tables are untouched.
-   if(showMessage){
-    lastDebtLedgerSync=await DebtLedgerSyncAdapter(client).sync(
-     items:items,
-     history:history,
-     deletedItemIds:deletedItemIds,
-     archivedCaseIds:archivedDebtCaseIds,
-     restoredCaseIds:restoredDebtCaseIds,
-     deletedCaseIds:deletedDebtCaseIds,
-    );
-    final localDebtCases={for(final item in _casesForType('بدهی')) item['caseId'].toString():item};
-    for(final remoteCase in lastDebtLedgerSync!.remoteCaseStates){
-     final id=(remoteCase['client_id']??'').toString();
-     if(id.isEmpty)continue;
-     if(remoteCase['deleted_at']!=null){
-      deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);
-     }else if(remoteCase['status']=='archived'){
-      archivedDebtCaseIds.add(id);restoredDebtCaseIds.remove(id);
-     }else{
-      archivedDebtCaseIds.remove(id);
-      final local=localDebtCases[id];
-      if(local!=null&&_isDebtCaseSettled(local))restoredDebtCaseIds.add(id);
-      else restoredDebtCaseIds.remove(id);
-     }
+   // Data synchronization must never depend on whether a success message is shown.
+   // The adapter accepts debt/receivable records only; installments are explicitly excluded.
+   lastDebtLedgerSync=await DebtLedgerSyncAdapter(client).sync(
+    items:items,
+    history:history,
+    deletedItemIds:deletedItemIds,
+    archivedCaseIds:archivedDebtCaseIds,
+    restoredCaseIds:restoredDebtCaseIds,
+    deletedCaseIds:deletedDebtCaseIds,
+   );
+   final localDebtCases={for(final item in _casesForType('بدهی')) item['caseId'].toString():item};
+   for(final remoteCase in lastDebtLedgerSync!.remoteCaseStates){
+    final id=(remoteCase['client_id']??'').toString();
+    if(id.isEmpty)continue;
+    if(remoteCase['deleted_at']!=null){
+     deletedDebtCaseIds.add(id);archivedDebtCaseIds.remove(id);restoredDebtCaseIds.remove(id);
+    }else if(remoteCase['status']=='archived'){
+     archivedDebtCaseIds.add(id);restoredDebtCaseIds.remove(id);
+    }else{
+     archivedDebtCaseIds.remove(id);
+     final local=localDebtCases[id];
+     if(local!=null&&_isDebtCaseSettled(local))restoredDebtCaseIds.add(id);
+     else restoredDebtCaseIds.remove(id);
     }
    }
    final prefs = await SharedPreferences.getInstance();
-   if(showMessage){
-    await prefs.setStringList('sf_archived_debt_case_ids',archivedDebtCaseIds.toList());
-    await prefs.setStringList('sf_restored_debt_case_ids',restoredDebtCaseIds.toList());
-    await prefs.setStringList('sf_deleted_debt_case_ids',deletedDebtCaseIds.toList());
-   }
+   await prefs.setStringList('sf_archived_debt_case_ids',archivedDebtCaseIds.toList());
+   await prefs.setStringList('sf_restored_debt_case_ids',restoredDebtCaseIds.toList());
+   await prefs.setStringList('sf_deleted_debt_case_ids',deletedDebtCaseIds.toList());
    await prefs.setString('sf_items', jsonEncode(items));
    await prefs.setString('sf_history', jsonEncode(history));
    await prefs.setStringList('sf_deleted_item_ids',deletedItemIds.toList());
@@ -1070,7 +1073,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(state==AppLifecycleState.paused && _cloudChangesPending){
    _autoSyncTimer?.cancel();
    _autoSyncTimer=null;
-   unawaited(scheduleSadiFinanceBackgroundSync());
+   // Background uploads are intentionally disabled; pending changes wait for
+   // the next foreground sync to keep debt and installment flows consistent.
   }
   if(state==AppLifecycleState.resumed){
    if(musicEnabled)unawaited(_musicPlayer.resume());
@@ -1206,22 +1210,11 @@ void _scheduleAutoSync(){
   _cloudChangesPending=true;
   _restartAutoSyncTimer();
  }
- // Restart the idle countdown after every touch anywhere in the app.
+ // Financial synchronization is manual-only. Keep any stale idle timer cancelled.
+ // Local changes remain queued until the user explicitly taps the cloud sync action.
  void _restartAutoSyncTimer(){
-  if(!_cloudChangesPending || signedInUser==null || syncBusy)return;
-  _autoSyncTimer?.cancel();
-  _autoSyncTimer=Timer(const Duration(minutes:2),(){unawaited(_runPendingAutoSync());});
- }
- Future<void> _runPendingAutoSync() async {
-  if(!_cloudChangesPending || signedInUser==null)return;
   _autoSyncTimer?.cancel();
   _autoSyncTimer=null;
-  try { await syncCloud(); }
-  catch(error){
-   if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content:Text('اطلاعات روی گوشی ذخیره شد؛ همگام‌سازی بعداً دوباره انجام می‌شود: $error'),
-    duration:const Duration(seconds:6)));
-  }
  }
  Future<void> _showWhatsNewIfNeeded() async {
   final prefs = await SharedPreferences.getInstance();
@@ -1440,9 +1433,7 @@ void _scheduleAutoSync(){
   await _showWhatsNewIfNeeded();
   await _showMakerHintIfNeeded();
   await _showThirdOverdueRiskIfNeeded();
-  if(_cloudChangesPending && signedInUser!=null){
-   unawaited(scheduleSadiFinanceBackgroundSync());
-  }
+  // Pending financial changes are synchronized in the foreground only.
  }
  Future<void> deleteItem(Map<String,dynamic> item) async {
   final id=item['id'].toString();
