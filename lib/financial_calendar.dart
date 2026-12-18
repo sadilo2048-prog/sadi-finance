@@ -371,6 +371,10 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
     final leadingDays = (firstDate.weekday + 1) % 7;
     final cellCount = leadingDays + monthLength;
     final today = _calendarDay(DateTime.now());
+    final eventsByDay = <DateTime, List<FinancialCalendarEvent>>{};
+    for (final event in monthEvents) {
+      eventsByDay.putIfAbsent(_calendarDay(event.date), () => <FinancialCalendarEvent>[]).add(event);
+    }
 
     return _glassCard(Column(children: [
       Row(children: _weekDays.map((day) => Expanded(child: Center(
@@ -393,11 +397,10 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
           final date = Jalali(_visibleMonth.year, _visibleMonth.month, day).toDateTime();
           final selected = _calendarDay(date) == _calendarDay(_selectedDate);
           final isToday = _calendarDay(date) == today;
-          final dayEvents = monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(date)).toList();
+          final dayEvents = eventsByDay[_calendarDay(date)] ?? const <FinancialCalendarEvent>[];
           final hasOverdue = dayEvents.any((event) => event.status == 'overdue');
           final hasPaid = dayEvents.any((event) => event.status == 'paid');
           final hasOpen = dayEvents.any((event) => event.status == 'open');
-          final markerColor = hasOverdue ? const Color(0xFFFF7777) : hasOpen ? _calendarGold : const Color(0xFF91D5A5);
           return Padding(
             padding: const EdgeInsets.all(2),
             child: Material(
