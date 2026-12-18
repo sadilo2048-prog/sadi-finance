@@ -2191,12 +2191,12 @@ void _scheduleAutoSync(){
    ])),
    actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(dc),child:const Text('انصراف')),
     if(!isInstallment)TextButton.icon(onPressed:busy?null:()async{
-     final confirmed=await showDialog<bool>(context:c,builder:(confirmContext)=>AlertDialog(
+     final confirmed=await showDialog<bool>(context:c,builder:(confirmContext)=>CometGlowFrame(child:AlertDialog(
       backgroundColor:panel,
       title:const Text('ارسال مجدد به آرشیو'),
       content:const Text('پرونده از فهرست فعال خارج و در آرشیو قرار می‌گیرد. سوابق مالی حفظ می‌شود. ادامه می‌دهید؟'),
       actions:[TextButton(onPressed:()=>Navigator.pop(confirmContext,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(confirmContext,true),child:const Text('ارسال به آرشیو'))],
-     ));
+     )));
      if(confirmed==true){
       final editedAmount=parseFaInt(amount.text);
       final caseItems=_caseItems(caseId);
@@ -2313,7 +2313,7 @@ void _scheduleAutoSync(){
    context:context,
    backgroundColor:panel,
    isScrollControlled:true,
-   builder:(sheetContext)=>SafeArea(child:Padding(
+   builder:(sheetContext)=>CometGlowFrame(child:SafeArea(child:Padding(
     padding:const EdgeInsets.fromLTRB(12,12,12,18),
     child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('انتخاب تراکنش برای لغو',style:TextStyle(color:gold,fontSize:16,fontWeight:FontWeight.bold)),
@@ -2339,7 +2339,7 @@ void _scheduleAutoSync(){
      )),
      TextButton(onPressed:()=>Navigator.pop(sheetContext),child:const Text('انصراف')),
     ]),
-   )),
+   ))),
   );
   if(selected==null||!mounted)return;
   final amount=(selected['amount'] as num).round();
@@ -2518,10 +2518,10 @@ void _scheduleAutoSync(){
   }
 
     Future<void> _showNewDebtWindowMenu(Map<String,dynamic> parent) async {
-   final choice=await showModalBottomSheet<bool>(context:context,backgroundColor:panel,builder:(c)=>SafeArea(child:Wrap(children:[
+   final choice=await showModalBottomSheet<bool>(context:context,backgroundColor:panel,builder:(c)=>CometGlowFrame(child:SafeArea(child:Wrap(children:[
     ListTile(leading:const Icon(Icons.north_east,color:Colors.redAccent),title:const Text('ثبت بدهی جدید'),onTap:()=>Navigator.pop(c,false)),
     ListTile(leading:const Icon(Icons.south_west,color:Colors.lightGreenAccent),title:const Text('ثبت طلب جدید'),onTap:()=>Navigator.pop(c,true)),
-   ])));
+   ]))));
    if(choice!=null)await _addDebtWindow(parent,receivable:choice);
   }
   Future<void> _payDebtFromParent(Map<String,dynamic> parent,{required bool receivable}) async {
@@ -2530,11 +2530,11 @@ void _scheduleAutoSync(){
    if(candidates.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(receivable?'طلب بازی برای دریافت وجود ندارد.':'بدهی بازی برای پرداخت وجود ندارد.')));return;}
    Map<String,dynamic>? target=candidates.first;
    if(candidates.length>1){
-    target=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:panel,isScrollControlled:true,builder:(c)=>SafeArea(child:ListView(padding:const EdgeInsets.all(14),shrinkWrap:true,children:[
+    target=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:panel,isScrollControlled:true,builder:(c)=>CometGlowFrame(child:SafeArea(child:ListView(padding:const EdgeInsets.all(14),shrinkWrap:true,children:[
      Text(receivable?'انتخاب طلب برای دریافت':'انتخاب بدهی برای پرداخت',style:const TextStyle(color:gold,fontWeight:FontWeight.w900,fontSize:15)),
      const SizedBox(height:8),
      ...candidates.map((item){final left=((item['amount'] as num)-(item['paid'] as num)).round();return ListTile(leading:Icon(receivable?Icons.south_west:Icons.north_east,color:receivable?Colors.lightGreenAccent:Colors.redAccent),title:Text(item['title'].toString()),subtitle:Text('مانده: ${cash(left)}'),onTap:()=>Navigator.pop(c,Map<String,dynamic>.from(item)));}),
-    ])));
+    ]))));
    }
    if(target!=null&&mounted)await payForDebt(target);
   }
@@ -2679,7 +2679,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
  Future<void> showAboutMaker() async {
   await showModalBottomSheet<void>(
    context:context,backgroundColor:Colors.transparent,isScrollControlled:true,
-   builder:(sheetContext)=>SafeArea(child:Container(
+   builder:(sheetContext)=>CometGlowFrame(child:SafeArea(child:Container(
     padding:const EdgeInsets.fromLTRB(22,12,22,26),
     decoration:BoxDecoration(color:panel,borderRadius:const BorderRadius.vertical(top:Radius.circular(28)),border:Border.all(color:gold.withOpacity(.28)),
      boxShadow:[BoxShadow(color:Colors.black.withOpacity(.35),blurRadius:28,offset:const Offset(0,-8))]),
@@ -2707,7 +2707,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
      const SizedBox(height:14),
      Text('نسخه ${fa(appReleaseVersion)}',style:const TextStyle(color:muted,fontSize:10)),
     ]),
-   )),
+   ))),
   );
  }
   List<ThirdOverdueRisk> get thirdOverdueRisks { _ensureCaseIds(); return calculateThirdOverdueRisks(items:items,today:DateTime.now()); }
@@ -2980,11 +2980,11 @@ Widget listing(String type){
   final choice=await showModalBottomSheet<String>(
    context:context,
    backgroundColor:panel,
-   builder:(sheet)=>SafeArea(child:Wrap(children:[
+   builder:(sheet)=>CometGlowFrame(child:SafeArea(child:Wrap(children:[
     const Padding(padding:EdgeInsets.fromLTRB(18,16,18,8),child:Text('اشتراک‌گذاری پرونده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15))),
     ListTile(leading:const Icon(Icons.text_snippet_outlined,color:gold),title:const Text('ارسال به‌صورت متن'),subtitle:const Text('ارسال از طریق برنامه‌های سازگار گوشی'),onTap:()=>Navigator.pop(sheet,'text')),
     ListTile(leading:const Icon(Icons.picture_as_pdf_outlined,color:gold),title:const Text('ارسال به‌صورت PDF'),subtitle:const Text('گزارش فارسی و راست‌چین پرونده و سوابق'),onTap:()=>Navigator.pop(sheet,'pdf')),
-   ])),
+   ]))),
   );
   if(choice==null)return;
   try{
@@ -3067,13 +3067,13 @@ Widget listing(String type){
  }
  Future<void> _showBankTabMenu(String caseId,String type) async {
   final group=_caseItems(caseId);if(group.isEmpty)return;final first=group.first;
-  final action=await showModalBottomSheet<String>(context:context,backgroundColor:panel,builder:(c)=>SafeArea(child:Wrap(children:[
+  final action=await showModalBottomSheet<String>(context:context,backgroundColor:panel,builder:(c)=>CometGlowFrame(child:SafeArea(child:Wrap(children:[
    ListTile(leading:const Icon(Icons.edit,color:gold),title:const Text('ویرایش کامل پرونده مادر'),onTap:()=>Navigator.pop(c,'edit')),
    ListTile(leading:const Icon(Icons.drive_file_rename_outline,color:gold),title:const Text('تغییر عنوان پرونده'),onTap:()=>Navigator.pop(c,'rename')),
    ListTile(leading:const Icon(Icons.analytics_outlined,color:gold),title:const Text('مشاهده جزئیات و نمودارها'),onTap:()=>Navigator.pop(c,'details')),
    ListTile(leading:const Icon(Icons.swap_vert,color:gold),title:const Text('تغییر ترتیب بانک‌ها'),onTap:()=>Navigator.pop(c,'reorder')),
    ListTile(leading:const Icon(Icons.delete_forever,color:Colors.redAccent),title:const Text('حذف کامل این پرونده'),onTap:()=>Navigator.pop(c,'delete'))
-  ])));
+  ]))));
   if(action=='edit'){await editCase(first);return;}if(action=='details'){await showCaseDetails(first);return;}if(action=='reorder'){await _editBankOrder(type);return;}
   if(action=='rename'){
    final ctrl=TextEditingController(text:_caseTitle(first));
