@@ -181,6 +181,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
   String _bankFilter = '*';
   String _caseFilter = '*';
   String _statusFilter = 'all';
+  late List<FinancialCalendarEvent> _events;
 
   @override
   void initState() {
@@ -188,10 +189,18 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
     _selectedDate = _calendarDay(DateTime.now());
     final today = Jalali.fromDateTime(_selectedDate);
     _visibleMonth = Jalali(today.year, today.month, 1);
+    _events = buildFinancialCalendarEvents(items: widget.items, history: widget.history);
   }
 
-  List<FinancialCalendarEvent> get _allEvents =>
-      buildFinancialCalendarEvents(items: widget.items, history: widget.history);
+  @override
+  void didUpdateWidget(covariant FinancialCalendarPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items) || !identical(oldWidget.history, widget.history)) {
+      _events = buildFinancialCalendarEvents(items: widget.items, history: widget.history);
+    }
+  }
+
+  List<FinancialCalendarEvent> get _allEvents => _events;
 
   List<FinancialCalendarEvent> get _monthEvents => _allEvents.where((event) {
     final date = Jalali.fromDateTime(event.date);
@@ -355,7 +364,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
     );
   }
 
-  Widget _buildMonthGrid() {
+  Widget _buildMonthGrid(List<FinancialCalendarEvent> monthEvents) {
     final firstDate = _visibleMonth.toDateTime();
     final nextMonth = _visibleMonth.addMonths(1).toDateTime();
     final monthLength = nextMonth.difference(firstDate).inDays;
@@ -384,7 +393,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
           final date = Jalali(_visibleMonth.year, _visibleMonth.month, day).toDateTime();
           final selected = _calendarDay(date) == _calendarDay(_selectedDate);
           final isToday = _calendarDay(date) == today;
-          final dayEvents = _monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(date)).toList();
+          final dayEvents = monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(date)).toList();
           final hasOverdue = dayEvents.any((event) => event.status == 'overdue');
           final hasPaid = dayEvents.any((event) => event.status == 'paid');
           final hasOpen = dayEvents.any((event) => event.status == 'open');
@@ -464,12 +473,13 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
     final nextMonth = _visibleMonth.addMonths(1).toDateTime();
     final monthLength = nextMonth.difference(firstDate).inDays;
     final selectedJalali = Jalali.fromDateTime(_selectedDate);
-    final selectedDayEvents = _monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(_selectedDate)).toList();
-    final monthPayable = _monthEvents.where((event) => event.kind == 'due' && event.flow == 'payable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
-    final monthReceivable = _monthEvents.where((event) => event.kind == 'due' && event.flow == 'receivable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
-    final monthPayments = _monthEvents.where((event) => event.kind == 'payment' && event.flow == 'payable').fold<int>(0, (sum, event) => sum + event.amount);
-    final monthCollections = _monthEvents.where((event) => event.kind == 'payment' && event.flow == 'receivable').fold<int>(0, (sum, event) => sum + event.amount);
-    final monthCount = _monthEvents.length;
+    final monthEvents = _monthEvents;
+    final selectedDayEvents = monthEvents.where((event) => _calendarDay(event.date) == _calendarDay(_selectedDate)).toList();
+    final monthPayable = monthEvents.where((event) => event.kind == 'due' && event.flow == 'payable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
+    final monthReceivable = monthEvents.where((event) => event.kind == 'due' && event.flow == 'receivable' && event.status != 'paid').fold<int>(0, (sum, event) => sum + event.remaining);
+    final monthPayments = monthEvents.where((event) => event.kind == 'payment' && event.flow == 'payable').fold<int>(0, (sum, event) => sum + event.amount);
+    final monthCollections = monthEvents.where((event) => event.kind == 'payment' && event.flow == 'receivable').fold<int>(0, (sum, event) => sum + event.amount);
+    final monthCount = monthEvents.length;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -518,7 +528,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
             const SizedBox(height: 12),
             _buildFilters(),
             const SizedBox(height: 12),
-            _buildMonthGrid(),
+            _buildMonthGrid(monthEvents),
             const SizedBox(height: 14),
             Row(children: [
               Expanded(child: Text('رویدادهای ' + _calendarFa(selectedJalali.day.toString()) + ' ' + _monthNames[selectedJalali.month - 1], style: const TextStyle(color: _calendarGold, fontSize: 13, fontWeight: FontWeight.w900))),
