@@ -433,7 +433,7 @@ class _CometGlowPainter extends CustomPainter {
   canvas.drawRRect(rr,Paint()..style=PaintingStyle.stroke..strokeWidth=strokeWidth+2..shader=shader..maskFilter=const MaskFilter.blur(BlurStyle.normal,3.2));
   canvas.drawRRect(rr,Paint()..style=PaintingStyle.stroke..strokeWidth=strokeWidth..shader=shader);
   final metric=path.computeMetrics().first;
-  final point=metric.getTangentForOffset(metric.length*progress).position;
+  final point=metric.getTangentForOffset(metric.length*progress)?.position ?? Offset.zero;
   canvas.drawCircle(point,5.2,Paint()..color=color.withOpacity(.78)..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
   canvas.drawCircle(point,2.4,Paint()..color=Colors.white);
  }
@@ -600,7 +600,7 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
     actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
    ),
   ),
-  home: const Directionality(
+  home: Directionality(
    textDirection: TextDirection.rtl,
    child: _AndroidBackExitGuard(child: FinanceHome(cometAnimation:_cometController)),
   ),
@@ -2813,7 +2813,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
    ),
   )),
  );
- return Directionality(textDirection:TextDirection.rtl,child:ListView return Directionality(textDirection:TextDirection.rtl,child:ListView(physics:const BouncingScrollPhysics(parent:AlwaysScrollableScrollPhysics()),padding:const EdgeInsets.fromLTRB(16,13,16,34),children:[
+ return Directionality(textDirection:TextDirection.rtl,child:ListView(physics:const BouncingScrollPhysics(parent:AlwaysScrollableScrollPhysics()),padding:const EdgeInsets.fromLTRB(16,13,16,34),children:[
  Row(children:[Container(width:46,height:46,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.7)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:16)]),child:const Icon(Icons.account_balance_wallet_rounded,color:Color(0xFF17130B),size:24)),const SizedBox(width:11),Expanded(child:InkWell(onTap:showAboutMaker,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('SADI FINANCE',style:TextStyle(color:Color(0xFFF0D49A),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:2)),Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]))),IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),IconButton(onPressed:notificationSettings,icon:const Icon(Icons.notifications_none_rounded,color:gold)),if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
  Padding(padding:const EdgeInsets.fromLTRB(2,5,2,14),child:Row(children:[const Icon(Icons.calendar_today_rounded,color:muted,size:12),const SizedBox(width:7),Text(jdate(now),style:const TextStyle(color:muted,fontSize:10)),const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:gold.withOpacity(.09),borderRadius:BorderRadius.circular(30),border:Border.all(color:gold.withOpacity(.2))),child:const Row(children:[Icon(Icons.auto_awesome,color:gold,size:12),SizedBox(width:5),Text('مرکز فرمان مالی',style:TextStyle(color:gold,fontSize:9,fontWeight:FontWeight.w800))]))])),
  glass(Stack(children:[Positioned(left:-35,top:-55,child:Container(width:175,height:175,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[gold.withOpacity(.18),gold.withOpacity(0)])))),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:8,height:8,decoration:const BoxDecoration(color:Color(0xFF8FD4A6),shape:BoxShape.circle)),const SizedBox(width:7),const Text('تصویر کلی وضعیت مالی',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w700)),const Spacer(),const Icon(Icons.insights_rounded,color:gold,size:19)]),const SizedBox(height:15),const Text('مانده کل تعهدات',style:TextStyle(color:Colors.white60,fontSize:11)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(cash(metrics.remainingBalance),style:const TextStyle(color:Color(0xFFF3D99F),fontSize:31,fontWeight:FontWeight.w900))),const SizedBox(height:5),const Text('مبلغی که هنوز باید پرداخت شود',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:17),ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(children:[Container(height:9,color:Colors.white.withOpacity(.1)),FractionallySizedBox(widthFactor:ratio,child:Container(height:9,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFFFFE6A8),gold,Color(0xFF8B642D)]))))])),const SizedBox(height:8),Row(children:[Text('تسویه‌شده '+fa((ratio*100).round().toString())+'٪',style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:10,fontWeight:FontWeight.w800)),const Spacer(),Text('از '+cash(total),style:const TextStyle(color:Colors.white54,fontSize:9))]),const SizedBox(height:16),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('پرداخت‌شده',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(cash(metrics.paidTotal),style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('اقساط باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openInstallments.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('بدهی باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openDebts.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))]))])])]),padding:const EdgeInsets.fromLTRB(18,18,18,17),radius:26,tint:const Color(0xFF29251D),onTap:()=>setState(()=>tab=3)),
@@ -3383,7 +3383,33 @@ Future<void> _showDebtAuditReport({Map<String,dynamic>? parent}) async {
  const SizedBox(height:10),const Text('این گزارش تحلیلی و فقط‌خواندنی است.',style:TextStyle(color:muted,fontSize:10))
  ]))));
 }
-Widget _auditMetricTile(String label,int value,IconData icon,Color color,{bool money=false})=>CometGlowFrame(color:color,radius:14,child:Container(padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:color.withOpacity(.25))),child:Row(children:[Icon(icon,color:color,size:20),const SizedBox(width:8),Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:muted,fontSize:9),maxLines:1,overflow:TextOverflow.ellipsis),const SizedBox(height:4),Text(money?cash(value):fa(value.toString()),style:TextStyle(color:color,fontSize:12,fontWeight:FontWeight.w900),maxLines:1,overflow:TextOverflow.ellipsis)])))));
+Widget _auditMetricTile(String label,int value,IconData icon,Color color,{bool money=false}) {
+ return CometGlowFrame(
+  color:color,
+  radius:14,
+  child:Container(
+   padding:const EdgeInsets.all(10),
+   decoration:BoxDecoration(
+    color:panel,
+    borderRadius:BorderRadius.circular(14),
+    border:Border.all(color:color.withOpacity(.25)),
+   ),
+   child:Row(children:[
+    Icon(icon,color:color,size:20),
+    const SizedBox(width:8),
+    Expanded(child:Column(
+     mainAxisAlignment:MainAxisAlignment.center,
+     crossAxisAlignment:CrossAxisAlignment.start,
+     children:[
+      Text(label,style:const TextStyle(color:muted,fontSize:9),maxLines:1,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:4),
+      Text(money?cash(value):fa(value.toString()),style:TextStyle(color:color,fontSize:12,fontWeight:FontWeight.w900),maxLines:1,overflow:TextOverflow.ellipsis),
+     ],
+    )),
+   ]),
+  ),
+ );
+}
 Widget _globalDebtAuditCard(){
  final debt=_totalOpenParentDebt,receivable=_totalOpenParentReceivable,net=_totalNetParentAudit,color=_netBalanceColor(net);
  return SizedBox(height:72,width:double.infinity,child:CometGlowFrame(animation:widget.cometAnimation,color:_netPositionGlowColor(net),radius:16,child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(16),child:InkWell(onTap:()=>_showDebtAuditReport(),borderRadius:BorderRadius.circular(16),child:Container(width:double.infinity,height:72,padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color(0xFF302719),Color(0xFF17130D),Color(0xFF111111)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.65))),child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
@@ -3394,16 +3420,89 @@ Widget _globalDebtAuditCard(){
 Widget _parentBalanceMini(String label,int value,Color color)=>Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Column(children:[Text(label,style:const TextStyle(color:muted,fontSize:9)),const SizedBox(height:4),Text(cash(value),style:TextStyle(color:color,fontSize:12,fontWeight:FontWeight.w900))]));
 Widget _parentActionButton({required IconData icon,required String label,required String hint,required Color color,required VoidCallback onTap})=>CometGlowFrame(animation:widget.cometAnimation,color:color,radius:17,child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(17),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(17),child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:13),decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.23),const Color(0xFF151515)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:color.withOpacity(.85),width:1.2),boxShadow:[BoxShadow(color:color.withOpacity(.13),blurRadius:13)]),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:color.withOpacity(.18),shape:BoxShape.circle,border:Border.all(color:color.withOpacity(.65))),child:Icon(icon,color:color,size:25)),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900)),const SizedBox(height:3),Text(hint,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:8))]))])))));
 Widget _parentFilterChip(String label,bool selected,VoidCallback onTap)=>ChoiceChip(label:Text(label,style:TextStyle(fontSize:10,color:selected?bg:Colors.white70,fontWeight:FontWeight.w700)),selected:selected,onSelected:(_)=>onTap(),selectedColor:gold,backgroundColor:panel,side:BorderSide(color:selected?gold:Colors.white24),visualDensity:VisualDensity.compact);
-Widget _parentDebtWindowCard(Map<String,dynamic> item){
- final total=(item['amount'] as num).round(),paid=(item['paid'] as num).round(),left=(total-paid).clamp(0,1<<60).toInt(),receivable=_isReceivableItem(item),done=left==0;
- final color=done?const Color(0xFF66B5FF):receivable?Colors.lightGreenAccent:Colors.redAccent,events=_debtWindowTransactions(item),created=DateTime.tryParse(item['createdAt']?.toString()??item['due']?.toString()??'')??DateTime.now();
- return CometGlowFrame(animation:widget.cometAnimation,color:color,radius:17,child:Container(margin:const EdgeInsets.only(bottom:9),decoration:BoxDecoration(color:const Color(0xFF1B1B1B),borderRadius:BorderRadius.circular(17),border:Border.all(color:color.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.24),blurRadius:9,offset:const Offset(0,3))]),child:Material(color:Colors.transparent,borderRadius:BorderRadius.circular(17),child:InkWell(onTap:()=>showCaseDetails(item),borderRadius:BorderRadius.circular(17),child:Padding(padding:const EdgeInsets.all(13),child:Column(children:[Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(12)),child:Icon(receivable?Icons.south_west_rounded:Icons.north_east_rounded,color:color,size:21)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(item['title']?.toString()??'پرونده مالی',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),Text('${receivable?'طلب':'بدهی'} • ${jdate(created)}',style:const TextStyle(color:muted,fontSize:9))])),Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:color.withOpacity(.35))),child:Text(done?'تسویه‌شده':paid>0?'پرداخت جزئی':'باز',style:TextStyle(color:color,fontSize:9,fontWeight:FontWeight.w800)))]),const SizedBox(height:10),Row(children:[Expanded(child:Text('مانده ${receivable?'طلب':'بدهی'}',style:const TextStyle(color:muted,fontSize:10))),Text(cash(left),style:TextStyle(color:color,fontSize:14,fontWeight:FontWeight.w900))]),const SizedBox(height:7),ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total<=0?0:(paid/total).clamp(0.0,1.0),minHeight:6,color:color,backgroundColor:Colors.white10)),const SizedBox(height:7),Row(children:[Text('مبلغ اولیه: ${cash(total)}',style:const TextStyle(color:muted,fontSize:9)),const Spacer(),Text('${fa(events.length.toString())} تراکنش',style:const TextStyle(color:muted,fontSize:9)),const Icon(Icons.chevron_left,color:muted,size:17)])])))));
+Widget _parentDebtWindowCard(Map<String,dynamic> item) {
+ final total=(item['amount'] as num).round();
+ final paid=(item['paid'] as num).round();
+ final left=(total-paid).clamp(0,1<<60).toInt();
+ final receivable=_isReceivableItem(item);
+ final done=left==0;
+ final color=done?const Color(0xFF66B5FF):receivable?Colors.lightGreenAccent:Colors.redAccent;
+ final events=_debtWindowTransactions(item);
+ final created=DateTime.tryParse(item['createdAt']?.toString()??item['due']?.toString()??'')??DateTime.now();
+ return CometGlowFrame(
+  animation:widget.cometAnimation,color:color,radius:17,
+  child:Container(
+   margin:const EdgeInsets.only(bottom:9),
+   decoration:BoxDecoration(
+    color:const Color(0xFF1B1B1B),
+    borderRadius:BorderRadius.circular(17),
+    border:Border.all(color:color.withOpacity(.35)),
+    boxShadow:[BoxShadow(color:Colors.black.withOpacity(.24),blurRadius:9,offset:const Offset(0,3))],
+   ),
+   child:Material(
+    color:Colors.transparent,
+    borderRadius:BorderRadius.circular(17),
+    child:InkWell(
+     onTap:()=>showCaseDetails(item),
+     borderRadius:BorderRadius.circular(17),
+     child:Padding(
+      padding:const EdgeInsets.all(13),
+      child:Column(children:[
+       Row(children:[
+        Container(width:38,height:38,decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(12)),child:Icon(receivable?Icons.south_west_rounded:Icons.north_east_rounded,color:color,size:21)),
+        const SizedBox(width:9),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text(item['title']?.toString()??'پرونده مالی',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
+         Text('${receivable?'طلب':'بدهی'} • ${jdate(created)}',style:const TextStyle(color:muted,fontSize:9)),
+        ])),
+        Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:color.withOpacity(.35))),child:Text(done?'تسویه‌شده':paid>0?'پرداخت جزئی':'باز',style:TextStyle(color:color,fontSize:9,fontWeight:FontWeight.w800))),
+       ]),
+       const SizedBox(height:10),
+       Row(children:[
+        Expanded(child:Text('مانده ${receivable?'طلب':'بدهی'}',style:const TextStyle(color:muted,fontSize:10))),
+        Text(cash(left),style:TextStyle(color:color,fontSize:14,fontWeight:FontWeight.w900)),
+       ]),
+       const SizedBox(height:7),
+       ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:total<=0?0:(paid/total).clamp(0.0,1.0),minHeight:6,color:color,backgroundColor:Colors.white10)),
+       const SizedBox(height:7),
+       Row(children:[
+        Text('مبلغ اولیه: ${cash(total)}',style:const TextStyle(color:muted,fontSize:9)),
+        const Spacer(),
+        Text('${fa(events.length.toString())} تراکنش',style:const TextStyle(color:muted,fontSize:9)),
+        const Icon(Icons.chevron_left,color:muted,size:17),
+       ]),
+      ]),
+     ),
+    ),
+   ),
+  ),
  );
 }
-Widget _parentActivityTile(Map<String,dynamic> event){
- final date=DateTime.tryParse(event['date']?.toString()??'')??DateTime.now(),reversed=event['reversed_at']!=null,title=event['title']?.toString()??'فعالیت مالی',isCollection=event['direction']=='receivable'||title.contains('دریافت'),color=reversed?muted:isCollection?Colors.lightGreenAccent:Colors.redAccent,amount=(event['amount'] as num?)?.round()??0;
+Widget _parentActivityTile(Map<String,dynamic> event) {
+ final date=DateTime.tryParse(event['date']?.toString()??'')??DateTime.now();
+ final reversed=event['reversed_at']!=null;
+ final title=event['title']?.toString()??'فعالیت مالی';
+ final isCollection=event['direction']=='receivable'||title.contains('دریافت');
+ final color=reversed?muted:isCollection?Colors.lightGreenAccent:Colors.redAccent;
+ final amount=(event['amount'] as num?)?.round()??0;
  final time=event['time']?.toString()??'${fa(date.hour.toString().padLeft(2,'0'))}:${fa(date.minute.toString().padLeft(2,'0'))}:${fa(date.second.toString().padLeft(2,'0'))}';
- return CometGlowFrame(animation:widget.cometAnimation,color:color,radius:13,child:Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.symmetric(horizontal:11,vertical:10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.18))),child:Row(children:[Icon(reversed?Icons.history_rounded:isCollection?Icons.south_west_rounded:Icons.north_east_rounded,color:color,size:20),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700)),Text('${jdate(date)} • ${time}',style:const TextStyle(color:muted,fontSize:9)),if((event['reason']?.toString()??'').trim().isNotEmpty)Text('بابت: ${event['reason']}',style:const TextStyle(color:muted,fontSize:9))])),Text(reversed?'لغو':cash(amount),style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900))]));
+ return CometGlowFrame(
+  animation:widget.cometAnimation,color:color,radius:13,
+  child:Container(
+   margin:const EdgeInsets.only(bottom:7),
+   padding:const EdgeInsets.symmetric(horizontal:11,vertical:10),
+   decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:color.withOpacity(.18))),
+   child:Row(children:[
+    Icon(reversed?Icons.history_rounded:isCollection?Icons.south_west_rounded:Icons.north_east_rounded,color:color,size:20),
+    const SizedBox(width:9),
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(title,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700)),
+     Text('${jdate(date)} • ${time}',style:const TextStyle(color:muted,fontSize:9)),
+     if((event['reason']?.toString()??'').trim().isNotEmpty) Text('بابت: ${event['reason']}',style:const TextStyle(color:muted,fontSize:9)),
+    ])),
+    Text(reversed?'لغو':cash(amount),style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900)),
+   ]),
+  ),
  );
 }
 Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
@@ -3422,9 +3521,56 @@ Widget bankDebtRailTab(Map<String,dynamic> item,bool selected){
   return marks[bank]??(bank.length>2?bank.substring(0,2):bank);
  }
  Widget bankRailTab(Map<String,dynamic> item,bool selected) {
-  final bank=item['bank']?.toString()??'بدون بانک',caseId=item['caseId'].toString();
-  final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length,color=bankColor(bank);
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),child:InkWell(borderRadius:BorderRadius.circular(17),onTap:()=>setState(()=>selectedInstallmentBank=caseId),onLongPress:()=>_showBankTabMenu(caseId,'قسط'),child:CometGlowFrame(animation:widget.cometAnimation,color:selected?gold:color,radius:17,child:AnimatedContainer(duration:const Duration(milliseconds:190),curve:Curves.easeOutCubic,padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:selected?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:selected?gold.withOpacity(.95):color.withOpacity(.28),width:selected?1.5:1),boxShadow:[BoxShadow(color:selected?gold.withOpacity(.22):Colors.black.withOpacity(.45),blurRadius:selected?13:7,offset:Offset(0,selected?4:3))]),child:Column(mainAxisSize:MainAxisSize.min,children:[Container(width:43,height:43,decoration:BoxDecoration(gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.28)]),borderRadius:BorderRadius.circular(14),border:Border.all(color:Colors.white.withOpacity(.18)),boxShadow:[BoxShadow(color:color.withOpacity(.20),blurRadius:8,offset:const Offset(0,3))]),child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43))),const SizedBox(height:7),Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.bold:FontWeight.w500,color:selected?gold:Colors.white70,height:1.2)),const SizedBox(height:6),Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),decoration:BoxDecoration(color:count>0?gold.withOpacity(.16):Colors.white10,borderRadius:BorderRadius.circular(20)),child:Text(fa(count.toString()),style:TextStyle(fontSize:10,color:count>0?gold:muted,fontWeight:FontWeight.bold))),IconButton(tooltip:'اشتراک‌گذاری پرونده',visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:24,height:24),onPressed:()=>_shareCase(item),icon:const Icon(Icons.share_rounded,color:gold,size:15))]))));
+  final bank=item['bank']?.toString()??'بدون بانک';
+  final caseId=item['caseId'].toString();
+  final count=_caseItems(caseId).where((x)=>(x['amount'] as num)>(x['paid'] as num)).length;
+  final color=bankColor(bank);
+  return Padding(
+   padding:const EdgeInsets.symmetric(horizontal:5,vertical:5),
+   child:InkWell(
+    borderRadius:BorderRadius.circular(17),
+    onTap:()=>setState(()=>selectedInstallmentBank=caseId),
+    onLongPress:()=>_showBankTabMenu(caseId,'قسط'),
+    child:CometGlowFrame(
+     animation:widget.cometAnimation,color:selected?gold:color,radius:17,
+     child:AnimatedContainer(
+      duration:const Duration(milliseconds:190),
+      curve:Curves.easeOutCubic,
+      padding:const EdgeInsets.symmetric(horizontal:4,vertical:10),
+      decoration:BoxDecoration(
+       gradient:LinearGradient(
+        begin:Alignment.topLeft,end:Alignment.bottomRight,
+        colors:selected?[const Color(0xFF5A4724),const Color(0xFF292116)]:[const Color(0xFF292929),const Color(0xFF171717)],
+       ),
+       borderRadius:BorderRadius.circular(17),
+       border:Border.all(color:selected?gold.withOpacity(.95):color.withOpacity(.28),width:selected?1.5:1),
+       boxShadow:[BoxShadow(color:selected?gold.withOpacity(.22):Colors.black.withOpacity(.45),blurRadius:selected?13:7,offset:Offset(0,selected?4:3))],
+      ),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+       Container(
+        width:43,height:43,
+        decoration:BoxDecoration(
+         gradient:LinearGradient(colors:[color.withOpacity(.85),color.withOpacity(.28)]),
+         borderRadius:BorderRadius.circular(14),
+         border:Border.all(color:Colors.white.withOpacity(.18)),
+         boxShadow:[BoxShadow(color:color.withOpacity(.20),blurRadius:8,offset:const Offset(0,3))],
+        ),
+        child:Center(child:caseBankLogo(bank,_caseTitle(item),size:43)),
+       ),
+       const SizedBox(height:7),
+       Text(_caseTitle(item),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.bold:FontWeight.w500,color:selected?gold:Colors.white70,height:1.2)),
+       const SizedBox(height:6),
+       Container(
+        padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),
+        decoration:BoxDecoration(color:count>0?gold.withOpacity(.16):Colors.white10,borderRadius:BorderRadius.circular(20)),
+        child:Text(fa(count.toString()),style:TextStyle(fontSize:10,color:count>0?gold:muted,fontWeight:FontWeight.bold)),
+       ),
+       IconButton(tooltip:'اشتراک‌گذاری پرونده',visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:24,height:24),onPressed:()=>_shareCase(item),icon:const Icon(Icons.share_rounded,color:gold,size:15)),
+      ]),
+     ),
+    ),
+   ),
+  );
  }
  Widget bankMetric(String label,int value) => Expanded(child:CometGlowFrame(animation:widget.cometAnimation,color:gold,radius:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:10),decoration:BoxDecoration(color:Colors.black.withOpacity(.20),borderRadius:BorderRadius.circular(12)),child:Column(children:[Text(label,style:const TextStyle(color:Colors.white60,fontSize:10),textAlign:TextAlign.center),const SizedBox(height:5),Text(cash(value),style:const TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.bold),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis)]))));
  Widget bankInstallmentListing(){
