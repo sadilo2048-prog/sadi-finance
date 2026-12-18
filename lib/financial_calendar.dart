@@ -224,7 +224,7 @@ class _FinancialCalendarPageState extends State<FinancialCalendarPage> {
       final next = _visibleMonth.addMonths(1).toDateTime();
       final length = next.difference(start).inDays;
       final selectedJalali = Jalali.fromDateTime(_selectedDate);
-      final day = selectedJalali.day.clamp(1, length);
+      final day = selectedJalali.day.clamp(1, length).toInt();
       _selectedDate = Jalali(_visibleMonth.year, _visibleMonth.month, day).toDateTime();
     });
   }
