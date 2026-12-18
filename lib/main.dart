@@ -41,6 +41,7 @@ const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
 const sadiFinanceSyncTask = 'sadiFinanceCloudSync';
+const sadiFinanceBackgroundSyncEnabled = false;
 const sadiFinanceSyncUniqueName = 'sadi-finance-cloud-sync';
 
 void _ensureParentCaseIds(List<Map<String, dynamic>> sourceItems) {
@@ -107,7 +108,7 @@ void sadiFinanceBackgroundDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
-    if (task != sadiFinanceSyncTask) return true;
+    if (task != sadiFinanceSyncTask || !sadiFinanceBackgroundSyncEnabled) return true;
     try {
       return await _runBackgroundCloudSync();
     } catch (_) {
