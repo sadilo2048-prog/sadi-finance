@@ -1210,11 +1210,11 @@ void _scheduleAutoSync(){
   _cloudChangesPending=true;
   _restartAutoSyncTimer();
  }
- // Restart the idle countdown after every touch anywhere in the app.
+ // Financial synchronization is manual-only. Keep any stale idle timer cancelled.
+ // Local changes remain queued until the user explicitly taps the cloud sync action.
  void _restartAutoSyncTimer(){
-  if(!_cloudChangesPending || signedInUser==null || syncBusy)return;
   _autoSyncTimer?.cancel();
-  _autoSyncTimer=Timer(const Duration(minutes:2),(){unawaited(_runPendingAutoSync());});
+  _autoSyncTimer=null;
  }
  Future<void> _runPendingAutoSync() async {
   if(!_cloudChangesPending || signedInUser==null)return;
