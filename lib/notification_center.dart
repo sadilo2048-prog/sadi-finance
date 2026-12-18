@@ -147,11 +147,6 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
     await prefs.setStringList('sf_notification_hidden_ids', _hiddenIds.toList());
   }
 
-  Future<void> _markRead(_FinanceNotice notice) async {
-    setState(() => _readIds.add(notice.id));
-    await _saveIds();
-  }
-
   Future<void> _hide(_FinanceNotice notice) async {
     setState(() => _hiddenIds.add(notice.id));
     await _saveIds();
