@@ -29,6 +29,7 @@ import 'finance_section.dart';
 import 'music_control_position.dart';
 import 'finance_case_risk.dart';
 import 'due_urgency_color.dart';
+import 'financial_calendar.dart';
 import 'diagnostics.dart';
 import 'payment_allocation.dart';
 import 'receivables/debt_ledger_sync_adapter.dart';
@@ -362,7 +363,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.4.15+36';
+const appReleaseVersion = '0.4.16+38';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -1643,6 +1644,16 @@ void _scheduleAutoSync(){
   );
  }
 
+ Future<void> openFinancialCalendar() async {
+  await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+   builder:(_)=>FinancialCalendarPage(
+    items:List<Map<String,dynamic>>.from(items.map((item)=>Map<String,dynamic>.from(item))),
+    history:List<Map<String,dynamic>>.from(history.map((entry)=>Map<String,dynamic>.from(entry))),
+    onOpenItem:(item)=>showCaseDetails(item),
+   ),
+  ));
+ }
+
  Future<void> openAppSettings() async {
   await Navigator.of(context).push<void>(MaterialPageRoute<void>(
    builder:(pageContext){
@@ -1686,6 +1697,7 @@ void _scheduleAutoSync(){
       padding:const EdgeInsets.fromLTRB(16,16,16,30),
       children:[
        sadiPageHeader('مرکز تنظیمات','تنظیمات برنامه به‌صورت مرحله‌ای در این بخش توسعه پیدا می‌کند.'),
+       settingTile(icon:Icons.calendar_month_rounded,title:'تقویم مالی شمسی',subtitle:'مشاهده سررسید اقساط، بدهی‌ها و پرداخت‌ها به تفکیک روز و ماه.',onTap:()=>openFinancialCalendar()),
        settingTile(icon:Icons.palette_outlined,title:'شخصی‌سازی ظاهر و تم‌ها',subtitle:'انتخاب تم‌های جدید و تنظیم رنگ‌ها در مرحله بعدی توسعه فعال می‌شود. تم فعلی مشکی و طلایی بدون تغییر باقی می‌ماند.',status:'مرحله بعد'),
        settingTile(icon:Icons.notifications_active_outlined,title:'یادآوری سررسیدها',subtitle:'فعال‌سازی اعلان‌ها و تعیین ساعت یادآوری پرداخت‌ها.',onTap:()=>notificationSettings()),
        settingTile(icon:Icons.cloud_sync_outlined,title:'پشتیبان‌گیری و همگام‌سازی',subtitle:'دسترسی به گزینه‌های پشتیبان‌گیری و مدیریت اتصال ابری.',onTap:()=>backupRestoreMenu()),
@@ -2868,7 +2880,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
   )),
  );
  return Directionality(textDirection:TextDirection.rtl,child:ListView(physics:const BouncingScrollPhysics(parent:AlwaysScrollableScrollPhysics()),padding:const EdgeInsets.fromLTRB(16,13,16,34),children:[
- Row(children:[Container(width:46,height:46,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.7)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:16)]),child:const Icon(Icons.account_balance_wallet_rounded,color:Color(0xFF17130B),size:24)),const SizedBox(width:11),Expanded(child:InkWell(onTap:showAboutMaker,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('SADI FINANCE',style:TextStyle(color:Color(0xFFF0D49A),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:2)),Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]))),IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),IconButton(onPressed:notificationSettings,icon:const Icon(Icons.notifications_none_rounded,color:gold)),IconButton(tooltip:'تنظیمات برنامه',onPressed:openAppSettings,icon:const Icon(Icons.settings_rounded,color:gold)),if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
+ Row(children:[Container(width:46,height:46,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFE7C77F),Color(0xFF71501F),Color(0xFF282016)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.7)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:16)]),child:const Icon(Icons.account_balance_wallet_rounded,color:Color(0xFF17130B),size:24)),const SizedBox(width:11),Expanded(child:InkWell(onTap:showAboutMaker,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('SADI FINANCE',style:TextStyle(color:Color(0xFFF0D49A),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:2)),Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))]))),IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),IconButton(onPressed:notificationSettings,icon:const Icon(Icons.notifications_none_rounded,color:gold)),IconButton(tooltip:'تقویم مالی',onPressed:openFinancialCalendar,icon:const Icon(Icons.calendar_month_rounded,color:gold)),IconButton(tooltip:'تنظیمات برنامه',onPressed:openAppSettings,icon:const Icon(Icons.settings_rounded,color:gold)),if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold))]),
  Padding(padding:const EdgeInsets.fromLTRB(2,5,2,14),child:Row(children:[const Icon(Icons.calendar_today_rounded,color:muted,size:12),const SizedBox(width:7),Text(jdate(now),style:const TextStyle(color:muted,fontSize:10)),const Spacer(),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:gold.withOpacity(.09),borderRadius:BorderRadius.circular(30),border:Border.all(color:gold.withOpacity(.2))),child:const Row(children:[Icon(Icons.auto_awesome,color:gold,size:12),SizedBox(width:5),Text('مرکز فرمان مالی',style:TextStyle(color:gold,fontSize:9,fontWeight:FontWeight.w800))]))])),
  glass(Stack(children:[Positioned(left:-35,top:-55,child:Container(width:175,height:175,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[gold.withOpacity(.18),gold.withOpacity(0)])))),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:8,height:8,decoration:const BoxDecoration(color:Color(0xFF8FD4A6),shape:BoxShape.circle)),const SizedBox(width:7),const Text('تصویر کلی وضعیت مالی',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w700)),const Spacer(),const Icon(Icons.insights_rounded,color:gold,size:19)]),const SizedBox(height:15),const Text('مانده کل تعهدات',style:TextStyle(color:Colors.white60,fontSize:11)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(cash(metrics.remainingBalance),style:const TextStyle(color:Color(0xFFF3D99F),fontSize:31,fontWeight:FontWeight.w900))),const SizedBox(height:5),const Text('مبلغی که هنوز باید پرداخت شود',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:17),ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(children:[Container(height:9,color:Colors.white.withOpacity(.1)),FractionallySizedBox(widthFactor:ratio,child:Container(height:9,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFFFFE6A8),gold,Color(0xFF8B642D)]))))])),const SizedBox(height:8),Row(children:[Text('تسویه‌شده '+fa((ratio*100).round().toString())+'٪',style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:10,fontWeight:FontWeight.w800)),const Spacer(),Text('از '+cash(total),style:const TextStyle(color:Colors.white54,fontSize:9))]),const SizedBox(height:16),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('پرداخت‌شده',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(cash(metrics.paidTotal),style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('اقساط باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openInstallments.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('بدهی باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openDebts.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))]))])])]),padding:const EdgeInsets.fromLTRB(18,18,18,17),radius:26,tint:const Color(0xFF29251D),onTap:()=>setState(()=>tab=3)),
  const SizedBox(height:12),
