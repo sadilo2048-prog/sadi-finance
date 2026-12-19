@@ -35,6 +35,7 @@ import 'diagnostics.dart';
 import 'payment_allocation.dart';
 import 'receivables/debt_ledger_sync_adapter.dart';
 import 'receivables/debt_net_position.dart';
+import 'debt_transaction_actions.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -3100,6 +3101,86 @@ Widget listing(String type){
   }
  }
 
+ Future<void> _editDebtTransaction(
+  Map<String,dynamic> item,
+  Map<String,dynamic> payment,
+ ) async {
+  if(!isSimpleDebtTransaction(payment))return;
+  final controller=TextEditingController(text:(payment['amount'] as num).round().toString());
+  final nextAmount=await showDialog<int>(
+   context:context,
+   builder:(dialogContext)=>CometGlowFrame(child:AlertDialog(
+    backgroundColor:panel,
+    title:const Text('ویرایش پرداخت / دریافت'),
+    content:TextField(
+     controller:controller,
+     keyboardType:TextInputType.number,
+     inputFormatters:[ThousandsSeparatorInputFormatter()],
+     decoration:const InputDecoration(labelText:'مبلغ تراکنش (تومان)'),
+    ),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('انصراف')),
+     FilledButton(onPressed:()=>Navigator.pop(dialogContext,parseFaInt(controller.text)),child:const Text('ذخیره تغییرات')),
+    ],
+   )),
+  );
+  controller.dispose();
+  if(nextAmount==null||!mounted)return;
+  payment['cloud_id']??=_paymentCloudId(payment);
+  final changed=editSimpleDebtTransaction(
+   item:item,
+   payment:payment,
+   newAmount:nextAmount,
+   newDate:DateTime.parse(payment['date'].toString()),
+  );
+  if(!changed){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ جدید از مانده قابل ثبت بیشتر است یا این تراکنش قابل ویرایش نیست.')));
+   return;
+  }
+  await save();
+  if(!mounted)return;
+  setState((){});
+  Navigator.of(context).pop();
+  await showCaseDetails(item);
+ }
+
+ Future<void> _reverseDebtTransaction(
+  Map<String,dynamic> item,
+  Map<String,dynamic> payment,
+ ) async {
+  if(!isSimpleDebtTransaction(payment))return;
+  final amount=(payment['amount'] as num).round();
+  final isReceivable=_isReceivableItem(item);
+  final confirmed=await showDialog<bool>(
+   context:context,
+   builder:(dialogContext)=>CometGlowFrame(child:AlertDialog(
+    backgroundColor:panel,
+    title:const Text('بازگشت تراکنش'),
+    content:Text('تراکنش ${isReceivable?'دریافت':'پرداخت'} ${cash(amount)} به حالت برگشت ثبت شود؟ مبلغ به مانده ${isReceivable?'طلب':'بدهی'} برمی‌گردد و سابقه تراکنش حذف نمی‌شود.'),
+    actions:[
+     TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('انصراف')),
+     FilledButton(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg),onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('تأیید بازگشت')),
+    ],
+   )),
+  );
+  if(confirmed!=true||!mounted)return;
+  payment['cloud_id']??=_paymentCloudId(payment);
+  final changed=reverseSimpleDebtTransaction(
+   item:item,
+   payment:payment,
+   reversedAt:DateTime.now(),
+  );
+  if(!changed){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مانده پرونده با این تراکنش هم‌خوانی ندارد؛ بازگشت انجام نشد.')));
+   return;
+  }
+  await save();
+  if(!mounted)return;
+  setState((){});
+  Navigator.of(context).pop();
+  await showCaseDetails(item);
+ }
+
  Future<void> showCaseDetails(Map<String,dynamic> source) async {
   final group=_caseItems(source['caseId'].toString());if(group.isEmpty)return;
   final ids=group.map((x)=>x['id'].toString()).toSet();
@@ -3117,7 +3198,7 @@ Widget listing(String type){
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(_caseTitle(source),maxLines:1,overflow:TextOverflow.ellipsis),actions:[IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(source),icon:const Icon(Icons.share_rounded,color:gold)),IconButton(tooltip:'ویرایش کامل پرونده',onPressed:(){Navigator.pop(routeContext);editCase(source);},icon:const Icon(Icons.edit_note,color:gold))]),
    body:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:thirdOverdueRisks.isEmpty?0:39),child:ListView(padding:const EdgeInsets.all(16),children:[
-    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))]))])),
+    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('بابت: '+((source['reason']?.toString().trim().isNotEmpty??false)?source['reason'].toString():'ثبت نشده'),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:10,height:1.5))]))])),
     const SizedBox(height:12),
     if(isInstallment)Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)])
     else Row(children:[bankMetric('مانده بدهی',left),const SizedBox(width:8),bankMetric('مانده طلب',receivableLeft)]),
@@ -3130,7 +3211,7 @@ Widget listing(String type){
     ...group.asMap().entries.map((entry){final i=entry.key,x=entry.value;final due=DateTime.parse(x['due'].toString()),a=(x['amount'] as num).round(),p=(x['paid'] as num).round(),receivable=_isReceivableItem(x);return CometGlowFrame(child:Card(color:panel,child:ListTile(onTap:(){Navigator.pop(routeContext);editItem(x);},leading:CircleAvatar(backgroundColor:gold.withOpacity(.14),child:Text(fa((i+1).toString()),style:const TextStyle(color:gold))),title:Text(x['title'].toString()),subtitle:Text((receivable?'طلب':'بدهی')+' • سررسید: '+jdate(due)+' • پرداخت/دریافت: '+cash(p)),trailing:Text((receivable?'مانده طلب: ':'مانده: ')+cash(a-p),style:const TextStyle(color:gold,fontSize:11)))));}),
     const SizedBox(height:18),const Text('نمودار پرداخت‌ها و سوابق تراکنش',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
     if(payments.isEmpty)empty('هنوز پرداختی برای این پرونده ثبت نشده است.'),
-    ...payments.map((h){final a=(h['amount'] as num).round(),reversed=h['reversed_at']!=null,ratio=total==0||reversed?0.0:(a/total).clamp(0.0,1.0);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(reversed?'لغوشده':cash(a),style:TextStyle(color:reversed?muted:gold,fontSize:11))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:reversed?muted:gold,backgroundColor:Colors.white10)),Text(_paymentHistoryDescription(h),style:const TextStyle(color:muted,fontSize:10))]));})
+    ...payments.map((h){final a=(h['amount'] as num).round(),reversed=h['reversed_at']!=null,ratio=total==0||reversed?0.0:(a/total).clamp(0.0,1.0);final transactionItem=group.firstWhere((item)=>item['id']?.toString()==h['id']?.toString(),orElse:()=>source);final canManage=!isInstallment&&isSimpleDebtTransaction(h);return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(h['title']?.toString()??'پرداخت',style:const TextStyle(fontSize:12))),Text(reversed?'لغوشده':cash(a),style:TextStyle(color:reversed?muted:gold,fontSize:11)),if(canManage)PopupMenuButton<String>(tooltip:'مدیریت تراکنش',onSelected:(action){if(action=='edit')_editDebtTransaction(transactionItem,h);if(action=='reverse')_reverseDebtTransaction(transactionItem,h);},itemBuilder:(menuContext)=>const [PopupMenuItem(value:'edit',child:Text('ویرایش تراکنش')),PopupMenuItem(value:'reverse',child:Text('بازگشت تراکنش'))],icon:const Icon(Icons.more_vert,color:muted,size:18))]),const SizedBox(height:4),ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:ratio,minHeight:7,color:reversed?muted:gold,backgroundColor:Colors.white10)),Text(_paymentHistoryDescription(h),style:const TextStyle(color:muted,fontSize:10))]));})
    ]))),_thirdOverdueRiskBanner()])
   )));
  }
