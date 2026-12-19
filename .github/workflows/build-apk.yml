@@ -59,7 +59,7 @@ jobs:
               --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
               --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
               --dart-define=SADI_DIAGNOSTICS=true \
-              --dart-define=APP_VERSION=0.5.0+39; then
+              --dart-define=APP_VERSION=0.5.1+40; then
               exit 0
             fi
             if [ "$attempt" -lt 4 ]; then
