@@ -2478,6 +2478,8 @@ void _scheduleAutoSync(){
     for(final row in allocations){final title=(row['title']??'قسط بعدی').toString();final amount=(row['amount'] as num?)?.round()??0;final before=(row['remaining_before'] as num?)?.round();final total=(row['installment_amount'] as num?)?.round();final paidAfter=(row['paid_after'] as num?)?.round();final after=total==null||paidAfter==null?null:(total-paidAfter).clamp(0,1<<60).toInt();labels.add('$title: ${cash(amount)} کسر شد؛ مانده قبل: ${before==null?'—':cash(before)}؛ مانده بعد: ${after==null?'—':cash(after)}');}
    }
    if(unallocated>0)labels.add('اعتبار تخصیص‌نیافته: ${cash(unallocated)}');
+   final reason=(payment['reason']?.toString()??'').trim();
+   if(reason.isNotEmpty)labels.add('بابت: $reason');
    return labels.join(' | ');
   }
   Future<void> payFor(Map<String,dynamic> x) async {
@@ -3103,7 +3105,9 @@ Widget listing(String type){
 
  Future<void> _editDebtTransaction(
   Map<String,dynamic> item,
-  Map<String,dynamic> payment,
+  Map<String,dynamic> payment, {
+  bool fromCaseDetails = true,
+ }
  ) async {
   if(!isSimpleDebtTransaction(payment))return;
   final controller=TextEditingController(text:(payment['amount'] as num).round().toString());
@@ -3140,13 +3144,17 @@ Widget listing(String type){
   await save();
   if(!mounted)return;
   setState((){});
-  Navigator.of(context).pop();
-  await showCaseDetails(item);
+  if(fromCaseDetails){
+   Navigator.of(context).pop();
+   await showCaseDetails(item);
+  }
  }
 
  Future<void> _reverseDebtTransaction(
   Map<String,dynamic> item,
-  Map<String,dynamic> payment,
+  Map<String,dynamic> payment, {
+  bool fromCaseDetails = true,
+ }
  ) async {
   if(!isSimpleDebtTransaction(payment))return;
   final amount=(payment['amount'] as num).round();
@@ -3177,8 +3185,10 @@ Widget listing(String type){
   await save();
   if(!mounted)return;
   setState((){});
-  Navigator.of(context).pop();
-  await showCaseDetails(item);
+  if(fromCaseDetails){
+   Navigator.of(context).pop();
+   await showCaseDetails(item);
+  }
  }
 
  Future<void> showCaseDetails(Map<String,dynamic> source) async {
@@ -3194,11 +3204,12 @@ Widget listing(String type){
   final receivablePaid=receivableGroup.fold<int>(0,(sum,x)=>sum+(x['paid'] as num).round());
   final receivableLeft=(receivableTotal-receivablePaid).clamp(0,1<<60);
   final bank=source['bank']?.toString()??'بدون بانک';
+  final caseReason=group.map((item)=>(item['reason']?.toString()??'').trim()).firstWhere((value)=>value.isNotEmpty,orElse:()=> '');
   await Navigator.push(context,MaterialPageRoute(builder:(routeContext)=>Scaffold(
    backgroundColor:bg,
    appBar:AppBar(backgroundColor:panel,title:Text(_caseTitle(source),maxLines:1,overflow:TextOverflow.ellipsis),actions:[IconButton(tooltip:'اشتراک‌گذاری پرونده',onPressed:()=>_shareCase(source),icon:const Icon(Icons.share_rounded,color:gold)),IconButton(tooltip:'ویرایش کامل پرونده',onPressed:(){Navigator.pop(routeContext);editCase(source);},icon:const Icon(Icons.edit_note,color:gold))]),
    body:Stack(fit:StackFit.expand,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:thirdOverdueRisks.isEmpty?0:39),child:ListView(padding:const EdgeInsets.all(16),children:[
-    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('بابت: '+((source['reason']?.toString().trim().isNotEmpty??false)?source['reason'].toString():'ثبت نشده'),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:10,height:1.5))]))])),
+    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF3B301C),Color(0xFF1B1B1B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withOpacity(.35))),child:Row(children:[caseBankLogo(bank,_caseTitle(source),size:52),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(color:muted,fontSize:12)),Text(_caseTitle(source),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),if(caseReason.isNotEmpty)Text('بابت: '+caseReason,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:10,height:1.5))]))])),
     const SizedBox(height:12),
     if(isInstallment)Row(children:[bankMetric('مجموع',total),const SizedBox(width:8),bankMetric('پرداخت‌شده',paid),const SizedBox(width:8),bankMetric('مانده',left)])
     else Row(children:[bankMetric('مانده بدهی',left),const SizedBox(width:8),bankMetric('مانده طلب',receivableLeft)]),
@@ -3613,6 +3624,7 @@ Widget _parentDebtWindowCard(Map<String,dynamic> item) {
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Text(item['title']?.toString()??'پرونده مالی',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
          Text('${receivable?'طلب':'بدهی'} • ${jdate(created)}',style:const TextStyle(color:muted,fontSize:9)),
+         if((item['reason']?.toString()??'').trim().isNotEmpty)Text('بابت: ${item['reason']}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:9)),
         ])),
         Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:color.withOpacity(.35))),child:Text(done?'تسویه‌شده':paid>0?'پرداخت جزئی':'باز',style:TextStyle(color:color,fontSize:9,fontWeight:FontWeight.w800))),
        ]),
@@ -3638,6 +3650,8 @@ Widget _parentDebtWindowCard(Map<String,dynamic> item) {
  );
 }
 Widget _parentActivityTile(Map<String,dynamic> event) {
+ final transactionItem=items.firstWhere((item)=>item['id']?.toString()==event['id']?.toString(),orElse:()=> <String,dynamic>{});
+ final canManage=transactionItem.isNotEmpty&&isSimpleDebtTransaction(event);
  final date=DateTime.tryParse(event['date']?.toString()??'')??DateTime.now();
  final reversed=event['reversed_at']!=null;
  final title=event['title']?.toString()??'فعالیت مالی';
@@ -3659,6 +3673,7 @@ Widget _parentActivityTile(Map<String,dynamic> event) {
      Text('${jdate(date)} • ${time}',style:const TextStyle(color:muted,fontSize:9)),
      if((event['reason']?.toString()??'').trim().isNotEmpty) Text('بابت: ${event['reason']}',style:const TextStyle(color:muted,fontSize:9)),
     ])),
+    if(canManage)PopupMenuButton<String>(tooltip:'مدیریت تراکنش',onSelected:(action){if(action=='edit')_editDebtTransaction(transactionItem,event,fromCaseDetails:false);if(action=='reverse')_reverseDebtTransaction(transactionItem,event,fromCaseDetails:false);},itemBuilder:(menuContext)=>const [PopupMenuItem(value:'edit',child:Text('ویرایش تراکنش')),PopupMenuItem(value:'reverse',child:Text('بازگشت تراکنش'))],icon:const Icon(Icons.more_vert,color:gold,size:19)),
     Text(reversed?'لغو':cash(amount),style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900)),
    ]),
   ),
