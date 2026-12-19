@@ -3532,6 +3532,8 @@ Widget _parentDebtWindowCard(Map<String,dynamic> item) {
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          Text(item['title']?.toString()??'پرونده مالی',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
          Text('${receivable?'طلب':'بدهی'} • ${jdate(created)}',style:const TextStyle(color:muted,fontSize:9)),
+         if((item['reason']?.toString()??'').trim().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(top:4),child:Text('بابت: ${item['reason']}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:10))),
         ])),
         Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:color.withOpacity(.35))),child:Text(done?'تسویه‌شده':paid>0?'پرداخت جزئی':'باز',style:TextStyle(color:color,fontSize:9,fontWeight:FontWeight.w800))),
        ]),
@@ -3556,6 +3558,56 @@ Widget _parentDebtWindowCard(Map<String,dynamic> item) {
   ),
  );
 }
+Future<void> _editParentDebtEvent(Map<String,dynamic> event) async {
+ final id=event['id']?.toString()??'';
+ final item=items.where((x)=>x['id']?.toString()==id).firstOrNull;
+ if(item==null||event['reversed_at']!=null)return;
+ if(event['created_entry_id']!=null||event['event_type']=='overpayment'){
+  if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('این تراکنش دارای مازاد مستقل است؛ برای جلوگیری از آسیب به سابقه، ویرایش مستقیم آن مجاز نیست.')));
+  return;
+ }
+ final amount=(event['amount'] as num?)?.round()??0;
+ final applied=(event['current_applied_amount'] as num?)?.round()??amount;
+ final paid=(item['paid'] as num).round();
+ if(amount<=0||paid<applied)return;
+ final available=((item['amount'] as num).round()-(paid-applied)).clamp(0,1<<60).toInt();
+ final amountCtrl=TextEditingController(text:amount.toString());
+ final reasonCtrl=TextEditingController(text:event['reason']?.toString()??'');
+ try{
+  final accepted=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(
+   backgroundColor:panel,title:const Text('ویرایش پرداخت / دریافت'),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text('مانده قابل اعمال: \${cash(available)}',style:const TextStyle(color:gold,fontSize:11)),
+    TextField(controller:amountCtrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ (تومان)')),
+    const SizedBox(height:8),TextField(controller:reasonCtrl,maxLines:2,decoration:const InputDecoration(labelText:'بابت (اختیاری)')),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(dc,true),child:const Text('ثبت اصلاح'))],
+  ));
+  if(accepted!=true||!mounted)return;
+  final revised=parseFaInt(amountCtrl.text);
+  if(revised==null||revised<=0||revised>available){
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('مبلغ جدید باید بیشتر از صفر و حداکثر برابر مانده قابل اعمال باشد.')));return;
+  }
+  final cloudId=(event['cloud_id']??_paymentCloudId(event)).toString();
+  final index=history.indexWhere((h)=>_paymentCloudId(h)==cloudId&&h['reversed_at']==null);
+  if(index<0)return;
+  final now=DateTime.now();
+  item['paid']=paid-applied+revised;
+  history[index]['cloud_id']=cloudId;history[index]['reversed_at']=now.toIso8601String();
+  final time='\${fa(now.hour.toString().padLeft(2,'0'))}:\${fa(now.minute.toString().padLeft(2,'0'))}:\${fa(now.second.toString().padLeft(2,'0'))}';
+  history.insert(0,{
+   'title':event['title']??'پرداخت بدهی','reason':reasonCtrl.text.trim(),'amount':revised,'current_applied_amount':revised,
+   'date':now.toIso8601String(),'time':time,'time_zone':now.timeZoneName,'utc_offset_minutes':now.timeZoneOffset.inMinutes,
+   'recorded_at_utc':now.toUtc().toIso8601String(),'id':id,
+   'direction':event['direction']??(_isReceivableItem(item)?'receivable':'payable'),
+   'event_type':event['event_type']??(_isReceivableItem(item)?'collection':'payment'),
+   'cloud_id':'\${id}_\${now.toUtc().toIso8601String()}_\${revised}_edited',
+  });
+  await save();
+  if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تراکنش اصلاح شد؛ سابقه قبلی برای حسابرسی حفظ شد.')));}
+ }finally{amountCtrl.dispose();reasonCtrl.dispose();}
+}
+
 Widget _parentActivityTile(Map<String,dynamic> event) {
  final date=DateTime.tryParse(event['date']?.toString()??'')??DateTime.now();
  final reversed=event['reversed_at']!=null;
@@ -3579,6 +3631,12 @@ Widget _parentActivityTile(Map<String,dynamic> event) {
      if((event['reason']?.toString()??'').trim().isNotEmpty) Text('بابت: ${event['reason']}',style:const TextStyle(color:muted,fontSize:9)),
     ])),
     Text(reversed?'لغو':cash(amount),style:TextStyle(color:color,fontSize:11,fontWeight:FontWeight.w900)),
+    if(!reversed&&amount>0&&['payment','collection',''].contains(event['event_type']?.toString()??'')&&event['created_entry_id']==null)
+     PopupMenuButton<String>(
+      tooltip:'مدیریت تراکنش',icon:const Icon(Icons.more_vert,color:muted,size:18),
+      onSelected:(action){final id=event['id']?.toString()??'';final item=items.where((x)=>x['id']?.toString()==id).firstOrNull;if(item==null)return;if(action=='edit')_editParentDebtEvent(event);if(action=='reverse')_reversePaymentForItem(item);},
+      itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('ویرایش تراکنش')),PopupMenuItem(value:'reverse',child:Text('بازگشت تراکنش'))],
+     ),
    ]),
   ),
  );
