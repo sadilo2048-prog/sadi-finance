@@ -3577,7 +3577,7 @@ Future<void> _editParentDebtEvent(Map<String,dynamic> event) async {
   final accepted=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(
    backgroundColor:panel,title:const Text('ویرایش پرداخت / دریافت'),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    Text('مانده قابل اعمال: \${cash(available)}',style:const TextStyle(color:gold,fontSize:11)),
+    Text('مانده قابل اعمال: ${cash(available)}',style:const TextStyle(color:gold,fontSize:11)),
     TextField(controller:amountCtrl,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'مبلغ (تومان)')),
     const SizedBox(height:8),TextField(controller:reasonCtrl,maxLines:2,decoration:const InputDecoration(labelText:'بابت (اختیاری)')),
    ])),
@@ -3594,14 +3594,14 @@ Future<void> _editParentDebtEvent(Map<String,dynamic> event) async {
   final now=DateTime.now();
   item['paid']=paid-applied+revised;
   history[index]['cloud_id']=cloudId;history[index]['reversed_at']=now.toIso8601String();
-  final time='\${fa(now.hour.toString().padLeft(2,'0'))}:\${fa(now.minute.toString().padLeft(2,'0'))}:\${fa(now.second.toString().padLeft(2,'0'))}';
+  final time='${fa(now.hour.toString().padLeft(2,'0'))}:${fa(now.minute.toString().padLeft(2,'0'))}:${fa(now.second.toString().padLeft(2,'0'))}';
   history.insert(0,{
    'title':event['title']??'پرداخت بدهی','reason':reasonCtrl.text.trim(),'amount':revised,'current_applied_amount':revised,
    'date':now.toIso8601String(),'time':time,'time_zone':now.timeZoneName,'utc_offset_minutes':now.timeZoneOffset.inMinutes,
    'recorded_at_utc':now.toUtc().toIso8601String(),'id':id,
    'direction':event['direction']??(_isReceivableItem(item)?'receivable':'payable'),
    'event_type':event['event_type']??(_isReceivableItem(item)?'collection':'payment'),
-   'cloud_id':'\${id}_\${now.toUtc().toIso8601String()}_\${revised}_edited',
+   'cloud_id':'${id}_${now.toUtc().toIso8601String()}_${revised}_edited',
   });
   await save();
   if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تراکنش اصلاح شد؛ سابقه قبلی برای حسابرسی حفظ شد.')));}
