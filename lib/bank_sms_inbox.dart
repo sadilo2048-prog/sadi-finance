@@ -1,0 +1,166 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'bank_sms_parser.dart';
+
+class BankSmsInboxPage extends StatefulWidget {
+  const BankSmsInboxPage({super.key});
+  @override
+  State<BankSmsInboxPage> createState() => _BankSmsInboxPageState();
+}
+class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
+  static const _channel = MethodChannel('com.sadi.finance/bank_sms');
+  static const _key = 'sf_bank_sms_inbox_v1';
+  static const _gold = Color(0xFFD6AD55);
+  static const _panel = Color(0xFF1B1B1B);
+  bool _loading = true, _permission = false, _busy = false;
+  List<Map<String, dynamic>> _messages = [];
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    try { _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); }
+    catch (_) { _messages = []; }
+    try {
+      _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false;
+      await _collectPending();
+    } catch (_) { _permission = false; }
+    if (mounted) setState(() => _loading = false);
+  }
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(_messages));
+  }
+  Future<void> _collectPending() async {
+    final payload = await _channel.invokeMethod<String>('takePendingMessages');
+    if (payload == null || payload.isEmpty) return;
+    final pending = (jsonDecode(payload) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final known = _messages.map((e) => e['id'].toString()).toSet();
+    for (final item in pending) {
+      final id = item['id'].toString();
+      if (known.contains(id)) continue;
+      final sender = (item['sender'] ?? '').toString();
+      final body = (item['body'] ?? '').toString();
+      final result = BankSmsParser.parse(senderId: sender, body: body);
+      final tx = result.transaction;
+      _messages.insert(0, {
+        'id': id, 'sender': sender, 'body': body,
+        'receivedAt': (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        'review': result.requiresReview, 'reason': result.reason,
+        if (tx != null) 'bank': tx.bank,
+        if (tx != null) 'amount': tx.amount,
+        if (tx != null) 'credit': tx.isCredit,
+        if (tx != null) 'balance': tx.balance,
+        if (tx != null) 'accountNumber': tx.accountNumber,
+        if (tx != null) 'cardLast4': tx.cardLast4,
+        if (tx != null) 'section': tx.section,
+      });
+      known.add(id);
+    }
+    _messages = _messages.take(100).toList();
+    await _save();
+  }
+  Future<void> _enable() async {
+    setState(() => _busy = true);
+    try {
+      final granted = await _channel.invokeMethod<bool>('requestSmsPermission') ?? false;
+      if (!mounted) return;
+      setState(() => _permission = granted);
+      if (granted) { await _collectPending(); _toast('مجوز دریافت پیامک فعال شد.'); }
+      else { _toast('مجوز داده نشد؛ دریافت پیامک فعال نیست.'); }
+    } catch (e) { _toast('فعال‌سازی انجام نشد: ' + e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  void _toast(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  String _money(dynamic value) {
+    final n = (value as num?)?.round();
+    if (n == null) return 'نامشخص';
+    final s = n.toString(), out = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      out.write(s[i]); final left = s.length - i - 1;
+      if (left > 0 && left % 3 == 0) out.write(',');
+    }
+    return out.toString() + ' ریال';
+  }
+  String _safeBody(String body) => body.replaceAllMapped(
+    RegExp(r'((?:حساب|شماره حساب)\s*:?\s*)([0-9]{8,})'),
+    (m) => (m.group(1) ?? '') + '••••' + (m.group(2) ?? '').substring((m.group(2) ?? '').length - 4),
+  );
+  Future<void> _delete(String id) async {
+    setState(() => _messages.removeWhere((e) => e['id'] == id));
+    await _save();
+  }
+  Future<void> _clear() async { setState(() => _messages.clear()); await _save(); }
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: const Color(0xFF101010),
+      appBar: AppBar(backgroundColor: _panel, title: const Text('دریافت پیامک بانکی'),
+        actions: [if (_messages.isNotEmpty) IconButton(onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined))]),
+      body: _loading ? const Center(child: CircularProgressIndicator(color: _gold)) :
+      ListView(padding: const EdgeInsets.all(14), children: [
+        Container(padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold.withOpacity(.35))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(_permission ? Icons.sms : Icons.sms_failed_outlined, color: _permission ? Colors.greenAccent : _gold),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_permission ? 'مجوز دریافت پیامک فعال است' : 'دریافت پیامک هنوز فعال نیست', style: const TextStyle(fontWeight: FontWeight.bold))),
+            ]),
+            const SizedBox(height: 10),
+            const Text('برای دریافت پیامک‌های جدید بانکی در پس‌زمینه، مجوز RECEIVE_SMS لازم است. پیامک‌ها فقط روی همین گوشی پردازش می‌شوند و به سرور ارسال نمی‌شوند. پیامک‌های دریافت‌شده تا زمان پردازش در حافظه محلی گوشی نگهداری می‌شوند.',
+              style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.7)),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _busy || _permission ? null : _enable,
+              icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.verified_user_outlined),
+              label: Text(_permission ? 'مجوز فعال است' : 'فعال‌سازی دریافت پیامک'),
+              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: Colors.black),
+            )),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          const Expanded(child: Text('پیامک‌های دریافت‌شده', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
+          Text(_messages.length.toString() + ' مورد', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ]),
+        const SizedBox(height: 8),
+        if (_messages.isEmpty)
+          Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14)),
+            child: const Text('هنوز پیامکی دریافت نشده است. پس از فعال‌سازی، پیامک‌های جدید اینجا بررسی می‌شوند.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.7)))
+        else ..._messages.map(_card),
+        const SizedBox(height: 10),
+        const Text('در این مرحله پیامک دریافت و دسته‌بندی می‌شود؛ هنوز مبلغی به موجودی یا دفتر تراکنش اضافه نمی‌شود. تطبیق حساب و تأیید ثبت تراکنش در مرحله بعد انجام خواهد شد. توقف اجباری برنامه یا محدودیت باتری گوشی ممکن است دریافت پس‌زمینه را مختل کند.',
+          style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.7)),
+      ]),
+    ),
+  );
+  Widget _card(Map<String, dynamic> item) {
+    final review = item['review'] == true, credit = item['credit'] == true;
+    final body = _safeBody((item['body'] ?? '').toString());
+    final ms = (item['receivedAt'] as num?)?.toInt() ?? 0;
+    final date = DateTime.fromMillisecondsSinceEpoch(ms).toLocal().toString();
+    return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: review ? Colors.orangeAccent.withOpacity(.45) : _gold.withOpacity(.25))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text((item['bank'] ?? 'بانک نامشخص').toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+          Text(review ? 'نیازمند بررسی' : 'شناسایی شد', style: TextStyle(color: review ? Colors.orangeAccent : Colors.greenAccent, fontSize: 10)),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _delete(item['id'].toString()), icon: const Icon(Icons.delete_outline, size: 19, color: Colors.white54)),
+        ]),
+        if (!review) ...[
+          Text((credit ? 'واریز: ' : 'برداشت: ') + _money(item['amount']), style: TextStyle(color: credit ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.bold)),
+          if (item['balance'] != null) Text('مانده پیامک: ' + _money(item['balance']), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          if (item['section'] != null) Text('بخش: ' + item['section'].toString(), style: const TextStyle(color: _gold, fontSize: 11)),
+        ] else Text((item['reason'] ?? 'نیازمند بررسی دستی').toString(), style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+        const SizedBox(height: 5),
+        Text(date.substring(0, 16), style: const TextStyle(color: Colors.white38, fontSize: 10)),
+        ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('نمایش متن پیامک', style: TextStyle(fontSize: 10, color: Colors.white70)),
+          children: [Align(alignment: Alignment.centerRight, child: SelectableText(body, style: const TextStyle(fontSize: 10, color: Colors.white60, height: 1.6)))]),
+      ]),
+    );
+  }
+}
