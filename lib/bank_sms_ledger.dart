@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class BankSmsLedgerResult {
+  const BankSmsLedgerResult(this.imported, this.reason);
+  final bool imported;
+  final String? reason;
+}
+
+/// Imports only transactions whose full bank-account number and post-transaction
+/// balance are present. Display names and card suffixes are never account keys.
+class BankSmsLedger {
+  static const _accountsKey = 'sf_bank_accounts_v1';
+  static const _transactionsKey = 'sf_bank_transactions_v1';
+
+  static String _digits(String value) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var result = value;
+    for (var i = 0; i < 10; i++) {
+      result = result.replaceAll(fa[i], '$i').replaceAll(ar[i], '$i');
+    }
+    return result;
+  }
+
+  static Future<BankSmsLedgerResult> importMessage({
+    required String smsId,
+    required String bank,
+    required int amount,
+    required bool credit,
+    required int? balance,
+    required String? accountNumber,
+    required String? cardLast4,
+    required String? section,
+    required int receivedAt,
+  }) async {
+    final accountNo = _digits(accountNumber ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (accountNo.length < 8) {
+      return const BankSmsLedgerResult(false, 'شماره کامل حساب در پیامک وجود ندارد؛ تطبیق خودکار امن نیست.');
+    }
+    if (balance == null) {
+      return const BankSmsLedgerResult(false, 'مانده پس از تراکنش در پیامک موجود نیست؛ برای جلوگیری از موجودی اشتباه، بررسی دستی لازم است.');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    List<Map<String, dynamic>> accounts;
+    List<Map<String, dynamic>> transactions;
+    try {
+      accounts = (jsonDecode(prefs.getString(_accountsKey) ?? '[]') as List)
+          .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      transactions = (jsonDecode(prefs.getString(_transactionsKey) ?? '[]') as List)
+          .map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return const BankSmsLedgerResult(false, 'ساختار دفتر حساب قابل خواندن نیست؛ هیچ تغییری اعمال نشد.');
+    }
+
+    if (transactions.any((e) => e['smsId']?.toString() == smsId)) {
+      return const BankSmsLedgerResult(true, 'این پیامک قبلاً ثبت شده است.');
+    }
+
+    final matches = <Map<String, dynamic>>[];
+    for (final account in accounts) {
+      final stored = _digits((account['accountNumber'] ?? '').toString())
+          .replaceAll(RegExp(r'[^0-9]'), '');
+      if (account['bank'] == bank && stored == accountNo) matches.add(account);
+    }
+    if (matches.length > 1) {
+      return const BankSmsLedgerResult(false, 'بیش از یک حساب با این شناسه پیدا شد؛ ثبت خودکار متوقف شد.');
+    }
+
+    final accountId = matches.isNotEmpty
+        ? matches.single['id'].toString()
+        : 'sms-${bank.hashCode}-${accountNo.hashCode}';
+    final account = matches.isNotEmpty ? matches.single : <String, dynamic>{
+      'id': accountId,
+      'bank': bank,
+      'name': (section?.trim().isNotEmpty == true) ? section!.trim() : 'حساب بانکی',
+      'mask': cardLast4 ?? '',
+      'opening': 0,
+      'accountNumber': accountNo,
+      'cards': <String>[],
+      'observedBalance': balance,
+      'observedAt': receivedAt,
+    };
+
+    if (matches.isNotEmpty) {
+      account['accountNumber'] = accountNo;
+      account['observedBalance'] = balance;
+      account['observedAt'] = receivedAt;
+      account['cards'] = List<String>.from(account['cards'] is List ? account['cards'] : const <String>[]);
+    }
+    final suffix = (cardLast4 ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (suffix.length == 4) {
+      final cards = List<String>.from(account['cards'] as List);
+      if (!cards.contains(suffix)) cards.add(suffix);
+      account['cards'] = cards;
+      account['mask'] = suffix;
+    }
+    if (matches.isEmpty) accounts.add(account);
+
+    transactions.add({
+      'accountId': accountId,
+      'bank': bank,
+      'title': section == null || section.isEmpty ? bank : '${bank} • ${section}',
+      'amount': amount,
+      'credit': credit,
+      'at': DateTime.fromMillisecondsSinceEpoch(receivedAt).toIso8601String(),
+      'transfer': false,
+      'source': 'sms',
+      'smsId': smsId,
+    });
+
+    await prefs.setString(_accountsKey, jsonEncode(accounts));
+    await prefs.setString(_transactionsKey, jsonEncode(transactions));
+    return BankSmsLedgerResult(true, matches.isEmpty ? 'حساب جدید با شماره حساب یکتا ساخته و تراکنش ثبت شد.' : 'تراکنش به حساب موجود متصل شد.');
+  }
+}
