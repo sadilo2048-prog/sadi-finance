@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'bank_sms_inbox.dart';
 
 const _gold = Color(0xFFD6AD55), _panel = Color(0xFF1B1B1B), _muted = Color(0xFF9B9B9B);
 const _banks = <String>['بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
@@ -63,7 +64,7 @@ class _BanksCardsPageState extends State<BanksCardsPage>{
       ...ac.map((a)=>Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[const Icon(Icons.credit_card,color:_muted,size:14),const SizedBox(width:7),Expanded(child:Text(a.name+(a.mask.isEmpty?'':' •••• '+a.mask),style:const TextStyle(color:Colors.white70,fontSize:10))),Text(_money(_balance(a)),style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))])))
     ]));
   }
-  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:const Color(0xFF101010),appBar:AppBar(backgroundColor:_panel,title:const Text('بانک‌ها و کارت‌ها',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:loading?null:_addAccount,icon:const Icon(Icons.add_card,color:_gold))]),body:loading?const Center(child:CircularProgressIndicator(color:_gold)):ListView(padding:const EdgeInsets.all(15),children:[
+  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:const Color(0xFF101010),appBar:AppBar(backgroundColor:_panel,title:const Text('بانک‌ها و کارت‌ها',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(tooltip:'پیامک‌های بانکی',onPressed:loading?null:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const BankSmsInboxPage())),icon:const Icon(Icons.sms_outlined,color:_gold)),IconButton(onPressed:loading?null:_addAccount,icon:const Icon(Icons.add_card,color:_gold))]),body:loading?const Center(child:CircularProgressIndicator(color:_gold)):ListView(padding:const EdgeInsets.all(15),children:[
     Row(children:[_metric('مجموع دارایی',_assets,Colors.greenAccent,Icons.account_balance_wallet),const SizedBox(width:8),_metric('مجموع هزینه',_expenses,Colors.redAccent,Icons.trending_down)]),
     const SizedBox(height:8),const Text('مبالغ به ریال • انتقال بین حساب‌های خودت در مجموع هزینه دوباره‌شماری نمی‌شود.',style:TextStyle(color:_muted,fontSize:9)),
     const SizedBox(height:16),Row(children:[const Expanded(child:Text('حساب‌های بانکی',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15))),TextButton.icon(onPressed:_addAccount,icon:const Icon(Icons.add),label:const Text('افزودن حساب'))]),
