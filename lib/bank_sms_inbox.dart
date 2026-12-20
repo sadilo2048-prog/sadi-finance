@@ -26,12 +26,36 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     try {
       _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false;
       await _collectPending();
+      await _importStoredMessages();
     } catch (_) { _permission = false; }
     if (mounted) setState(() => _loading = false);
   }
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(_messages));
+  }
+  Future<void> _importStoredMessages() async {
+    var changed = false;
+    for (final item in _messages) {
+      if (item['imported'] == true || item['review'] == true) continue;
+      if (item['bank'] == null || item['amount'] is! num) continue;
+      final result = await BankSmsLedger.importMessage(
+        smsId: item['id'].toString(),
+        bank: item['bank'].toString(),
+        amount: (item['amount'] as num).round(),
+        credit: item['credit'] == true,
+        balance: (item['balance'] as num?)?.round(),
+        accountNumber: item['accountNumber']?.toString(),
+        cardLast4: item['cardLast4']?.toString(),
+        section: item['section']?.toString(),
+        receivedAt: (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+      item['imported'] = result.imported;
+      item['reason'] = result.reason;
+      if (!result.imported) item['review'] = true;
+      changed = true;
+    }
+    if (changed) await _save();
   }
   Future<void> _collectPending() async {
     final payload = await _channel.invokeMethod<String>('takePendingMessages');
@@ -82,7 +106,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       final granted = await _channel.invokeMethod<bool>('requestSmsPermission') ?? false;
       if (!mounted) return;
       setState(() => _permission = granted);
-      if (granted) { await _collectPending(); _toast('مجوز دریافت پیامک فعال شد.'); }
+      if (granted) { await _collectPending(); await _importStoredMessages(); _toast('مجوز دریافت پیامک فعال شد.'); }
       else { _toast('مجوز داده نشد؛ دریافت پیامک فعال نیست.'); }
     } catch (e) { _toast('فعال‌سازی انجام نشد: ' + e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
