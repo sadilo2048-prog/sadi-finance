@@ -3,7 +3,7 @@ import 'package:sadi_finance/bank_sms_parser.dart';
 
 void main() {
   group('BankSmsParser', () {
-    test('parses Eghtesad Novin withdrawal and masked card', () {
+    test('parses Eghtesad Novin amount without confusing it with masked card digits', () {
       final result = BankSmsParser.parse(
         senderId: BankSmsParser.eghtesadNovinSender,
         body: '''
