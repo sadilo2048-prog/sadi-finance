@@ -1,0 +1,202 @@
+import 'dart:convert';
+
+/// Normalized result from a supported bank SMS. All monetary values are Rials.
+class ParsedBankSms {
+  const ParsedBankSms({
+    required this.bank,
+    required this.amount,
+    required this.isCredit,
+    required this.balance,
+    required this.description,
+    required this.sourceText,
+    this.accountNumber,
+    this.cardLast4,
+    this.section,
+    this.senderId,
+    this.timestampText,
+  });
+
+  final String bank;
+  final int amount;
+  final bool isCredit;
+  final int? balance;
+  final String description;
+  final String sourceText;
+  final String? accountNumber;
+  final String? cardLast4;
+  final String? section;
+  final String? senderId;
+  final String? timestampText;
+}
+
+class BankSmsParseResult {
+  const BankSmsParseResult._(this.transaction, this.reason);
+
+  const BankSmsParseResult.parsed(ParsedBankSms value)
+      : this._(value, null);
+
+  const BankSmsParseResult.review(String reason)
+      : this._(null, reason);
+
+  final ParsedBankSms? transaction;
+  final String? reason;
+
+  bool get requiresReview => transaction == null;
+}
+
+class BankSmsParser {
+  static const petroCardSender = '98300073058';
+  static const eghtesadNovinSender = '90004800';
+
+  static String _digits(String value) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var result = value;
+    for (var i = 0; i < 10; i++) {
+      result = result.replaceAll(fa[i], '$i').replaceAll(ar[i], '$i');
+    }
+    return result;
+  }
+
+  static String _clean(String value) =>
+      _digits(value).replaceAll('\u200c', ' ').replaceAll('\u200f', '').trim();
+
+  static int? _firstInt(Iterable<RegExpMatch> matches, String text) {
+    for (final match in matches) {
+      final raw = (match.group(1) ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+      final value = int.tryParse(raw);
+      if (value != null && value > 0) return value;
+    }
+    return null;
+  }
+
+  static String? _capture(String text, String pattern, {int group = 1}) {
+    final match = RegExp(pattern, caseSensitive: false).firstMatch(text);
+    final value = match?.group(group)?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  static BankSmsParseResult parse({
+    required String body,
+    String? senderId,
+  }) {
+    final text = _clean(body);
+    final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
+
+    String? bank;
+    String? section;
+
+    if (sender == petroCardSender ||
+        text.contains('شرکت عملیات غیر صنعتی')) {
+      bank = 'پتروکارت';
+      if (text.contains('فرهنگی_ورزشی') ||
+          text.contains('فرهنگی ورزشی')) {
+        section = 'فرهنگی ورزشی';
+      } else if (text.contains('رستوران')) {
+        section = 'رستوران';
+      } else {
+        return const BankSmsParseResult.review(
+            'بخش پتروکارت در پیامک مشخص نیست.');
+      }
+    } else if (sender == eghtesadNovinSender ||
+        text.contains('پرداخت نوین')) {
+      bank = 'بانک اقتصاد نوین';
+    } else if (text.contains('بانک ملت') || text.contains('برداشت')) {
+      // The sender ID for Mellat is not yet verified. A body-only match is
+      // accepted only when the explicit account/balance structure is present.
+      if (text.contains('حساب') && text.contains('مانده')) {
+        bank = 'بانک ملت';
+      }
+    } else if (text.contains('بانک تجارت')) {
+      bank = 'بانک تجارت';
+    }
+
+    if (bank == null) {
+      return const BankSmsParseResult.review(
+          'بانک پیامک با اطمینان قابل تشخیص نیست.');
+    }
+
+    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text);
+    final isDebit = RegExp(r'برداشت|خرید|پرداخت').hasMatch(text);
+    if (isCredit == isDebit) {
+      return const BankSmsParseResult.review(
+          'نوع تراکنش در پیامک روشن نیست.');
+    }
+
+    int? amount;
+    if (bank == 'بانک اقتصاد نوین') {
+      amount = _firstInt(
+        RegExp(r'(-\s*[\d,]+)').allMatches(text),
+        text,
+      );
+    } else if (bank == 'پتروکارت') {
+      amount = _firstInt(
+        RegExp(r'،\s*([\d,]+)\s*ریال').allMatches(text),
+        text,
+      );
+    } else {
+      amount = _firstInt(
+        RegExp(r'(?:برداشت|واریز|مبلغ)\s*:?\s*(-?\s*[\d,]+)')
+            .allMatches(text),
+        text,
+      );
+      amount ??= _firstInt(
+        RegExp(r'(-\s*[\d,]+)').allMatches(text),
+        text,
+      );
+    }
+
+    if (amount == null) {
+      return const BankSmsParseResult.review(
+          'مبلغ تراکنش از پیامک استخراج نشد.');
+    }
+
+    final balanceText = _capture(
+      text,
+      r'(?:مانده|موجودی)\s*:?\s*([\d,]+)',
+    );
+    final balance = balanceText == null
+        ? null
+        : int.tryParse(balanceText.replaceAll(RegExp(r'[^0-9]'), ''));
+
+    final accountNumber = _capture(
+      text,
+      r'(?:حساب|شماره حساب)\s*:?\s*([0-9]{8,})',
+    );
+    final maskedCard = _capture(
+      text,
+      r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
+    );
+    final cardLast4 = maskedCard == null
+        ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
+        : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
+
+    final timestamp = _capture(
+      text,
+      r'((?:13|14)?[0-9]{2}/[0-9]{1,2}/[0-9]{1,2}(?:\s+|[-–])?[0-9]{0,2}:?[0-9]{0,2}(?::[0-9]{2})?)',
+    );
+
+    return BankSmsParseResult.parsed(
+      ParsedBankSms(
+        bank: bank,
+        amount: amount,
+        isCredit: isCredit,
+        balance: balance,
+        description: bank == 'پتروکارت' ? section! : bank,
+        sourceText: body,
+        accountNumber: accountNumber,
+        cardLast4: cardLast4,
+        section: section,
+        senderId: sender.isEmpty ? null : sender,
+        timestampText: timestamp,
+      ),
+    );
+  }
+
+  /// A stable, non-cryptographic key for local duplicate suppression.
+  /// The app must not upload or log the original SMS body.
+  static String fingerprint(String senderId, String body) {
+    final normalized = _clean(body).replaceAll(RegExp(r'\s+'), ' ');
+    return base64Url.encode(utf8.encode('$senderId|$normalized'));
+  }
+}
