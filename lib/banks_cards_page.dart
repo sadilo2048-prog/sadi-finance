@@ -11,10 +11,10 @@ String _fa(String s){const d='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.re
 String _money(int n){final s=n.abs().toString();final b=StringBuffer();for(var i=0;i<s.length;i++){b.write(s[i]);final r=s.length-i-1;if(r>0&&r%3==0)b.write('.');}return _fa(b.toString())+' ریال';}
 
 class _Account {
-  _Account(this.id,this.bank,this.name,this.mask,this.opening);
-  final String id,bank,name,mask; final int opening;
-  Map<String,dynamic> toJson()=>{'id':id,'bank':bank,'name':name,'mask':mask,'opening':opening};
-  factory _Account.fromJson(Map<String,dynamic> j)=>_Account(j['id'].toString(),j['bank'].toString(),j['name'].toString(),(j['mask']??'').toString(),(j['opening'] as num?)?.round()??0);
+  _Account(this.id,this.bank,this.name,this.mask,this.opening,{this.accountNumber='',this.cards=const [],this.observedBalance,this.observedAt});
+  final String id,bank,name,mask,accountNumber; final int opening; final List<String> cards; final int? observedBalance,observedAt;
+  Map<String,dynamic> toJson()=>{'id':id,'bank':bank,'name':name,'mask':mask,'opening':opening,'accountNumber':accountNumber,'cards':cards,'observedBalance':observedBalance,'observedAt':observedAt};
+  factory _Account.fromJson(Map<String,dynamic> j)=>_Account(j['id'].toString(),j['bank'].toString(),j['name'].toString(),(j['mask']??'').toString(),(j['opening'] as num?)?.round()??0,accountNumber:(j['accountNumber']??'').toString(),cards:List<String>.from(j['cards'] is List?j['cards']:const []),observedBalance:(j['observedBalance'] as num?)?.round(),observedAt:(j['observedAt'] as num?)?.toInt());
 }
 class _Entry {
   _Entry(this.accountId,this.bank,this.title,this.amount,this.credit,this.at,{this.transfer=false,this.source='manual'});
@@ -30,23 +30,24 @@ class _BanksCardsPageState extends State<BanksCardsPage>{
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{final p=await SharedPreferences.getInstance();try{accounts=(jsonDecode(p.getString(_ak)??'[]') as List).map((e)=>_Account.fromJson(Map<String,dynamic>.from(e))).toList();entries=(jsonDecode(p.getString(_tk)??'[]') as List).map((e)=>_Entry.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){accounts=[];entries=[];}if(mounted)setState(()=>loading=false);}
   Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString(_ak,jsonEncode(accounts.map((e)=>e.toJson()).toList()));await p.setString(_tk,jsonEncode(entries.map((e)=>e.toJson()).toList()));}
-  int _balance(_Account a)=>a.opening+entries.where((e)=>e.accountId==a.id).fold<int>(0,(s,e)=>s+(e.credit?e.amount:-e.amount));
+  int _balance(_Account a){if(a.observedBalance!=null&&a.observedAt!=null){return a.observedBalance!+entries.where((e)=>e.accountId==a.id&&e.at.millisecondsSinceEpoch>a.observedAt!).fold<int>(0,(s,e)=>s+(e.credit?e.amount:-e.amount));}return a.opening+entries.where((e)=>e.accountId==a.id).fold<int>(0,(s,e)=>s+(e.credit?e.amount:-e.amount));}
   int get _assets=>accounts.fold<int>(0,(s,a)=>s+_balance(a));
   int get _expenses=>entries.where((e)=>!e.credit&&!e.transfer).fold<int>(0,(s,e)=>s+e.amount);
   List<String> get _usedBanks{final v=accounts.map((e)=>e.bank).toSet().toList();v.sort((a,b)=>_banks.indexOf(a).compareTo(_banks.indexOf(b)));return v;}
   Widget _logo(String bank){final l=_logos[bank];return SizedBox(width:40,height:40,child:l==null?const Icon(Icons.account_balance,color:_gold):SvgPicture.asset('assets/banks/'+l+'.svg',fit:BoxFit.contain,placeholderBuilder:(_)=>const Icon(Icons.account_balance,color:_gold)));}
   Widget _metric(String label,int n,Color c,IconData i)=>Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(15),border:Border.all(color:c.withOpacity(.28))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(i,color:c),const SizedBox(height:8),Text(label,style:const TextStyle(color:_muted,fontSize:10)),const SizedBox(height:5),FittedBox(child:Text(_money(n),style:TextStyle(color:c,fontWeight:FontWeight.w900,fontSize:13)))])));
   Future<void> _addAccount()async{
-    String bank=_banks.first;final name=TextEditingController(),mask=TextEditingController(),opening=TextEditingController(text:'0');final key=GlobalKey<FormState>();
+    String bank=_banks.first;final name=TextEditingController(),mask=TextEditingController(),accountNumber=TextEditingController(),opening=TextEditingController(text:'0');final key=GlobalKey<FormState>();
     final ok=await showDialog<bool>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(backgroundColor:_panel,title:const Text('افزودن حساب بانکی'),content:SizedBox(width:400,child:Form(key:key,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
       DropdownButtonFormField<String>(value:bank,isExpanded:true,decoration:const InputDecoration(labelText:'بانک'),items:_banks.map((b)=>DropdownMenuItem(value:b,child:Text(b))).toList(),onChanged:(v)=>refresh(()=>bank=v??bank)),
       const SizedBox(height:10),TextFormField(controller:name,decoration:const InputDecoration(labelText:'عنوان حساب'),validator:(v)=>(v??'').trim().isEmpty?'عنوان حساب را وارد کن':null),
-      const SizedBox(height:10),TextFormField(controller:mask,decoration:const InputDecoration(labelText:'چهار رقم آخر کارت یا شناسه ماسک‌شده')),
+      const SizedBox(height:10),TextFormField(controller:accountNumber,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'شماره کامل حساب بانکی (شناسه یکتا)')),
+      const SizedBox(height:10),TextFormField(controller:mask,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'چهار رقم آخر کارت متصل به همین حساب')),
       const SizedBox(height:10),TextFormField(controller:opening,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'موجودی اولیه به ریال'),validator:(v)=>int.tryParse((v??'').replaceAll(RegExp(r'[^0-9]'),''))==null?'موجودی معتبر وارد کن':null),
       const SizedBox(height:8),const Text('اطلاعات فعلاً فقط روی همین گوشی ذخیره می‌شود. اتصال پیامکی در مرحله بعد اضافه خواهد شد.',style:TextStyle(color:_muted,fontSize:10,height:1.6))
     ])))),actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>key.currentState?.validate()==true?Navigator.pop(dc,true):null,child:const Text('ذخیره حساب'))])));
-    if(ok==true){setState(()=>accounts.add(_Account(DateTime.now().microsecondsSinceEpoch.toString(),bank,name.text.trim(),mask.text.trim(),int.parse(opening.text.replaceAll(RegExp(r'[^0-9]'),'')))));await _save();}
-    name.dispose();mask.dispose();opening.dispose();
+    if(ok==true){final suffix=mask.text.replaceAll(RegExp(r'[^0-9]'),'');setState(()=>accounts.add(_Account(DateTime.now().microsecondsSinceEpoch.toString(),bank,name.text.trim(),suffix.length==4?suffix:'',int.parse(opening.text.replaceAll(RegExp(r'[^0-9]'),'')),accountNumber:accountNumber.text.replaceAll(RegExp(r'[^0-9]'),''),cards:suffix.length==4?[suffix]:const [])));await _save();}
+    name.dispose();mask.dispose();accountNumber.dispose();opening.dispose();
   }
   Future<void> _details(String bank,bool credit)async{
     final rows=entries.where((e)=>e.bank==bank&&e.credit==credit).toList()..sort((a,b)=>b.at.compareTo(a.at));
@@ -61,7 +62,7 @@ class _BanksCardsPageState extends State<BanksCardsPage>{
     return Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:_gold.withOpacity(.22))),child:Column(children:[
       Row(children:[_logo(bank),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(bank,style:const TextStyle(fontWeight:FontWeight.w900)),Text(_fa(ac.length.toString())+' حساب مستقل',style:const TextStyle(color:_muted,fontSize:9))])),Text(_money(bal),style:const TextStyle(color:_gold,fontSize:11,fontWeight:FontWeight.bold))]),
       const SizedBox(height:12),Row(children:[_bar('افزایش موجودی',plus,Colors.greenAccent,()=>_details(bank,true)),const SizedBox(width:8),_bar('برداشت و هزینه',minus,Colors.redAccent,()=>_details(bank,false))]),
-      ...ac.map((a)=>Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[const Icon(Icons.credit_card,color:_muted,size:14),const SizedBox(width:7),Expanded(child:Text(a.name+(a.mask.isEmpty?'':' •••• '+a.mask),style:const TextStyle(color:Colors.white70,fontSize:10))),Text(_money(_balance(a)),style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))])))
+      ...ac.map((a)=>Padding(padding:const EdgeInsets.only(top:8),child:Row(children:[const Icon(Icons.credit_card,color:_muted,size:14),const SizedBox(width:7),Expanded(child:Text(a.name+(a.cards.isEmpty?'':' •••• '+a.cards.join(' / ')),style:const TextStyle(color:Colors.white70,fontSize:10))),Text(_money(_balance(a)),style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))])))
     ]));
   }
   @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(backgroundColor:const Color(0xFF101010),appBar:AppBar(backgroundColor:_panel,title:const Text('بانک‌ها و کارت‌ها',style:TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(tooltip:'پیامک‌های بانکی',onPressed:loading?null:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const BankSmsInboxPage())),icon:const Icon(Icons.sms_outlined,color:_gold)),IconButton(onPressed:loading?null:_addAccount,icon:const Icon(Icons.add_card,color:_gold))]),body:loading?const Center(child:CircularProgressIndicator(color:_gold)):ListView(padding:const EdgeInsets.all(15),children:[
