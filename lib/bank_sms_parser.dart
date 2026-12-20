@@ -122,7 +122,7 @@ class BankSmsParser {
     int? amount;
     if (bank == 'بانک اقتصاد نوین') {
       amount = _firstInt(
-        RegExp(r'(-\s*[\d,]+)').allMatches(text),
+        RegExp(r'(?:^|\\n)\\s*-\\s*([\\d,]+)\\s*(?=\\n|$)', multiLine: true).allMatches(text),
         text,
       );
     } else if (bank == 'پتروکارت') {
