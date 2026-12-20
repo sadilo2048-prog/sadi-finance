@@ -17,10 +17,10 @@ class _Account {
   factory _Account.fromJson(Map<String,dynamic> j)=>_Account(j['id'].toString(),j['bank'].toString(),j['name'].toString(),(j['mask']??'').toString(),(j['opening'] as num?)?.round()??0,accountNumber:(j['accountNumber']??'').toString(),cards:List<String>.from(j['cards'] is List?j['cards']:const []),observedBalance:(j['observedBalance'] as num?)?.round(),observedAt:(j['observedAt'] as num?)?.toInt());
 }
 class _Entry {
-  _Entry(this.accountId,this.bank,this.title,this.amount,this.credit,this.at,{this.transfer=false,this.source='manual'});
-  final String accountId,bank,title,source; final int amount; final bool credit,transfer; final DateTime at;
-  Map<String,dynamic> toJson()=>{'accountId':accountId,'bank':bank,'title':title,'amount':amount,'credit':credit,'at':at.toIso8601String(),'transfer':transfer,'source':source};
-  factory _Entry.fromJson(Map<String,dynamic> j)=>_Entry(j['accountId'].toString(),j['bank'].toString(),j['title'].toString(),(j['amount'] as num).round(),j['credit']==true,DateTime.tryParse(j['at']?.toString()??'')??DateTime.now(),transfer:j['transfer']==true,source:(j['source']??'manual').toString());
+  _Entry(this.accountId,this.bank,this.title,this.amount,this.credit,this.at,{this.transfer=false,this.source='manual',this.smsId});
+  final String accountId,bank,title,source; final int amount; final bool credit,transfer; final DateTime at; final String? smsId;
+  Map<String,dynamic> toJson()=>{'accountId':accountId,'bank':bank,'title':title,'amount':amount,'credit':credit,'at':at.toIso8601String(),'transfer':transfer,'source':source,'smsId':smsId};
+  factory _Entry.fromJson(Map<String,dynamic> j)=>_Entry(j['accountId'].toString(),j['bank'].toString(),j['title'].toString(),(j['amount'] as num).round(),j['credit']==true,DateTime.tryParse(j['at']?.toString()??'')??DateTime.now(),transfer:j['transfer']==true,source:(j['source']??'manual').toString(),smsId:j['smsId']?.toString());
 }
 
 class BanksCardsPage extends StatefulWidget{const BanksCardsPage({super.key});@override State<BanksCardsPage> createState()=>_BanksCardsPageState();}
