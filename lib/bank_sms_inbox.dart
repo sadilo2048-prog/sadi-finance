@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_parser.dart';
+import 'bank_sms_ledger.dart';
 
 class BankSmsInboxPage extends StatefulWidget {
   const BankSmsInboxPage({super.key});
@@ -44,10 +45,24 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       final body = (item['body'] ?? '').toString();
       final result = BankSmsParser.parse(senderId: sender, body: body);
       final tx = result.transaction;
+      final receivedAt = (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
+      var review = result.requiresReview;
+      var reason = result.reason;
+      var imported = false;
+      if (tx != null) {
+        final ledger = await BankSmsLedger.importMessage(
+          smsId: id, bank: tx.bank, amount: tx.amount, credit: tx.isCredit,
+          balance: tx.balance, accountNumber: tx.accountNumber,
+          cardLast4: tx.cardLast4, section: tx.section, receivedAt: receivedAt,
+        );
+        imported = ledger.imported;
+        if (!ledger.imported) { review = true; reason = ledger.reason; }
+        else { reason = ledger.reason; }
+      }
       _messages.insert(0, {
         'id': id, 'sender': sender, 'body': body,
-        'receivedAt': (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
-        'review': result.requiresReview, 'reason': result.reason,
+        'receivedAt': receivedAt,
+        'review': review, 'imported': imported, 'reason': reason,
         if (tx != null) 'bank': tx.bank,
         if (tx != null) 'amount': tx.amount,
         if (tx != null) 'credit': tx.isCredit,
@@ -132,13 +147,13 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
             child: const Text('هنوز پیامکی دریافت نشده است. پس از فعال‌سازی، پیامک‌های جدید اینجا بررسی می‌شوند.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, height: 1.7)))
         else ..._messages.map(_card),
         const SizedBox(height: 10),
-        const Text('در این مرحله پیامک دریافت و دسته‌بندی می‌شود؛ هنوز مبلغی به موجودی یا دفتر تراکنش اضافه نمی‌شود. تطبیق حساب و تأیید ثبت تراکنش در مرحله بعد انجام خواهد شد. توقف اجباری برنامه یا محدودیت باتری گوشی ممکن است دریافت پس‌زمینه را مختل کند.',
+        const Text('پیامک فقط وقتی خودکار در دفتر حساب ثبت می‌شود که شماره کامل حساب و مانده پس از تراکنش قابل تشخیص باشند. پیامک‌های فاقد شناسه قطعی برای بررسی دستی می‌مانند. توقف اجباری برنامه یا محدودیت باتری گوشی ممکن است دریافت پس‌زمینه را مختل کند.',
           style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.7)),
       ]),
     ),
   );
   Widget _card(Map<String, dynamic> item) {
-    final review = item['review'] == true, credit = item['credit'] == true;
+    final review = item['review'] == true, credit = item['credit'] == true, imported = item['imported'] == true;
     final body = _safeBody((item['body'] ?? '').toString());
     final ms = (item['receivedAt'] as num?)?.toInt() ?? 0;
     final date = DateTime.fromMillisecondsSinceEpoch(ms).toLocal().toString();
@@ -148,7 +163,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text((item['bank'] ?? 'بانک نامشخص').toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
-          Text(review ? 'نیازمند بررسی' : 'شناسایی شد', style: TextStyle(color: review ? Colors.orangeAccent : Colors.greenAccent, fontSize: 10)),
+          Text(review ? 'نیازمند بررسی' : (imported ? 'ثبت در حساب' : 'شناسایی شد'), style: TextStyle(color: review ? Colors.orangeAccent : Colors.greenAccent, fontSize: 10)),
           IconButton(visualDensity: VisualDensity.compact, onPressed: () => _delete(item['id'].toString()), icon: const Icon(Icons.delete_outline, size: 19, color: Colors.white54)),
         ]),
         if (!review) ...[
