@@ -70,7 +70,7 @@ class BankSmsLedger {
 
     final accountId = matches.isNotEmpty
         ? matches.single['id'].toString()
-        : 'sms-${bank.hashCode}-${accountNo.hashCode}';
+        : 'sms-${base64Url.encode(utf8.encode('$bank|$accountNo'))}';
     final account = matches.isNotEmpty ? matches.single : <String, dynamic>{
       'id': accountId,
       'bank': bank,
