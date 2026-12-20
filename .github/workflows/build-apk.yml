@@ -27,6 +27,8 @@ jobs:
         run: python3 tool/configure_android_launcher_icon.py
       - name: Configure scheduled notifications
         run: python3 tool/configure_android_notifications.py
+      - name: Configure incoming bank SMS receiver
+        run: python3 tool/configure_android_sms.py
       - name: Configure permanent release signing
         env:
           SADI_KEYSTORE_BASE64: ${{ secrets.SADI_KEYSTORE_BASE64 }}
@@ -59,7 +61,7 @@ jobs:
               --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
               --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
               --dart-define=SADI_DIAGNOSTICS=true \
-              --dart-define=APP_VERSION=0.5.1+40; then
+              --dart-define=APP_VERSION=0.5.2+41; then
               exit 0
             fi
             if [ "$attempt" -lt 4 ]; then
