@@ -60,12 +60,16 @@ void main() {
         senderId: '00000',
         body: 'برداشت 250000',
       );
+      final mellatWithoutVerifiedSender = BankSmsParser.parse(
+        body: 'حساب 123456789 برداشت2,000,000 مانده3,437,869 05/09/28-00:00',
+      );
       final incompletePetro = BankSmsParser.parse(
         senderId: BankSmsParser.petroCardSender,
         body: 'شرکت عملیات غیر صنعتی برداشت 100000 ریال',
       );
 
       expect(unknown.requiresReview, isTrue);
+      expect(mellatWithoutVerifiedSender.requiresReview, isTrue);
       expect(incompletePetro.requiresReview, isTrue);
     });
 
