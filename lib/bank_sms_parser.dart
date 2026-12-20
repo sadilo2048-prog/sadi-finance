@@ -101,12 +101,8 @@ class BankSmsParser {
     } else if (sender == eghtesadNovinSender ||
         text.contains('پرداخت نوین')) {
       bank = 'بانک اقتصاد نوین';
-    } else if (text.contains('بانک ملت') || text.contains('برداشت')) {
-      // The sender ID for Mellat is not yet verified. A body-only match is
-      // accepted only when the explicit account/balance structure is present.
-      if (text.contains('حساب') && text.contains('مانده')) {
-        bank = 'بانک ملت';
-      }
+    } else if (text.contains('بانک ملت')) {
+      bank = 'بانک ملت';
     } else if (text.contains('بانک تجارت')) {
       bank = 'بانک تجارت';
     }
