@@ -127,7 +127,7 @@ class BankSmsParser {
       );
     } else if (bank == 'پتروکارت') {
       amount = _firstInt(
-        RegExp(r'،\s*([\d,]+)\s*ریال').allMatches(text),
+        RegExp(r'(?:،|,)??\s*([\d,]+)\s*ریال\s*از\s*بخش').allMatches(text),
         text,
       );
     } else {
@@ -193,6 +193,13 @@ class BankSmsParser {
   /// The app must not upload or log the original SMS body.
   static String fingerprint(String senderId, String body) {
     final normalized = _clean(body).replaceAll(RegExp(r'\s+'), ' ');
-    return base64Url.encode(utf8.encode('$senderId|$normalized'));
+    final bytes = utf8.encode('$senderId|$normalized');
+    var first = 0x811c9dc5;
+    var second = 0x9e3779b9;
+    for (final byte in bytes) {
+      first = ((first ^ byte) * 0x01000193) & 0xffffffff;
+      second = ((second ^ byte) * 0x85ebca6b) & 0xffffffff;
+    }
+    return '${bytes.length}-${first.toRadixString(16).padLeft(8, '0')}-${second.toRadixString(16).padLeft(8, '0')}';
   }
 }
