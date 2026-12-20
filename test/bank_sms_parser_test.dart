@@ -1,0 +1,86 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sadi_finance/bank_sms_parser.dart';
+
+void main() {
+  group('BankSmsParser', () {
+    test('parses Eghtesad Novin withdrawal and masked card', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.eghtesadNovinSender,
+        body: '''
+برداشت
+پرداخت نوین
+627412-**-8961
+-1,270,000
+05/09/29 10:26:18
+مانده: 51,909,488
+''',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک اقتصاد نوین');
+      expect(result.transaction!.amount, 1270000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 51909488);
+      expect(result.transaction!.cardLast4, '8961');
+    });
+
+    test('keeps Petro Card sections as separate identities', () {
+      final restaurant = BankSmsParser.parse(
+        senderId: BankSmsParser.petroCardSender,
+        body: 'شرکت عملیات غیر صنعتی برداشت 13,500,000 ریال از بخش رستوران حساب شما برداشت شد. موجودی: 247,969,946 ریال 19:24 1405/09/27',
+      );
+      final culture = BankSmsParser.parse(
+        senderId: BankSmsParser.petroCardSender,
+        body: 'شرکت عملیات غیر صنعتی برداشت 21,000,000 ریال از بخش فرهنگی_ورزشی حساب شما برداشت شد. موجودی: 287,837,901 ریال 21:01 1405/09/29',
+      );
+
+      expect(restaurant.transaction!.section, 'رستوران');
+      expect(restaurant.transaction!.amount, 13500000);
+      expect(culture.transaction!.section, 'فرهنگی ورزشی');
+      expect(culture.transaction!.amount, 21000000);
+      expect(restaurant.transaction!.section,
+          isNot(culture.transaction!.section));
+    });
+
+    test('parses Tejarat amount and balance', () {
+      final result = BankSmsParser.parse(
+        body: '*بانک تجارت* حساب: 012345678901 برداشت: 118,500,000 ریال از طريق: شعبه کدشعبه: 6012 مانده: 60,100 ریال 1405/09/03 08:43',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک تجارت');
+      expect(result.transaction!.accountNumber, '012345678901');
+      expect(result.transaction!.amount, 118500000);
+      expect(result.transaction!.balance, 60100);
+      expect(result.transaction!.isCredit, isFalse);
+    });
+
+    test('routes unknown or incomplete messages to manual review', () {
+      final unknown = BankSmsParser.parse(
+        senderId: '00000',
+        body: 'برداشت 250000',
+      );
+      final incompletePetro = BankSmsParser.parse(
+        senderId: BankSmsParser.petroCardSender,
+        body: 'شرکت عملیات غیر صنعتی برداشت 100000 ریال',
+      );
+
+      expect(unknown.requiresReview, isTrue);
+      expect(incompletePetro.requiresReview, isTrue);
+    });
+
+    test('normalizes Persian digits and deduplication fingerprint', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.petroCardSender,
+        body: 'برداشت ۱۳۵۰۰۰۰۰ ریال از بخش رستوران',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.amount, 13500000);
+      expect(
+        BankSmsParser.fingerprint('x', 'برداشت ۱۳۵۰۰۰۰۰'),
+        BankSmsParser.fingerprint('x', 'برداشت 13500000'),
+      );
+    });
+  });
+}
