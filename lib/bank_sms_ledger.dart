@@ -54,9 +54,11 @@ class BankSmsLedger {
       return const BankSmsLedgerResult(false, 'ساختار دفتر حساب قابل خواندن نیست؛ هیچ تغییری اعمال نشد.');
     }
 
-    if (transactions.any((e) => e['smsId']?.toString() == smsId)) {
-      return const BankSmsLedgerResult(true, 'این پیامک قبلاً ثبت شده است.');
-    }
+    final existingTransactionIndex =
+        transactions.indexWhere((e) => e['smsId']?.toString() == smsId);
+    final existingTransaction = existingTransactionIndex >= 0
+        ? transactions[existingTransactionIndex]
+        : null;
 
     final matches = <Map<String, dynamic>>[];
     for (final account in accounts) {
@@ -68,9 +70,16 @@ class BankSmsLedger {
       return const BankSmsLedgerResult(false, 'بیش از یک حساب با این شناسه پیدا شد؛ ثبت خودکار متوقف شد.');
     }
 
+    // If a prior partial write left the transaction but lost the account record,
+    // recreate the account without duplicating that transaction.
+    if (existingTransaction != null && matches.length == 1) {
+      return const BankSmsLedgerResult(true, 'این پیامک قبلاً ثبت شده و حساب آن موجود است.');
+    }
+
     final accountId = matches.isNotEmpty
         ? matches.single['id'].toString()
-        : 'sms-${base64Url.encode(utf8.encode('$bank|$accountNo'))}';
+        : (existingTransaction?['accountId']?.toString() ??
+            'sms-${base64Url.encode(utf8.encode('$bank|$accountNo'))}');
     final account = matches.isNotEmpty ? matches.single : <String, dynamic>{
       'id': accountId,
       'bank': bank,
@@ -98,20 +107,25 @@ class BankSmsLedger {
     }
     if (matches.isEmpty) accounts.add(account);
 
-    transactions.add({
-      'accountId': accountId,
-      'bank': bank,
-      'title': section == null || section.isEmpty ? bank : '${bank} • ${section}',
-      'amount': amount,
-      'credit': credit,
-      'at': DateTime.fromMillisecondsSinceEpoch(receivedAt).toIso8601String(),
-      'transfer': false,
-      'source': 'sms',
-      'smsId': smsId,
-    });
+    if (existingTransaction == null) {
+      transactions.add({
+        'accountId': accountId,
+        'bank': bank,
+        'title': section == null || section.isEmpty ? bank : '${bank} • ${section}',
+        'amount': amount,
+        'credit': credit,
+        'at': DateTime.fromMillisecondsSinceEpoch(receivedAt).toIso8601String(),
+        'transfer': false,
+        'source': 'sms',
+        'smsId': smsId,
+      });
+    }
 
     await prefs.setString(_accountsKey, jsonEncode(accounts));
     await prefs.setString(_transactionsKey, jsonEncode(transactions));
+    if (existingTransaction != null) {
+      return const BankSmsLedgerResult(true, 'حساب جاافتاده از روی پیامک قبلی بازسازی شد؛ تراکنش تکراری ساخته نشد.');
+    }
     return BankSmsLedgerResult(true, matches.isEmpty ? 'حساب جدید با شماره حساب یکتا ساخته و تراکنش ثبت شد.' : 'تراکنش به حساب موجود متصل شد.');
   }
 }
