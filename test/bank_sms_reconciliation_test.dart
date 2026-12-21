@@ -81,6 +81,45 @@ void main() {
       expect(result.single.isReconciled, isFalse);
     });
 
+    test('reconciles each account independently when observations are interleaved', () {
+      final result = BankSmsReconciliation.compare(
+        observations: const [
+          {
+            'accountId': 'account-a',
+            'smsId': 'a-old',
+            'balance': 100000,
+            'observedAt': 1000000,
+          },
+          {
+            'accountId': 'account-b',
+            'smsId': 'b-only',
+            'balance': 50000,
+            'observedAt': 1500000,
+          },
+          {
+            'accountId': 'account-a',
+            'smsId': 'a-new',
+            'balance': 95000,
+            'observedAt': 2000000,
+          },
+        ],
+        transactions: [
+          {
+            'accountId': 'account-a',
+            'source': 'sms',
+            'amount': 5000,
+            'credit': false,
+            'at': DateTime.fromMillisecondsSinceEpoch(2000000)
+                .toIso8601String(),
+          },
+        ],
+      );
+
+      expect(result, hasLength(1));
+      expect(result.single.accountId, 'account-a');
+      expect(result.single.unexplainedDifference, 0);
+    });
+
     test('sorts out-of-order observations before comparing', () {
       final result = BankSmsReconciliation.compare(
         observations: const [
