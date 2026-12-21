@@ -143,7 +143,8 @@ class BankSmsParser {
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
-    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text) ||\n        RegExp(r'[0-9]\\s*\\+').hasMatch(text);
+    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text) ||
+        RegExp(r'[0-9]\s*\+').hasMatch(text);
     final isDebit = RegExp(r'برداشت|خرید|پرداخت').hasMatch(text);
     if (isCredit == isDebit) {
       return const BankSmsParseResult.review(
