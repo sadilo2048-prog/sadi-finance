@@ -133,6 +133,12 @@ class BankSmsParser {
         RegExp(r'(?:،|,)??\s*([\d,]+)\s*ریال\s*از\s*بخش').allMatches(text),
         text,
       );
+    } else if (bank == 'بانک سامان') {
+      // Bloo notifications state the amount as "X ریال".
+      amount = _firstInt(
+        RegExp(r'([\d,]+)\s*ریال').allMatches(text),
+        text,
+      );
     } else {
       amount = _firstInt(
         RegExp(r'(?:برداشت|واریز|مبلغ)\s*:?\s*(-?\s*[\d,]+)')
