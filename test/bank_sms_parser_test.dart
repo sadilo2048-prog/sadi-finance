@@ -159,7 +159,7 @@ void main() {
     test('confirmed numeric sender outranks a conflicting body marker', () {
       final result = BankSmsParser.parse(
         senderId: '90004800',
-        body: 'بانک ملت حساب: 2906013783 واریز: 500000 ریال مانده: 5427169 ریال',
+        body: 'بانک ملت\nحساب: 2906013783\nواریز\n-500,000\nمانده: 5,427,169',
       );
 
       expect(result.requiresReview, isFalse);
