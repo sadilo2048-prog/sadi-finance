@@ -373,7 +373,7 @@ const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0x
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
 String? bankLogoName(String bank) {
  const logos={
-  'بانک ملی':'melli','بانک ملت':'mellat','بانک تجارت':'tejarat','بانک سپه':'sepah',
+  'بانک ملی':'melli','بانک ملی ایران':'melli','بانک ملت':'mellat','بانک تجارت':'tejarat','بانک سپه':'sepah',
   'بانک صادرات':'saderat','بانک رفاه':'refah','بانک مسکن':'maskan','بانک کشاورزی':'keshavarzi',
   'بانک پاسارگاد':'pasargad','بانک پارسیان':'parsian','بانک سامان':'saman',
   'بانک اقتصاد نوین':'eghtesad-novin','بانک شهر':'shahr','بانک دی':'dey',
