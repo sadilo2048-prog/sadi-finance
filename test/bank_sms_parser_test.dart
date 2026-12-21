@@ -55,6 +55,27 @@ void main() {
       expect(result.transaction!.isCredit, isFalse);
     });
 
+    test('parses the exact Tejarat credit SMS with a full 13-digit account', () {
+      final result = BankSmsParser.parse(
+        body: '''
+*بانک تجارت*
+حساب: 0160125479336
+واریز: 10,000 ریال
+از طريق: شتاب
+مانده: 70,100 ریال
+1405/09/30
+03:28
+''',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک تجارت');
+      expect(result.transaction!.accountNumber, '0160125479336');
+      expect(result.transaction!.amount, 10000);
+      expect(result.transaction!.isCredit, isTrue);
+      expect(result.transaction!.balance, 70100);
+    });
+
     test('routes unknown or incomplete messages to manual review', () {
       final unknown = BankSmsParser.parse(
         senderId: '00000',
