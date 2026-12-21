@@ -139,6 +139,63 @@ void main() {
       expect(result.transaction!.isCredit, isFalse);
     });
 
+    test('known full account number takes priority over a conflicting sender', () {
+      final result = BankSmsParser.parse(
+        senderId: '90004800',
+        body: 'حساب: 2906013783 واریز: 500000 ریال مانده: 5427169 ریال 05/09/30-08:40',
+        knownAccountBanks: const <String, List<String>>{
+          '2906013783': <String>['بانک ملت'],
+        },
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک ملت');
+      expect(result.transaction!.accountNumber, '2906013783');
+      expect(result.transaction!.amount, 500000);
+      expect(result.transaction!.isCredit, isTrue);
+      expect(result.transaction!.balance, 5427169);
+    });
+
+    test('learned sender mapping is used when account is not known', () {
+      final result = BankSmsParser.parse(
+        senderId: '987654321',
+        body: 'حساب: 2906013783 برداشت: 700700 ریال مانده: 127203 ریال',
+        learnedSenderBanks: const <String, String>{
+          '987654321': 'بانک ملت',
+        },
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک ملت');
+    });
+
+    test('conflicting account mappings are sent to manual review', () {
+      final result = BankSmsParser.parse(
+        senderId: '90004800',
+        body: 'حساب: 2906013783 واریز: 500000 ریال مانده: 5427169 ریال',
+        knownAccountBanks: const <String, List<String>>{
+          '2906013783': <String>['بانک ملت', 'بانک تجارت'],
+        },
+      );
+
+      expect(result.requiresReview, isTrue);
+      expect(result.reason, contains('تعارض'));
+    });
+
+    test('explicit user bank choice resolves an account conflict', () {
+      final result = BankSmsParser.parse(
+        senderId: '90004800',
+        body: 'حساب: 2906013783 واریز: 500000 ریال مانده: 5427169 ریال',
+        knownAccountBanks: const <String, List<String>>{
+          '2906013783': <String>['بانک ملت', 'بانک تجارت'],
+        },
+        bankOverride: 'بانک ملت',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک ملت');
+    });
+
     test('routes unknown or incomplete messages to manual review', () {
       final unknown = BankSmsParser.parse(
         senderId: '00000',
