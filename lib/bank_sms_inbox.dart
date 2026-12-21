@@ -555,6 +555,13 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     final body = _safeBody((item['body'] ?? '').toString());
     final ms = (item['receivedAt'] as num?)?.toInt() ?? 0;
     final date = DateTime.fromMillisecondsSinceEpoch(ms).toLocal().toString();
+    final resolvedBank = (item['manualBank'] ?? item['bank'] ?? '').toString();
+    final hasAccountNumber = BankSmsIdentityRepository.normalizeAccountNumber(
+      (item['accountNumber'] ?? '').toString(),
+    ).length >= 5;
+    final matchingAccounts = _accounts.where(
+      (account) => account['bank']?.toString() == resolvedBank,
+    ).toList();
     return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: review ? Colors.orangeAccent.withOpacity(.45) : _gold.withOpacity(.25))),
@@ -594,6 +601,43 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
               if (value != null) _chooseBank(item, value);
             },
           ),
+          if (!hasAccountNumber && resolvedBank.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            if (matchingAccounts.isEmpty)
+              const Text(
+                'برای این بانک هنوز حسابی ثبت نشده است؛ ابتدا حساب را در بخش بانک‌ها و کارت‌ها اضافه کن.',
+                style: TextStyle(color: Colors.white60, fontSize: 10),
+              )
+            else
+              DropdownButtonFormField<String>(
+                value: null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'حساب مقصد را برای این پیامک انتخاب کن',
+                  labelStyle: const TextStyle(color: Colors.white70, fontSize: 11),
+                  filled: true,
+                  fillColor: Colors.black26,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+                dropdownColor: _panel,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+                items: matchingAccounts.map((account) {
+                  final id = account['id'].toString();
+                  final number = BankSmsIdentityRepository.normalizeAccountNumber(
+                    (account['accountNumber'] ?? '').toString(),
+                  );
+                  final suffix = number.length >= 4 ? ' ••••${number.substring(number.length - 4)}' : '';
+                  return DropdownMenuItem<String>(
+                    value: id,
+                    child: Text('${account['name'] ?? 'حساب بانکی'}$suffix'),
+                  );
+                }).toList(),
+                onChanged: _busy ? null : (value) {
+                  if (value != null) _chooseAccount(item, value);
+                },
+              ),
+          ],
         ],
         const SizedBox(height: 5),
         Text(date.substring(0, 16), style: const TextStyle(color: Colors.white38, fontSize: 10)),
