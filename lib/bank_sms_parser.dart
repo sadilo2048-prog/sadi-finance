@@ -193,10 +193,6 @@ class BankSmsParser {
         ? null
         : int.tryParse(balanceText.replaceAll(RegExp(r'[^0-9]'), ''));
 
-    final accountNumber = _capture(
-      text,
-      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{6,}[0-9])',
-    );
     final maskedCard = _capture(
       text,
       r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
