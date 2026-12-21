@@ -68,6 +68,23 @@ void main() {
       expect(result.category, BankSmsMessageCategory.informational);
     });
 
+    test('does not mistake balance-only number for transaction amount', () {
+      final result = BankSmsIntelligence.classify(
+        body: 'برداشت از حساب شما انجام شد\\nمانده: 500,000 ریال',
+      );
+
+      expect(result.category, BankSmsMessageCategory.unknown);
+      expect(result.reasonCode, 'transaction_without_amount');
+    });
+
+    test('recognizes transaction amount before a separate balance field', () {
+      final result = BankSmsIntelligence.classify(
+        body: 'برداشت پول\\n5,000,000 ریال از حساب شما\\nموجودی: 26,469,580 ریال',
+      );
+
+      expect(result.category, BankSmsMessageCategory.completedTransaction);
+    });
+
     test('does not promote transaction words without a numeric amount', () {
       final result = BankSmsIntelligence.classify(
         body: 'برداشت از حساب شما انجام شد',
