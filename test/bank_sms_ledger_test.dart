@@ -204,6 +204,8 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(jsonDecode(prefs.getString('sf_bank_transactions_v1')!), isEmpty);
 
+  });
+
   test('older SMS cannot overwrite a newer observed account balance', () async {
     await BankSmsLedger.importMessage(
       smsId: 'sms-newer',
@@ -237,6 +239,5 @@ void main() {
     expect(accounts.single['observedBalance'], 200000);
     expect(accounts.single['observedAt'], 1796000000000);
     expect(transactions, hasLength(2));
-  });
   });
 }
