@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_parser.dart';
+import 'bank_sms_auto_processor.dart';
 import 'bank_sms_identity_repository.dart';
 import 'bank_sms_ledger.dart';
+import 'bank_sms_sender_rule_sync.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class BankSmsInboxPage extends StatefulWidget {
   const BankSmsInboxPage({super.key});
@@ -20,18 +23,147 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   static const _panel = Color(0xFF1B1B1B);
   bool _loading = true, _permission = false, _busy = false;
   List<Map<String, dynamic>> _messages = [];
+  List<String> _bankNames = [];
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     try { _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); }
     catch (_) { _messages = []; }
+    _refreshBankNames(prefs);
     try { _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false; }
     catch (_) { _permission = false; }
     try { await _collectPending(); } catch (_) { /* Keep locally stored messages for retry. */ }
     try { await _importStoredMessages(); } catch (_) { /* Per-message errors are shown on the affected card. */ }
     if (mounted) setState(() => _loading = false);
   }
+  void _refreshBankNames(SharedPreferences prefs) {
+    final names = <String>{
+      ...BankSmsIdentityRepository.profiles.map((profile) => profile.bankName),
+    };
+    try {
+      final saved = jsonDecode(
+        prefs.getString(_senderIdentityKey) ?? '{}',
+      ) as Map<String, dynamic>;
+      for (final value in saved.values) {
+        final name = value.toString().trim();
+        if (name.isNotEmpty) names.add(name);
+      }
+    } catch (_) {}
+    _bankNames = names.toList()..sort();
+  }
+
+  Future<void> _manageSenderIdentity() async {
+    final senderController = TextEditingController();
+    final bankController = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('ثبت شناسه فرستنده بانک'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: senderController,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                  labelText: 'سرشماره عددی یا شناسه نامی',
+                  hintText: 'مثلاً 09999987641 یا Bloo',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: bankController,
+                decoration: const InputDecoration(
+                  labelText: 'نام اصلی بانک یا مؤسسه',
+                  hintText: 'مثلاً بانک سامان یا پتروکارت',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'شناسه‌های ثبت‌شده فقط پس از همگام‌سازی به دستگاه‌های دیگر همین حساب منتقل می‌شوند. متن پیامک و اطلاعات مالی ارسال نمی‌شود.',
+                style: TextStyle(color: Colors.white60, fontSize: 10, height: 1.6),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('ذخیره شناسه'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved == true) {
+      final sender = senderController.text.trim();
+      final bank = bankController.text.trim();
+      final key = BankSmsIdentityRepository.normalizeSender(sender);
+      if (key.isEmpty || bank.isEmpty) {
+        _toast('شناسه فرستنده و نام بانک را کامل وارد کن.');
+      } else {
+        try {
+          await BankSmsSenderRuleSync.saveLocalRule(
+            sender: sender,
+            bankName: bank,
+          );
+          final prefs = await SharedPreferences.getInstance();
+          _refreshBankNames(prefs);
+          await _importStoredMessages();
+          if (mounted) {
+            setState(() {});
+            _toast('شناسه $sender برای $bank ذخیره شد. برای انتقال به گوشی دیگر، همگام‌سازی را اجرا کن.');
+          }
+        } catch (error) {
+          _toast('ذخیره شناسه انجام نشد: $error');
+        }
+      }
+    }
+    senderController.dispose();
+    bankController.dispose();
+  }
+
+  Future<void> _syncSenderRules() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) {
+        _toast('برای همگام‌سازی شناسه‌ها ابتدا وارد حساب گوگل شو.');
+        return;
+      }
+      final result = await BankSmsSenderRuleSync.sync(
+        client: Supabase.instance.client,
+        userId: user.id,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      _refreshBankNames(prefs);
+      await _importStoredMessages();
+      if (mounted) {
+        setState(() {});
+        _toast(result.conflicts.isNotEmpty
+            ? 'همگام‌سازی انجام شد؛ ${result.conflicts.length} شناسه تعارض دارد و نیازمند اصلاح دستی است.'
+            : 'همگام‌سازی شناسه‌ها موفق بود؛ ارسال ${result.uploaded} و دریافت ${result.downloaded} قاعده.');
+      }
+    } catch (error) {
+      _toast('شناسه‌ها روی گوشی حفظ شدند؛ همگام‌سازی ابری هنوز آماده نیست یا خطا دارد: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<BankSmsParseResult> _parseMessage(Map<String, dynamic> item) async {
     final prefs = await SharedPreferences.getInstance();
     final accountBanks = await BankSmsLedger.accountBankIndex();
@@ -94,14 +226,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     }
     final sender = (item['sender'] ?? '').toString().trim();
     if (sender.isNotEmpty) {
-      Map<String, dynamic> saved = <String, dynamic>{};
-      try {
-        saved = Map<String, dynamic>.from(
-          jsonDecode(prefs.getString(_senderIdentityKey) ?? '{}') as Map,
-        );
-      } catch (_) {}
-      saved[sender] = bank;
-      await prefs.setString(_senderIdentityKey, jsonEncode(saved));
+      await BankSmsSenderRuleSync.saveLocalRule(
+        sender: sender,
+        bankName: bank,
+      );
     }
     await _save();
     await _importStoredMessages();
@@ -173,64 +301,15 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     if (changed) await _save();
   }
   Future<void> _collectPending() async {
-    final payload = await _channel.invokeMethod<String>('takePendingMessages');
-    if (payload == null || payload.isEmpty) return;
-    final pending = (jsonDecode(payload) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final known = _messages.map((e) => e['id'].toString()).toSet();
-    for (final item in pending) {
-      final id = item['id'].toString();
-      if (known.contains(id)) continue;
-      final sender = (item['sender'] ?? '').toString();
-      final body = (item['body'] ?? '').toString();
-      final result = await _parseMessage({'sender': sender, 'body': body});
-      final tx = result.transaction;
-      final receivedAt = (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
-      var review = result.requiresReview;
-      var reason = result.reason;
-      var imported = false;
-      var parseStatus = tx == null ? 'review' : 'parsed';
-      var ledgerStatus = tx == null ? 'not_attempted' : 'pending';
-      var ledgerReason = reason;
-      if (tx != null) {
-        try {
-          final ledger = await BankSmsLedger.importMessage(
-            smsId: id, bank: tx.bank, amount: tx.amount, credit: tx.isCredit,
-            balance: tx.balance, accountNumber: tx.accountNumber,
-            cardLast4: tx.cardLast4, section: tx.section, receivedAt: receivedAt,
-          );
-          imported = ledger.imported;
-          review = !ledger.imported;
-          reason = ledger.reason;
-          ledgerStatus = ledger.imported ? 'saved' : 'blocked';
-          ledgerReason = ledger.reason;
-        } catch (error) {
-          review = true;
-          ledgerStatus = 'error';
-          ledgerReason = 'خطای داخلی ذخیره‌سازی (${error.runtimeType})؛ بازخوانی را بزنید.';
-          reason = ledgerReason;
-        }
-      }
-      if (review && (reason ?? '').trim().isEmpty) {
-        reason = 'علت ثبت‌نشدن مشخص نیست؛ برای تلاش دوباره بازخوانی را بزنید.';
-      }
-      _messages.insert(0, {
-        'id': id, 'sender': sender, 'body': body,
-        'receivedAt': receivedAt,
-        'review': review, 'imported': imported, 'reason': reason,
-        'parseStatus': parseStatus, 'ledgerStatus': ledgerStatus,
-        'ledgerReason': ledgerReason,
-        if (tx != null) 'bank': tx.bank,
-        if (tx != null) 'amount': tx.amount,
-        if (tx != null) 'credit': tx.isCredit,
-        if (tx != null) 'balance': tx.balance,
-        if (tx != null) 'accountNumber': tx.accountNumber,
-        if (tx != null) 'cardLast4': tx.cardLast4,
-        if (tx != null) 'section': tx.section,
-      });
-      known.add(id);
+    await BankSmsAutoProcessor.processPendingMessages();
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+    } catch (_) {
+      // Preserve the current in-memory list if the saved inbox cannot be read.
     }
-    _messages = _messages.take(100).toList();
-    await _save();
   }
   Future<void> _enable() async {
     setState(() => _busy = true);
@@ -382,6 +461,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       backgroundColor: const Color(0xFF101010),
       appBar: AppBar(backgroundColor: _panel, title: const Text('دریافت پیامک بانکی'),
         actions: [
+          IconButton(tooltip: 'ثبت شناسه عددی یا نامی', onPressed: _manageSenderIdentity,
+            icon: const Icon(Icons.add_link_rounded, color: _gold)),
+          IconButton(tooltip: 'همگام‌سازی شناسه‌ها', onPressed: _busy ? null : _syncSenderRules,
+            icon: const Icon(Icons.cloud_sync_outlined, color: _gold)),
           IconButton(tooltip: 'کپی گزارش تشخیصی', onPressed: _copyReport,
             icon: const Icon(Icons.copy_all_outlined, color: _gold)),
           IconButton(tooltip: 'بازخوانی و تلاش دوباره', onPressed: _busy ? null : _retry,
@@ -464,10 +547,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
             ),
             dropdownColor: _panel,
             style: const TextStyle(color: Colors.white, fontSize: 12),
-            items: BankSmsIdentityRepository.profiles
-                .map((profile) => DropdownMenuItem<String>(
-                      value: profile.bankName,
-                      child: Text(profile.bankName),
+            items: _bankNames
+                .map((bankName) => DropdownMenuItem<String>(
+                      value: bankName,
+                      child: Text(bankName),
                     ))
                 .toList(),
             onChanged: _busy ? null : (value) {

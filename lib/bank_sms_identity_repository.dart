@@ -41,6 +41,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک ملی ایران',
+      senderIds: <String>['700717'],
       bodyMarkers: <String>['بانک ملی ایران', 'بانک ملی'],
     ),
     BankSmsIdentityProfile(
@@ -89,6 +90,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک سامان',
+      senderIds: <String>['09999987641'],
       senderAliases: <String>['بلو'],
       bodyMarkers: <String>['بانک سامان'],
     ),
@@ -168,7 +170,8 @@ class BankSmsIdentityRepository {
       for (final profile in profiles) {
         if (profile.bankName == accountName) return profile;
       }
-      return null;
+      // Account mappings are user-confirmed identities and may name a custom bank.
+      return BankSmsIdentityProfile(bankName: accountName);
     }
 
     final learnedName = (learnedSenderBank ?? '').trim();
@@ -176,7 +179,9 @@ class BankSmsIdentityRepository {
       for (final profile in profiles) {
         if (profile.bankName == learnedName) return profile;
       }
-      return null;
+      // A user may register a bank that is not part of the built-in catalog.
+      // Generic transaction parsing can still use this confirmed bank identity.
+      return BankSmsIdentityProfile(bankName: learnedName);
     }
 
     final sender = normalizeSender(senderId ?? '');

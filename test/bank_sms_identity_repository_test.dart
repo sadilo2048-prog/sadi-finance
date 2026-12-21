@@ -30,6 +30,34 @@ void main() {
       expect(profile?.bankName, 'بانک ملت');
     });
 
+    test('resolves numeric Bloo sender as Saman', () {
+      final profile = BankSmsIdentityRepository.resolve(
+        senderId: '09999987641',
+        body: 'برداشت پول',
+      );
+
+      expect(profile?.bankName, 'بانک سامان');
+    });
+
+    test('resolves numeric Melli sender', () {
+      final profile = BankSmsIdentityRepository.resolve(
+        senderId: '700717',
+        body: 'برداشت',
+      );
+
+      expect(profile?.bankName, 'بانک ملی ایران');
+    });
+
+    test('resolves a user-defined bank from a confirmed sender mapping', () {
+      final profile = BankSmsIdentityRepository.resolve(
+        senderId: 'CustomSender',
+        body: 'برداشت',
+        learnedSenderBank: 'بانک آزمایشی',
+      );
+
+      expect(profile?.bankName, 'بانک آزمایشی');
+    });
+
     test('resolves Persian Bloo sender alias as Saman', () {
       final profile = BankSmsIdentityRepository.resolve(
         senderId: 'بلو',

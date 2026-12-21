@@ -104,6 +104,45 @@ void main() {
       expect(result.transaction!.balance, 60100);
     });
 
+    test('classifies PetroCard sports section without the cultural prefix', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.petroCardSender,
+        body: 'شرکت عملیات غیر صنعتی برداشت 21,000,000 ریال از بخش ورزشی حساب شما برداشت شد. موجودی: 287,837,901 ریال',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.section, 'فرهنگی ورزشی');
+      expect(result.transaction!.amount, 21000000);
+    });
+
+    test('resolves numeric Bloo sender and Bank Melli sender', () {
+      final bloo = BankSmsParser.parse(
+        senderId: '09999987641',
+        body: 'برداشت پول 5,000,000 ریال از حساب شما پرید. موجودی: 26,469,580 ریال',
+      );
+      final melli = BankSmsParser.parse(
+        senderId: '700717',
+        body: 'برداشت 250,000 ریال از حساب شما. مانده: 500,000 ریال',
+      );
+
+      expect(bloo.requiresReview, isFalse);
+      expect(bloo.transaction!.bank, 'بانک سامان');
+      expect(melli.requiresReview, isFalse);
+      expect(melli.transaction!.bank, 'بانک ملی ایران');
+    });
+
+    test('parses a user-defined bank selected during manual review', () {
+      final result = BankSmsParser.parse(
+        senderId: 'custom_sender',
+        body: 'برداشت 250,000 ریال مانده: 500,000 ریال',
+        bankOverride: 'بانک آزمایشی',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک آزمایشی');
+      expect(result.transaction!.amount, 250000);
+    });
+
     test('parses Bloo Saman withdrawal amount and balance', () {
       final result = BankSmsParser.parse(
         senderId: 'بلو',

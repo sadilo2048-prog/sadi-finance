@@ -37,6 +37,8 @@ import 'receivables/debt_ledger_sync_adapter.dart';
 import 'receivables/debt_net_position.dart';
 import 'debt_transaction_actions.dart';
 import 'banks_cards_page.dart';
+import 'bank_sms_sender_rule_sync.dart';
+import 'bank_sms_auto_processor.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -366,13 +368,13 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.5.2+45';
+const appReleaseVersion = '0.5.3+48';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
 String? bankLogoName(String bank) {
  const logos={
-  'بانک ملی':'melli','بانک ملت':'mellat','بانک تجارت':'tejarat','بانک سپه':'sepah',
+  'بانک ملی':'melli','بانک ملی ایران':'melli','بانک ملت':'mellat','بانک تجارت':'tejarat','بانک سپه':'sepah',
   'بانک صادرات':'saderat','بانک رفاه':'refah','بانک مسکن':'maskan','بانک کشاورزی':'keshavarzi',
   'بانک پاسارگاد':'pasargad','بانک پارسیان':'parsian','بانک سامان':'saman',
   'بانک اقتصاد نوین':'eghtesad-novin','بانک شهر':'shahr','بانک دی':'dey',
@@ -722,6 +724,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  bool _syncAgainRequested=false;
  bool _syncShowMessageRequested=false;
  Timer? _autoSyncTimer;
+ Timer? _bankSmsPollTimer;
  bool _cloudChangesPending=false;
  int _localChangeRevision=0;
  Future<void> _notificationQueue = Future<void>.value();
@@ -1033,6 +1036,26 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
      }
     }
    }
+   if (showMessage) {
+    try {
+     final senderRuleSync = await BankSmsSenderRuleSync.sync(
+      client: client,
+      userId: userId,
+     );
+     await SadiDiagnostics.record(
+      'bank_sms_sender_rules.sync',
+      details: 'uploaded=${senderRuleSync.uploaded}; downloaded=${senderRuleSync.downloaded}; conflicts=${senderRuleSync.conflicts.length}',
+     );
+    } catch (error, stack) {
+     // Sender-rule sync is isolated from financial records. If the optional
+     // rules table is not deployed yet, finance sync must still complete.
+     await SadiDiagnostics.recordError(
+      'bank_sms_sender_rules.sync.failed',
+      error,
+      stack,
+     );
+    }
+   }
    final prefs = await SharedPreferences.getInstance();
    if(showMessage){
     await prefs.setStringList('sf_archived_debt_case_ids',archivedDebtCaseIds.toList());
@@ -1068,7 +1091,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  Set<String> archivedDebtCaseIds={},restoredDebtCaseIds={},deletedDebtCaseIds={};
  List<FinanceSection> financeSections=FinanceSection.defaults();
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();_loadMusicControlPosition();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();_loadMusicControlPosition();unawaited(BankSmsAutoProcessor.processPendingMessages());_bankSmsPollTimer=Timer.periodic(const Duration(seconds:20),(_){if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed){unawaited(BankSmsAutoProcessor.processPendingMessages());}});}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
   if(state==AppLifecycleState.paused && _cloudChangesPending){
@@ -1079,6 +1102,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(state==AppLifecycleState.resumed){
    if(musicEnabled)unawaited(_musicPlayer.resume());
    unawaited(_refreshBackgroundSyncState());
+   unawaited(BankSmsAutoProcessor.processPendingMessages());
   }
  }
  Future<void> _refreshBackgroundSyncState() async {
@@ -1105,6 +1129,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _autoSyncTimer?.cancel();
+  _bankSmsPollTimer?.cancel();
   unawaited(_musicPlayer.dispose());
   _musicControlPosition.dispose();
   super.dispose();
@@ -1242,7 +1267,9 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-       Text('نسخه ۰.۵.۲+۴۵', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('نسخه ۰.۵.۳+۴۸', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• ثبت شناسه عددی و نامی فرستنده بانک توسط کاربر و همگام‌سازی قواعد تأییدشده'),
+       Text('• انتقال پنجره بانک‌ها و کارت‌ها به زیر تصویر کلی وضعیت مالی در داشبورد'),
        Text('• گزارش‌گیر صندوق پیامک با کپی گزارش امن؛ نمایش علت دقیق ثبت یا عدم ثبت حساب'),
        Text('• بهبود استخراج شماره حساب با فاصله یا خط تیره و ثبت نتیجه ذخیره‌سازی در گزارش'),
        Text('• دسترسی مستقیم به بانک‌ها و کارت‌ها از پایین پنجره تغییرات نسخه'),
@@ -2914,6 +2941,8 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
  Padding(padding:const EdgeInsets.fromLTRB(2,5,2,14),child:Row(children:[const Icon(Icons.calendar_today_rounded,color:muted,size:12),const SizedBox(width:7),Text(jdate(now),style:const TextStyle(color:muted,fontSize:10)),const Spacer(),InkWell(onTap:openFinancialCalendar,borderRadius:BorderRadius.circular(30),child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:gold.withOpacity(.09),borderRadius:BorderRadius.circular(30),border:Border.all(color:gold.withOpacity(.2))),child:const Row(children:[Icon(Icons.calendar_month_rounded,color:gold,size:12),SizedBox(width:5),Text('تقویم مالی',style:TextStyle(color:gold,fontSize:9,fontWeight:FontWeight.w800))])))])),
  glass(Stack(children:[Positioned(left:-35,top:-55,child:Container(width:175,height:175,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[gold.withOpacity(.18),gold.withOpacity(0)])))),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Container(width:8,height:8,decoration:const BoxDecoration(color:Color(0xFF8FD4A6),shape:BoxShape.circle)),const SizedBox(width:7),const Text('تصویر کلی وضعیت مالی',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w700)),const Spacer(),const Icon(Icons.insights_rounded,color:gold,size:19)]),const SizedBox(height:15),const Text('مانده کل تعهدات',style:TextStyle(color:Colors.white60,fontSize:11)),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerRight,child:Text(cash(metrics.remainingBalance),style:const TextStyle(color:Color(0xFFF3D99F),fontSize:31,fontWeight:FontWeight.w900))),const SizedBox(height:5),const Text('مبلغی که هنوز باید پرداخت شود',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:17),ClipRRect(borderRadius:BorderRadius.circular(20),child:Stack(children:[Container(height:9,color:Colors.white.withOpacity(.1)),FractionallySizedBox(widthFactor:ratio,child:Container(height:9,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFFFFE6A8),gold,Color(0xFF8B642D)]))))])),const SizedBox(height:8),Row(children:[Text('تسویه‌شده '+fa((ratio*100).round().toString())+'٪',style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:10,fontWeight:FontWeight.w800)),const Spacer(),Text('از '+cash(total),style:const TextStyle(color:Colors.white54,fontSize:9))]),const SizedBox(height:16),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('پرداخت‌شده',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(cash(metrics.paidTotal),style:const TextStyle(color:Color(0xFF9ED7B0),fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('اقساط باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openInstallments.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))])),Container(width:1,height:30,color:Colors.white12),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('بدهی باز',style:TextStyle(color:Colors.white54,fontSize:9)),const SizedBox(height:4),Text(fa(openDebts.toString()),style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w900))]))])])]),padding:const EdgeInsets.fromLTRB(18,18,18,17),radius:26,tint:const Color(0xFF29251D),onTap:()=>setState(()=>tab=3)),
  const SizedBox(height:12),
+  glass(Row(children:[bankLogo('بانک ملت',size:40),const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('بانک‌ها و کارت‌ها',style:TextStyle(fontSize:12,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('مدیریت حساب‌ها، دارایی و گردش بانکی',style:TextStyle(color:muted,fontSize:9))])),const Icon(Icons.chevron_left_rounded,color:gold)]),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const BanksCardsPage())),padding:const EdgeInsets.all(13),radius:18,tint:const Color(0xFF203027)),
+ const SizedBox(height:12),
  glass(InkWell(onTap:syncBusy?null:()async{try{await syncCloud(showMessage:true);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('همگام‌سازی ناموفق: '+e.toString()),duration:const Duration(seconds:8)));}},borderRadius:BorderRadius.circular(14),child:Row(children:[Container(width:39,height:39,decoration:BoxDecoration(color:(syncError!=null?Colors.redAccent:gold).withOpacity(.13),borderRadius:BorderRadius.circular(13)),child:Icon(syncBusy?Icons.sync_rounded:syncError!=null?Icons.cloud_off_rounded:Icons.cloud_done_rounded,color:syncError!=null?Colors.redAccent:gold,size:20)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(syncBusy?'در حال همگام‌سازی':syncError!=null?'همگام‌سازی نیاز به بررسی دارد':lastSyncAt!=null?'اطلاعات به‌روز است':'همگام‌سازی انجام نشده',style:const TextStyle(fontSize:11,fontWeight:FontWeight.w900)),const SizedBox(height:3),Text(syncError??(lastSyncAt!=null?'آخرین بروزرسانی: '+jdate(lastSyncAt!)+' • '+fa(lastSyncAt!.hour.toString().padLeft(2,'0'))+':'+fa(lastSyncAt!.minute.toString().padLeft(2,'0')):'برای بروزرسانی لمس کن'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:muted,fontSize:9))])),if(syncBusy)const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold))else const Icon(Icons.chevron_left_rounded,color:gold)])),padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),radius:18),
  const SizedBox(height:19),heading('خلاصه عملکرد','سه شاخص مهم برای تصمیم‌گیری سریع'),
  Row(children:[stat(Icons.calendar_month_rounded,'اقساط این ماه',cash(metrics.currentMonthInstallmentRemaining),gold,()=>setState(()=>tab=1)),const SizedBox(width:9),stat(Icons.warning_amber_rounded,'عقب‌افتاده',fa(overdue.length.toString()),overdue.isEmpty?const Color(0xFF9ED7B0):const Color(0xFFFF8585),()=>overdue.isNotEmpty?showCaseDetails(overdue.first):setState(()=>tab=1)),const SizedBox(width:9),stat(Icons.event_available_rounded,'سه روز آینده',fa(upcomingDue.length.toString()),const Color(0xFF8EC7E8),()=>upcomingDue.isNotEmpty?showCaseDetails(upcomingDue.first):setState(()=>tab=1))]),
@@ -2922,7 +2951,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
  const SizedBox(height:20),heading('روند پرداخت‌ها','مقایسه پرداخت‌های شش ماه اخیر'),
  glass(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[const Icon(Icons.show_chart_rounded,color:gold,size:19),const SizedBox(width:7),const Text('پرداخت ماهانه',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900)),const Spacer(),Text(cash(monthly.fold<int>(0,(a,b)=>a+b)),style:const TextStyle(color:gold,fontSize:11,fontWeight:FontWeight.w900))]),const SizedBox(height:17),SizedBox(height:108,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:List.generate(6,(i){final value=monthly[i],h=value==0?4.0:(74.0*value/maxMonthly).clamp(5.0,74.0);final m=DateTime(now.year,now.month-(5-i),1),label=fa(Jalali.fromDateTime(m).month.toString()),current=i==5;return Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[Text(value==0?'—':(value/maxMonthly*100).round().toString()+'٪',style:TextStyle(color:current?gold:muted,fontSize:8)),const SizedBox(height:5),Container(height:h,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:current?[const Color(0xFFFFE6A8),gold,const Color(0xFF8B642D)]:[const Color(0xFFB99A60),const Color(0xFF51432B)]),borderRadius:const BorderRadius.vertical(top:Radius.circular(8)),boxShadow:value>0?[BoxShadow(color:gold.withOpacity(current ? .18 : .06),blurRadius:current?10:4)]:null)),const SizedBox(height:7),Text(label,style:TextStyle(color:current?gold:muted,fontSize:9,fontWeight:current?FontWeight.w900:FontWeight.w500))])));}))),const SizedBox(height:6),const Text('ستون روشن‌تر نشان‌دهنده ماه جاری است.',style:TextStyle(color:Colors.white38,fontSize:8))]),onTap:()=>setState(()=>tab=3)),
  const SizedBox(height:20),heading('دسترسی سریع','عملیات اصلی همیشه در دسترس'),
-  glass(Row(children:[bankLogo('بانک ملت',size:40),const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('بانک‌ها و کارت‌ها',style:TextStyle(fontSize:12,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('مدیریت حساب‌ها، دارایی و گردش بانکی',style:TextStyle(color:muted,fontSize:9))])),const Icon(Icons.chevron_left_rounded,color:gold)]),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const BanksCardsPage())),padding:const EdgeInsets.all(13),radius:18,tint:const Color(0xFF203027)),
+
   const SizedBox(height:10),
  Row(children:[action(Icons.add_card_rounded,'ثبت قسط','تعهد جدید',()=>add('قسط')),const SizedBox(width:9),action(Icons.add_circle_outline_rounded,'ثبت بدهی','تعهد جدید',()=>add('بدهی')),const SizedBox(width:9),action(Icons.payments_rounded,'ثبت پرداخت','تسویه',pay)]),
  const SizedBox(height:20),heading('اولویت امروز',overdue.isEmpty&&upcomingDue.isEmpty?'فعلاً مورد فوری برای پیگیری نداری':'مواردی که بهتر است زودتر بررسی شوند',onTap:()=>setState(()=>tab=1)),
