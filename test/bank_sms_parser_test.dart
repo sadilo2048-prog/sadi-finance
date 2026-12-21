@@ -156,6 +156,16 @@ void main() {
       expect(result.transaction!.balance, 5427169);
     });
 
+    test('confirmed numeric sender outranks a conflicting body marker', () {
+      final result = BankSmsParser.parse(
+        senderId: '90004800',
+        body: 'بانک ملت حساب: 2906013783 واریز: 500000 ریال مانده: 5427169 ریال',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک اقتصاد نوین');
+    });
+
     test('learned sender mapping is used when account is not known', () {
       final result = BankSmsParser.parse(
         senderId: '987654321',
