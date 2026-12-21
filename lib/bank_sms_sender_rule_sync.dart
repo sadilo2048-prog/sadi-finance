@@ -177,7 +177,29 @@ class BankSmsSenderRuleSync {
     DateTime updatedAt,
     int revision,
   ) {
-    final numeric = RegExp(r'^\d+.hasMatch(key);
+    final numeric = RegExp(r'^\d+
+    return <String, dynamic>{
+      'user_id': userId,
+      'sender_key': key,
+      'sender_type': numeric ? 'numeric' : 'named',
+      'bank_name': bank,
+      'revision': revision,
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
+  }
+}
+).hasMatch(key);
+    return <String, dynamic>{
+      'user_id': userId,
+      'sender_key': key,
+      'sender_type': numeric ? 'numeric' : 'named',
+      'bank_name': bank,
+      'revision': revision,
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
+  }
+}
+).hasMatch(key);
     return <String, dynamic>{
       'user_id': userId,
       'sender_key': key,
