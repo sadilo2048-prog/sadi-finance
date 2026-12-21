@@ -298,7 +298,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       'شماره حساب: $masked',
       'نوع/مبلغ: ${item['credit'] == null && tx == null ? 'نامشخص' : ((item['credit'] ?? tx?.isCredit) == true ? 'واریز' : 'برداشت')} — $amount',
       'مانده: $balance',
-      'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'موفق'}',
+      'نتیجه پردازش: ${item['parseStatus'] == 'parsed' ? 'موفق' : (parsed.reason ?? 'نامشخص')}',
       'ثبت در دفتر حساب: ${item['ledgerStatus'] == 'saved' ? 'موفق' : item['ledgerStatus'] == 'blocked' ? 'متوقف' : item['ledgerStatus'] == 'error' ? 'خطای ذخیره‌سازی' : 'انجام نشده'}',
       'علت/نتیجه ثبت: ${item['ledgerReason'] ?? item['reason'] ?? 'ثبت هنوز انجام نشده'}',
     ];
@@ -338,7 +338,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         body: raw,
       );
       final tx = parsedResult.transaction;
-      final account = tx?.accountNumber ?? '';
+      final account = (item['accountNumber'] ?? tx?.accountNumber ?? '').toString();
       final sender = (item['sender'] ?? '').toString();
       final receivedAt = (item['receivedAt'] as num?)?.toInt();
       final stamp = receivedAt == null
@@ -349,10 +349,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         'پیامک ${i + 1} — $stamp',
         'شناسه فرستنده: ${sender.length > 4 ? '••••${sender.substring(sender.length - 4)}' : 'پنهان'}',
         'طول متن دریافتی: ${raw.length} نویسه؛ تعداد سطر: ${raw.split('\n').length}',
-        'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+        'بانک: ${item['bank'] ?? tx?.bank ?? 'شناسایی نشد'}',
         'حساب: ${account.length >= 4 ? '••••${account.substring(account.length - 4)}' : 'استخراج نشد'}',
-        'مبلغ: ${tx == null ? 'استخراج نشد' : _money(tx.amount)}',
-        'مانده: ${tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance)}',
+        'مبلغ: ${(item['amount'] ?? tx?.amount) == null ? 'استخراج نشد' : _money(item['amount'] ?? tx?.amount)}',
+        'مانده: ${(item['balance'] ?? tx?.balance) == null ? 'استخراج نشد' : _money(item['balance'] ?? tx?.balance)}',
         'تشخیص پیامک: ${item['parseStatus'] ?? (tx == null ? 'review' : 'parsed')}',
         'وضعیت ثبت دفتر: ${item['ledgerStatus'] ?? 'نامشخص'}',
         'علت ثبت/عدم ثبت: ${item['ledgerReason'] ?? item['reason'] ?? parsedResult.reason ?? 'ثبت نشده'}',
