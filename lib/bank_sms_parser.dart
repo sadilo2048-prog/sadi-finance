@@ -87,14 +87,39 @@ class BankSmsParser {
   static BankSmsParseResult parse({
     required String body,
     String? senderId,
+    Map<String, List<String>> knownAccountBanks = const <String, List<String>>{},
+    Map<String, String> learnedSenderBanks = const <String, String>{},
+    String? bankOverride,
   }) {
     final text = _clean(body);
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
-
-    final identity = BankSmsIdentityRepository.resolve(
-      body: text,
-      senderId: sender,
+    final normalizedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
+      accountNumber ?? '',
     );
+    final accountBanks = (knownAccountBanks[normalizedAccount] ?? const <String>[])
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet();
+    if (accountBanks.length > 1) {
+      return const BankSmsParseResult.review(
+        'تعارض شناسایی: شماره حساب قبلاً به بیش از یک بانک نسبت داده شده است؛ انتخاب دستی لازم است.',
+      );
+    }
+    final learnedSender = learnedSenderBanks[
+      BankSmsIdentityRepository.normalizeSender(sender)
+    ];
+    final identity = bankOverride != null
+        ? BankSmsIdentityRepository.resolve(
+            body: text,
+            senderId: sender,
+            accountBank: bankOverride,
+          )
+        : BankSmsIdentityRepository.resolve(
+            body: text,
+            senderId: sender,
+            accountBank: accountBanks.isEmpty ? null : accountBanks.single,
+            learnedSenderBank: learnedSender,
+          );
     final bank = identity?.bankName;
     String? section;
 
