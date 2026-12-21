@@ -104,6 +104,20 @@ void main() {
       expect(result.transaction!.balance, 60100);
     });
 
+    test('identifies Mellat from its Latin sender ID when SMS body omits bank name', () {
+      final result = BankSmsParser.parse(
+        senderId: 'Mellat',
+        body: 'حساب 123456789 برداشت2,000,000 مانده3,437,869 05/09/28-00:00',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک ملت');
+      expect(result.transaction!.accountNumber, '123456789');
+      expect(result.transaction!.amount, 2000000);
+      expect(result.transaction!.balance, 3437869);
+      expect(result.transaction!.isCredit, isFalse);
+    });
+
     test('routes unknown or incomplete messages to manual review', () {
       final unknown = BankSmsParser.parse(
         senderId: '00000',
