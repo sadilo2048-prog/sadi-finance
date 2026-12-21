@@ -38,6 +38,7 @@ import 'receivables/debt_net_position.dart';
 import 'debt_transaction_actions.dart';
 import 'banks_cards_page.dart';
 import 'bank_sms_sender_rule_sync.dart';
+import 'bank_sms_auto_processor.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -723,6 +724,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  bool _syncAgainRequested=false;
  bool _syncShowMessageRequested=false;
  Timer? _autoSyncTimer;
+ Timer? _bankSmsPollTimer;
  bool _cloudChangesPending=false;
  int _localChangeRevision=0;
  Future<void> _notificationQueue = Future<void>.value();
@@ -1089,7 +1091,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  List<Map<String,dynamic>> items=[],history=[]; Set<String> deletedItemIds={};
  Set<String> archivedDebtCaseIds={},restoredDebtCaseIds={},deletedDebtCaseIds={};
  List<FinanceSection> financeSections=FinanceSection.defaults();
- @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();_loadMusicControlPosition();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load();_loadMusicSettings();_loadMusicControlPosition();unawaited(BankSmsAutoProcessor.processPendingMessages());_bankSmsPollTimer=Timer.periodic(const Duration(seconds:20),(_){if(WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed){unawaited(BankSmsAutoProcessor.processPendingMessages());}});}
  @override void didChangeAppLifecycleState(AppLifecycleState state){
   if(state==AppLifecycleState.paused && musicEnabled){unawaited(_musicPlayer.pause());}
   if(state==AppLifecycleState.paused && _cloudChangesPending){
@@ -1100,6 +1102,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
   if(state==AppLifecycleState.resumed){
    if(musicEnabled)unawaited(_musicPlayer.resume());
    unawaited(_refreshBackgroundSyncState());
+   unawaited(BankSmsAutoProcessor.processPendingMessages());
   }
  }
  Future<void> _refreshBackgroundSyncState() async {
@@ -1126,6 +1129,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver{
  @override void dispose(){
   WidgetsBinding.instance.removeObserver(this);
   _autoSyncTimer?.cancel();
+  _bankSmsPollTimer?.cancel();
   unawaited(_musicPlayer.dispose());
   _musicControlPosition.dispose();
   super.dispose();
