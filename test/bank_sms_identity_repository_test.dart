@@ -53,7 +53,7 @@ void main() {
         body: 'برداشت 10000',
       );
 
-      expect(profile?.bankName, 'بانک اقتصاد نوین');
+      expect(profile, isNull);
     });
 
     test('prioritizes verified numeric sender over a conflicting body marker', () {
@@ -62,7 +62,7 @@ void main() {
         body: '*بانک تجارت* برداشت: 10000',
       );
 
-      expect(profile, isNull);
+      expect(profile?.bankName, 'بانک اقتصاد نوین');
     });
   });
 }
