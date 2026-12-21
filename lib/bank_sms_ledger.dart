@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bank_sms_reconciliation.dart';
+
 class BankSmsLedgerResult {
   const BankSmsLedgerResult(this.imported, this.reason);
   final bool imported;
@@ -29,6 +31,26 @@ class BankSmsLedger {
       return values;
     } catch (_) {
       return <Map<String, dynamic>>[];
+    }
+  }
+
+  /// Computes local balance-reconciliation diagnostics from the separate
+  /// bank observations and transaction ledger. No records are auto-corrected.
+  static Future<List<BankSmsReconciliationResult>>
+      reconciliationResults() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final transactions = (jsonDecode(
+        prefs.getString(_transactionsKey) ?? '[]',
+      ) as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+      return BankSmsReconciliation.compare(
+        observations: await balanceObservations(),
+        transactions: transactions,
+      );
+    } catch (_) {
+      return <BankSmsReconciliationResult>[];
     }
   }
 
