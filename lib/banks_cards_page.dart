@@ -50,11 +50,63 @@ class _BanksCardsPageState extends State<BanksCardsPage>{
     name.dispose();mask.dispose();accountNumber.dispose();opening.dispose();
   }
   Future<void> _details(String bank,bool credit)async{
-    final rows=entries.where((e)=>e.bank==bank&&e.credit==credit).toList()..sort((a,b)=>b.at.compareTo(a.at));
-    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(c)=>Directionality(textDirection:TextDirection.rtl,child:SafeArea(child:SizedBox(height:MediaQuery.of(c).size.height*.75,child:Column(children:[
-      Padding(padding:const EdgeInsets.all(16),child:Row(children:[Expanded(child:Text(bank+' • '+(credit?'افزایش موجودی':'برداشت و هزینه'),style:const TextStyle(fontWeight:FontWeight.bold))),IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.close))])),
-      Expanded(child:rows.isEmpty?const Center(child:Text('هنوز تراکنشی برای نمایش وجود ندارد.',style:TextStyle(color:_muted))):ListView.separated(itemCount:rows.length,padding:const EdgeInsets.all(12),separatorBuilder:(_,__)=>const Divider(color:Colors.white12),itemBuilder:(c,i){final e=rows[i];final stamp=e.at.toString().substring(0,16);return ListTile(leading:Icon(e.credit?Icons.south_west:Icons.north_east,color:e.credit?Colors.greenAccent:Colors.redAccent),title:Text(e.title),subtitle:Text(_fa(stamp)+' • '+(e.source=='sms'?'پیامک بانک':'ثبت دستی')),trailing:Text((e.credit?'+':'−')+_money(e.amount),style:TextStyle(color:e.credit?Colors.greenAccent:Colors.redAccent,fontSize:10,fontWeight:FontWeight.bold)));}))
-    ])))));
+    final allRows=entries.where((e)=>e.bank==bank&&e.credit==credit).toList()..sort((a,b)=>b.at.compareTo(a.at));
+    var sectionFilter='همه';
+    await showModalBottomSheet<void>(
+      context:context,
+      isScrollControlled:true,
+      backgroundColor:_panel,
+      builder:(c)=>StatefulBuilder(builder:(c,refresh)=>Directionality(
+        textDirection:TextDirection.rtl,
+        child:SafeArea(child:SizedBox(
+          height:MediaQuery.of(c).size.height*.75,
+          child:Column(children:[
+            Padding(
+              padding:const EdgeInsets.all(16),
+              child:Row(children:[
+                Expanded(child:Text(bank+' • '+(credit?'افزایش موجودی':'برداشت و هزینه'),style:const TextStyle(fontWeight:FontWeight.bold))),
+                IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.close)),
+              ]),
+            ),
+            if(bank=='پتروکارت') Padding(
+              padding:const EdgeInsets.fromLTRB(12,0,12,10),
+              child:Wrap(spacing:8,children:['همه','رستوران','ورزشی'].map((label)=>ChoiceChip(
+                label:Text(label),
+                selected:sectionFilter==label,
+                selectedColor:_gold.withOpacity(.2),
+                backgroundColor:Colors.white10,
+                labelStyle:TextStyle(color:sectionFilter==label?_gold:Colors.white70,fontSize:11),
+                side:BorderSide(color:sectionFilter==label?_gold:Colors.white24),
+                onSelected:(_)=>refresh(()=>sectionFilter=label),
+              )).toList()),
+            ),
+            Expanded(child:Builder(builder:(context){
+              final rows=allRows.where((entry){
+                if(sectionFilter=='رستوران')return entry.title.contains('رستوران');
+                if(sectionFilter=='ورزشی')return entry.title.contains('ورزشی');
+                return true;
+              }).toList();
+              if(rows.isEmpty)return const Center(child:Text('تراکنشی برای این فیلتر وجود ندارد.',style:TextStyle(color:_muted)));
+              return ListView.separated(
+                itemCount:rows.length,
+                padding:const EdgeInsets.all(12),
+                separatorBuilder:(_,__)=>const Divider(color:Colors.white12),
+                itemBuilder:(c,i){
+                  final e=rows[i];
+                  final stamp=e.at.toString().substring(0,16);
+                  return ListTile(
+                    leading:Icon(e.credit?Icons.south_west:Icons.north_east,color:e.credit?Colors.greenAccent:Colors.redAccent),
+                    title:Text(e.title),
+                    subtitle:Text(_fa(stamp)+' • '+(e.source=='sms'?'پیامک بانک':'ثبت دستی')),
+                    trailing:Text((e.credit?'+':'−')+_money(e.amount),style:TextStyle(color:e.credit?Colors.greenAccent:Colors.redAccent,fontSize:10,fontWeight:FontWeight.bold)),
+                  );
+                },
+              );
+            })),
+          ]),
+        )),
+      )),
+    );
   }
   Widget _bar(String label,int n,Color color,VoidCallback tap)=>Expanded(child:Material(color:color.withOpacity(.07),borderRadius:BorderRadius.circular(12),child:InkWell(onTap:tap,borderRadius:BorderRadius.circular(12),child:Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),border:Border.all(color:color.withOpacity(.25))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.bold)),const SizedBox(height:7),Text(_money(n),style:TextStyle(color:color,fontWeight:FontWeight.w900,fontSize:12)),const SizedBox(height:3),const Text('لمس برای جزئیات',style:TextStyle(color:_muted,fontSize:8))])))));
   Widget _bankCard(String bank){
