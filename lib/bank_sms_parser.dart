@@ -95,7 +95,7 @@ class BankSmsParser {
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
     final accountNumber = _capture(
       text,
-      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{6,}[0-9])',
+      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{3,}[0-9])',
     );
     final normalizedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
       accountNumber ?? '',
@@ -143,7 +143,7 @@ class BankSmsParser {
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
-    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text);
+    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text) ||\n        RegExp(r'[0-9]\\s*\\+').hasMatch(text);
     final isDebit = RegExp(r'برداشت|خرید|پرداخت').hasMatch(text);
     if (isCredit == isDebit) {
       return const BankSmsParseResult.review(
@@ -169,7 +169,7 @@ class BankSmsParser {
       );
     } else {
       amount = _firstInt(
-        RegExp(r'(?:برداشت|واریز|مبلغ)\s*:?\s*(-?\s*[\d,]+)')
+        RegExp(r'(?:حواله\s*پل|برداشت|واریز|مبلغ)\s*[:：]?\s*(-?\s*[\d,]+)')
             .allMatches(text),
         text,
       );
