@@ -97,7 +97,7 @@ class BankSmsParser {
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
     final accountNumber = _capture(
       text,
-      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{3,}[0-9])',
+      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?|برداشت\s*از)\s*[:：]?\s*([0-9][0-9\s-]{3,}[0-9])',
     );
     final normalizedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
       accountNumber ?? '',
