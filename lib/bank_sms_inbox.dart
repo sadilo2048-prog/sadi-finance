@@ -196,8 +196,12 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     return out.toString() + ' ریال';
   }
   String _safeBody(String body) => body.replaceAllMapped(
-    RegExp(r'((?:حساب|شماره حساب)\s*:?\s*)([0-9۰-۹٠-٩]{8,})'),
-    (m) => (m.group(1) ?? '') + '••••' + (m.group(2) ?? '').substring((m.group(2) ?? '').length - 4),
+    RegExp(r'((?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*)([0-9۰-۹٠-٩][0-9۰-۹٠-٩ -]{6,}[0-9۰-۹٠-٩])'),
+    (m) {
+      final digits = (m.group(2) ?? '').replaceAll(RegExp(r'[^0-9۰-۹٠-٩]'), '');
+      final suffix = digits.length >= 4 ? digits.substring(digits.length - 4) : digits;
+      return (m.group(1) ?? '') + '••••' + suffix;
+    },
   );
   Widget _diagnostic(Map<String, dynamic> item) {
     final sender = (item['sender'] ?? '').toString();
