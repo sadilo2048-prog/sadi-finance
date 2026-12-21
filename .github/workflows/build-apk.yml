@@ -7,7 +7,7 @@ concurrency:
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "feature/**", "test/**", "fix/**", "Banks-cards" ]
+    branches: [ "main", "feature/**", "test/**", "fix/**", "prototype/**", "Banks-cards" ]
   pull_request:
     branches: [ "feature/complete-backup-sync-ui" ]
 
