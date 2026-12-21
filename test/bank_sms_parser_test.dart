@@ -104,6 +104,26 @@ void main() {
       expect(result.transaction!.balance, 60100);
     });
 
+    test('parses Bloo Saman withdrawal amount and balance', () {
+      final result = BankSmsParser.parse(
+        senderId: 'بلو',
+        body: '''
+برداشت پول
+سیدصادق عزیز، 5,000,000ریال از حساب شما پرید.
+موجودی: 26,469,580 ریال
+۱۱:۳۵
+۱۴۰۵.۰۹.۳۰
+''',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک سامان');
+      expect(result.transaction!.amount, 5000000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 26469580);
+      expect(result.transaction!.accountNumber, isNull);
+    });
+
     test('identifies Mellat from its Latin sender ID when SMS body omits bank name', () {
       final result = BankSmsParser.parse(
         senderId: 'Mellat',
