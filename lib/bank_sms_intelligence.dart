@@ -113,6 +113,33 @@ class BankSmsIntelligence {
   static bool _matches(List<RegExp> patterns, String text) =>
       patterns.any((pattern) => pattern.hasMatch(text));
 
+  /// A number elsewhere in the SMS (especially the balance) is not enough.
+  /// Require a plausible amount after a transaction signal and stop scanning
+  /// when a balance label is reached.
+  static bool _hasTransactionAmount(String text) {
+    final signals = RegExp(
+      r'برداشت|واریز|خرید|کارت\\s*به\\s*کارت|انتقال\\s*وجه|حواله|پرداخت|دریافت\\s*وجه|\\b(?:debited|credited|withdrawn|deposited|transferred|paid)\\b',
+      caseSensitive: false,
+    );
+    final amount = RegExp(
+      r'(?:مبلغ\\s*[:：]?\\s*)?[-+]?\\s*(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{4,})(?![0-9])\\s*(?:ریال|تومان)?',
+    );
+    for (final signal in signals.allMatches(text)) {
+      final end = (signal.end + 160).clamp(0, text.length);
+      var segment = text.substring(signal.end, end);
+      final balance = RegExp(r'مانده|موجودی').firstMatch(segment);
+      if (balance != null) segment = segment.substring(0, balance.start);
+      final candidate = amount.firstMatch(segment);
+      if (candidate == null) continue;
+      final token = candidate.group(0) ?? '';
+      final hasCurrency = RegExp(r'ریال|تومان').hasMatch(token);
+      final hasGrouping = RegExp(r'[,٬،]').hasMatch(token);
+      final hasAmountLabel = RegExp(r'مبلغ').hasMatch(token);
+      if (hasCurrency || hasGrouping || hasAmountLabel) return true;
+    }
+    return false;
+  }
+
   static BankSmsClassification classify({
     required String body,
     String? senderId,
@@ -175,7 +202,7 @@ class BankSmsIntelligence {
     }
 
     if (_matches(_transactionPatterns, text)) {
-      if (!_amountPattern.hasMatch(text)) {
+      if (!_hasTransactionAmount(text)) {
         return result(BankSmsMessageCategory.unknown, 0.75,
             'transaction_without_amount',
             'نشانه تراکنش وجود دارد اما مبلغ قابل تشخیص نیست.');
