@@ -9,10 +9,10 @@ if not manifest.exists():
 text = manifest.read_text(encoding="utf-8")
 permission = '    <uses-permission android:name="android.permission.RECEIVE_SMS"/>'
 if "android.permission.RECEIVE_SMS" not in text:
-    marker = re.search(r"<application\\b", text)
+    marker = re.search(r"<application\b", text)
     if not marker:
         raise SystemExit("application tag not found")
-    text = text[:marker.start()] + permission + "\\n    " + text[marker.start():]
+    text = text[:marker.start()] + permission + "\n    " + text[marker.start():]
 
 receiver = """        <receiver
             android:name=".BankSmsReceiver"
@@ -32,7 +32,7 @@ activity = next(root.rglob("MainActivity.kt"), None)
 if activity is None:
     raise SystemExit("MainActivity.kt not found")
 match = re.search(
-    r"^\\s*package\\s+([A-Za-z0-9_.]+)",
+    r"^\s*package\\s+([A-Za-z0-9_.]+)",
     activity.read_text(encoding="utf-8"),
     re.M,
 )
