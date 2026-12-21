@@ -90,7 +90,12 @@ void main() {
 
     test('extracts account numbers containing spaces or hyphens', () {
       final result = BankSmsParser.parse(
-        body: '*بانک تجارت*\\nشماره حساب: 0160-1254-79336\\nبرداشت: 118,500 ریال\\nمانده: 60,100 ریال',
+        body: '''
+*بانک تجارت*
+شماره حساب: 0160-1254-79336
+برداشت: 118,500 ریال
+مانده: 60,100 ریال
+''',
       );
 
       expect(result.requiresReview, isFalse);
