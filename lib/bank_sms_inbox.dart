@@ -47,13 +47,17 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         if (tx == null) {
           item['imported'] = false;
           item['review'] = true;
-          item['reason'] = (parsed.reason ?? '').trim().isEmpty
+          item['parseStatus'] = 'review';
+          item['ledgerStatus'] = 'not_attempted';
+          item['ledgerReason'] = (parsed.reason ?? '').trim().isEmpty
               ? 'اطلاعات پیامک برای ثبت خودکار کافی نیست؛ بررسی دستی لازم است.'
               : parsed.reason;
+          item['reason'] = item['ledgerReason'];
           changed = true;
           continue;
         }
 
+        item['parseStatus'] = 'parsed';
         item['bank'] = tx.bank;
         item['amount'] = tx.amount;
         item['credit'] = tx.isCredit;
@@ -75,14 +79,18 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         );
         item['imported'] = result.imported;
         item['review'] = !result.imported;
-        item['reason'] = (result.reason ?? '').trim().isEmpty
+        item['ledgerStatus'] = result.imported ? 'saved' : 'blocked';
+        item['ledgerReason'] = (result.reason ?? '').trim().isEmpty
             ? (result.imported ? 'ثبت پیامک تأیید شد.' : 'ثبت انجام نشد؛ دوباره تلاش کنید.')
             : result.reason;
+        item['reason'] = item['ledgerReason'];
         changed = true;
-      } catch (_) {
+      } catch (error) {
         item['imported'] = false;
         item['review'] = true;
-        item['reason'] = 'هنگام ذخیره حساب یا تراکنش خطای داخلی رخ داد؛ برای تلاش دوباره، بازخوانی را بزنید.';
+        item['ledgerStatus'] = 'error';
+        item['ledgerReason'] = 'خطای داخلی ذخیره‌سازی (${error.runtimeType})؛ برای تلاش دوباره، بازخوانی را بزنید.';
+        item['reason'] = item['ledgerReason'];
         changed = true;
       }
     }
@@ -104,6 +112,9 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       var review = result.requiresReview;
       var reason = result.reason;
       var imported = false;
+      var parseStatus = tx == null ? 'review' : 'parsed';
+      var ledgerStatus = tx == null ? 'not_attempted' : 'pending';
+      var ledgerReason = reason;
       if (tx != null) {
         try {
           final ledger = await BankSmsLedger.importMessage(
@@ -114,9 +125,13 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
           imported = ledger.imported;
           review = !ledger.imported;
           reason = ledger.reason;
-        } catch (_) {
+          ledgerStatus = ledger.imported ? 'saved' : 'blocked';
+          ledgerReason = ledger.reason;
+        } catch (error) {
           review = true;
-          reason = 'پیامک شناسایی شد، اما ذخیره حساب/تراکنش با خطا روبه‌رو شد؛ بازخوانی را بزنید.';
+          ledgerStatus = 'error';
+          ledgerReason = 'خطای داخلی ذخیره‌سازی (${error.runtimeType})؛ بازخوانی را بزنید.';
+          reason = ledgerReason;
         }
       }
       if (review && (reason ?? '').trim().isEmpty) {
@@ -126,6 +141,8 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         'id': id, 'sender': sender, 'body': body,
         'receivedAt': receivedAt,
         'review': review, 'imported': imported, 'reason': reason,
+        'parseStatus': parseStatus, 'ledgerStatus': ledgerStatus,
+        'ledgerReason': ledgerReason,
         if (tx != null) 'bank': tx.bank,
         if (tx != null) 'amount': tx.amount,
         if (tx != null) 'credit': tx.isCredit,
@@ -199,7 +216,9 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       'شماره حساب: $masked',
       'نوع/مبلغ: ${tx == null ? 'نامشخص' : (tx.isCredit ? 'واریز' : 'برداشت')} — $amount',
       'مانده: $balance',
-      'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'اطلاعات اصلی استخراج شد'}',
+      'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'موفق'}',
+      'ثبت در دفتر حساب: ${item['ledgerStatus'] == 'saved' ? 'موفق' : item['ledgerStatus'] == 'blocked' ? 'متوقف' : item['ledgerStatus'] == 'error' ? 'خطای ذخیره‌سازی' : 'انجام نشده'}',
+      'علت/نتیجه ثبت: ${item['ledgerReason'] ?? item['reason'] ?? 'ثبت هنوز انجام نشده'}',
     ];
     return Container(
       margin: const EdgeInsets.only(top: 7),
@@ -215,6 +234,60 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       ]),
     );
   }
+  String _buildReport() {
+    final imported = _messages.where((e) => e['imported'] == true).length;
+    final parsed = _messages.where((e) => e['parseStatus'] == 'parsed').length;
+    final failed = _messages.where((e) => e['ledgerStatus'] == 'blocked' || e['ledgerStatus'] == 'error').length;
+    final lines = <String>[
+      'گزارش تشخیصی صندوق پیامک بانکی — Sadi Finance',
+      'زمان تهیه: ${DateTime.now().toLocal().toString()}',
+      'مجوز دریافت پیامک: ${_permission ? 'فعال' : 'غیرفعال'}',
+      'تعداد پیامک‌های ذخیره‌شده: ${_messages.length}',
+      'پیامک‌های قابل‌تشخیص: $parsed',
+      'ثبت موفق در دفتر حساب: $imported',
+      'ثبت ناموفق/متوقف: $failed',
+      '--- جزئیات هر پیامک ---',
+    ];
+    for (var i = 0; i < _messages.length; i++) {
+      final item = _messages[i];
+      final raw = (item['body'] ?? '').toString();
+      final parsedResult = BankSmsParser.parse(
+        senderId: (item['sender'] ?? '').toString(),
+        body: raw,
+      );
+      final tx = parsedResult.transaction;
+      final account = tx?.accountNumber ?? '';
+      final sender = (item['sender'] ?? '').toString();
+      final receivedAt = (item['receivedAt'] as num?)?.toInt();
+      final stamp = receivedAt == null
+          ? 'نامشخص'
+          : DateTime.fromMillisecondsSinceEpoch(receivedAt).toLocal().toString();
+      lines.addAll([
+        '',
+        'پیامک ${i + 1} — $stamp',
+        'شناسه فرستنده: ${sender.length > 4 ? '••••${sender.substring(sender.length - 4)}' : 'پنهان'}',
+        'طول متن دریافتی: ${raw.length} نویسه؛ تعداد سطر: ${raw.split('\n').length}',
+        'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+        'حساب: ${account.length >= 4 ? '••••${account.substring(account.length - 4)}' : 'استخراج نشد'}',
+        'مبلغ: ${tx == null ? 'استخراج نشد' : _money(tx.amount)}',
+        'مانده: ${tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance)}',
+        'تشخیص پیامک: ${item['parseStatus'] ?? (tx == null ? 'review' : 'parsed')}',
+        'وضعیت ثبت دفتر: ${item['ledgerStatus'] ?? 'نامشخص'}',
+        'علت ثبت/عدم ثبت: ${item['ledgerReason'] ?? item['reason'] ?? parsedResult.reason ?? 'ثبت نشده'}',
+      ]);
+    }
+    lines.addAll([
+      '',
+      'حریم خصوصی: متن خام پیامک، شماره کامل حساب و شماره کامل فرستنده در این گزارش درج نشده است.',
+    ]);
+    return lines.join('\n');
+  }
+
+  Future<void> _copyReport() async {
+    await Clipboard.setData(ClipboardData(text: _buildReport()));
+    if (mounted) _toast('گزارش تشخیصی کپی شد؛ می‌توانی آن را اینجا جای‌گذاری کنی.');
+  }
+
   Future<void> _delete(String id) async {
     setState(() => _messages.removeWhere((e) => e['id'] == id));
     await _save();
@@ -227,6 +300,8 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       backgroundColor: const Color(0xFF101010),
       appBar: AppBar(backgroundColor: _panel, title: const Text('دریافت پیامک بانکی'),
         actions: [
+          IconButton(tooltip: 'کپی گزارش تشخیصی', onPressed: _copyReport,
+            icon: const Icon(Icons.copy_all_outlined, color: _gold)),
           IconButton(tooltip: 'بازخوانی و تلاش دوباره', onPressed: _busy ? null : _retry,
             icon: const Icon(Icons.refresh, color: _gold)),
           if (_messages.isNotEmpty) IconButton(onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
