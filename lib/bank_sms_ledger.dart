@@ -12,6 +12,60 @@ class BankSmsLedgerResult {
 class BankSmsLedger {
   static const _accountsKey = 'sf_bank_accounts_v1';
   static const _transactionsKey = 'sf_bank_transactions_v1';
+  static const _balanceObservationsKey = 'sf_bank_balance_observations_v1';
+
+  /// Returns the locally stored bank balance observations, ordered by receipt time.
+  /// Each observation is tied to one account and one SMS ID.
+  static Future<List<Map<String, dynamic>>> balanceObservations() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final raw = jsonDecode(prefs.getString(_balanceObservationsKey) ?? '[]') as List;
+      final values = raw
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+      values.sort((a, b) =>
+          ((a['observedAt'] as num?)?.toInt() ?? 0)
+              .compareTo((b['observedAt'] as num?)?.toInt() ?? 0));
+      return values;
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  static Future<bool> _recordBalanceObservation({
+    required SharedPreferences prefs,
+    required String accountId,
+    required String smsId,
+    required int balance,
+    required int observedAt,
+  }) async {
+    try {
+      final values = (jsonDecode(
+        prefs.getString(_balanceObservationsKey) ?? '[]',
+      ) as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+      if (values.any((value) => value['smsId']?.toString() == smsId)) {
+        return true;
+      }
+      values.add(<String, dynamic>{
+        'accountId': accountId,
+        'smsId': smsId,
+        'balance': balance,
+        'observedAt': observedAt,
+      });
+      values.sort((a, b) =>
+          ((a['observedAt'] as num?)?.toInt() ?? 0)
+              .compareTo((b['observedAt'] as num?)?.toInt() ?? 0));
+      // Keep a bounded local history; this is diagnostic evidence, not a ledger.
+      if (values.length > 5000) {
+        values.removeRange(0, values.length - 5000);
+      }
+      return prefs.setString(_balanceObservationsKey, jsonEncode(values));
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Returns every bank already associated with each normalized full account
   /// number. Multiple banks for one number are intentionally preserved so the
@@ -114,6 +168,13 @@ class BankSmsLedger {
     // If a prior partial write left the transaction but lost the account record,
     // recreate the account without duplicating that transaction.
     if (existingTransaction != null && matches.length == 1) {
+      await _recordBalanceObservation(
+        prefs: prefs,
+        accountId: matches.single['id'].toString(),
+        smsId: smsId,
+        balance: balance,
+        observedAt: receivedAt,
+      );
       return const BankSmsLedgerResult(true, 'این پیامک قبلاً ثبت شده و حساب آن موجود است.');
     }
 
@@ -174,6 +235,19 @@ class BankSmsLedger {
     final transactionsSaved = await prefs.setString(_transactionsKey, jsonEncode(transactions));
     if (!transactionsSaved) {
       return const BankSmsLedgerResult(false, 'حساب ذخیره شد، اما ذخیره تراکنش تأیید نشد؛ بازخوانی صندوق را برای تکمیل ثبت اجرا کن.');
+    }
+    final observationSaved = await _recordBalanceObservation(
+      prefs: prefs,
+      accountId: accountId,
+      smsId: smsId,
+      balance: balance,
+      observedAt: receivedAt,
+    );
+    if (!observationSaved) {
+      return const BankSmsLedgerResult(
+        true,
+        'تراکنش ثبت شد، اما سابقه مشاهده مانده ذخیره نشد؛ ثبت تراکنش حفظ شده است.',
+      );
     }
     if (existingTransaction != null) {
       return const BankSmsLedgerResult(true, 'حساب جاافتاده از روی پیامک قبلی بازسازی شد؛ تراکنش تکراری ساخته نشد.');
