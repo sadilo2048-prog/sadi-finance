@@ -366,7 +366,7 @@ Future<void> main() async {
   runApp(const SadiApp());
 }
 const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
-const appReleaseVersion = '0.5.1+40';
+const appReleaseVersion = '0.5.2+45';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
 Color bankColor(String b){final i=banks.indexOf(b);return bankColors[(i<0?0:i)%bankColors.length];}
@@ -1242,6 +1242,11 @@ void _scheduleAutoSync(){
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+       Text('نسخه ۰.۵.۲+۴۵', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+       Text('• گزارش‌گیر صندوق پیامک با کپی گزارش امن؛ نمایش علت دقیق ثبت یا عدم ثبت حساب'),
+       Text('• بهبود استخراج شماره حساب با فاصله یا خط تیره و ثبت نتیجه ذخیره‌سازی در گزارش'),
+       Text('• دسترسی مستقیم به بانک‌ها و کارت‌ها از پایین پنجره تغییرات نسخه'),
+       SizedBox(height: 12),
        Text('نسخه ۰.۴.۱۴', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
         Text('• پرداخت اضافه با تخصیص پلکانی به اقساط ماه‌های بعد، نمایش جزئیات و لغو کامل تخصیص‌ها'),
         SizedBox(height: 8),
@@ -1374,13 +1379,22 @@ void _scheduleAutoSync(){
      ),
     ),
     actions: [
+     TextButton.icon(
+      onPressed: () {
+       Navigator.of(dialogContext).pop();
+       Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => const BanksCardsPage(),
+       ));
+      },
+      icon: const Icon(Icons.account_balance_wallet_outlined),
+      label: const Text('بانک‌ها و کارت‌ها'),
+     ),
      FilledButton(
       style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: bg),
       onPressed: () => Navigator.of(dialogContext).pop(),
       child: const Text('متوجه شدم'),
      ),
-    ],
-   )),
+    ],   )),
   );
   await prefs.setString('sf_whats_new_seen_version', appReleaseVersion);
  }
