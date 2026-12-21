@@ -177,7 +177,7 @@ class BankSmsSenderRuleSync {
     DateTime updatedAt,
     int revision,
   ) {
-    final numeric = RegExp(r'^\d+
+    final numeric = RegExp(r'^\d+$').hasMatch(key);
     return <String, dynamic>{
       'user_id': userId,
       'sender_key': key,
