@@ -77,6 +77,15 @@ void main() {
       expect(result.reasonCode, 'transaction_without_amount');
     });
 
+    test('does not mistake account number plus balance for transaction amount', () {
+      final result = BankSmsIntelligence.classify(
+        body: 'برداشت از حساب 123456789 انجام شد\\nمانده: 500,000 ریال',
+      );
+
+      expect(result.category, BankSmsMessageCategory.unknown);
+      expect(result.reasonCode, 'transaction_without_amount');
+    });
+
     test('recognizes transaction amount before a separate balance field', () {
       final result = BankSmsIntelligence.classify(
         body: 'برداشت پول\n5,000,000 ریال از حساب شما\nموجودی: 26,469,580 ریال',
