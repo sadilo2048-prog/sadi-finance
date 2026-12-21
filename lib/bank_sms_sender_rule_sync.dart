@@ -28,36 +28,18 @@ class BankSmsSenderRuleSync {
     if (raw == null || raw.isEmpty) return <String, String>{};
     try {
       final decoded = jsonDecode(raw) as Map;
-      return <String, String>{
-        for (final entry in decoded.entries)
-          BankSmsIdentityRepository.normalizeSender(entry.key.toString()):
-              entry.value.toString().trim(),
-      }..removeWhere((key, value) => key.isEmpty || value.isEmpty);
+      final result = <String, String>{};
+      for (final entry in decoded.entries) {
+        final key = BankSmsIdentityRepository.normalizeSender(
+          entry.key.toString(),
+        );
+        final value = entry.value.toString().trim();
+        if (key.isNotEmpty && value.isNotEmpty) result[key] = value;
+      }
+      return result;
     } catch (_) {
       return <String, String>{};
     }
-  }
-
-  static Future<void> saveLocalRule({
-    required String sender,
-    required String bankName,
-  }) async {
-    final key = BankSmsIdentityRepository.normalizeSender(sender);
-    final bank = bankName.trim();
-    if (key.isEmpty || bank.isEmpty) {
-      throw ArgumentError('شناسه فرستنده و نام بانک الزامی است.');
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final rules = _readMap(prefs.getString(senderMapKey));
-    final versions = _readMap(prefs.getString(versionMapKey));
-    rules[key] = bank;
-    versions[key] = DateTime.now().toUtc().toIso8601String();
-    await prefs.setString(senderMapKey, jsonEncode(rules));
-    await prefs.setString(versionMapKey, jsonEncode(versions));
-
-    final conflicts = _readConflicts(prefs.getString(conflictKey))
-      ..removeWhere((item) => item['sender_key'] == key);
-    await prefs.setString(conflictKey, jsonEncode(conflicts));
   }
 
   static List<Map<String, String>> _readConflicts(String? raw) {
@@ -71,12 +53,37 @@ class BankSmsSenderRuleSync {
     }
   }
 
+  static Future<void> saveLocalRule({
+    required String sender,
+    required String bankName,
+  }) async {
+    final key = BankSmsIdentityRepository.normalizeSender(sender);
+    final bank = bankName.trim();
+    if (key.isEmpty || bank.isEmpty) {
+      throw ArgumentError('شناسه فرستنده و نام بانک الزامی است.');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final rules = _readMap(prefs.getString(senderMapKey));
+    final versions = _readMap(prefs.getString(versionMapKey));
+    rules[key] = bank;
+    versions[key] = DateTime.now().toUtc().toIso8601String();
+
+    await prefs.setString(senderMapKey, jsonEncode(rules));
+    await prefs.setString(versionMapKey, jsonEncode(versions));
+
+    final conflicts = _readConflicts(prefs.getString(conflictKey));
+    conflicts.removeWhere((item) => item['sender_key'] == key);
+    await prefs.setString(conflictKey, jsonEncode(conflicts));
+  }
+
   static Future<BankSmsSenderRuleSyncResult> sync({
     required SupabaseClient client,
     required String userId,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
+
     final localRules = _readMap(prefs.getString(senderMapKey));
     final localVersions = _readMap(prefs.getString(versionMapKey));
     final remoteRows = await client
@@ -108,6 +115,7 @@ class BankSmsSenderRuleSync {
       final localUpdatedAt = DateTime.tryParse(localVersions[key] ?? '');
 
       if (remoteBank.isEmpty) continue;
+
       if (localBank == null) {
         localRules[key] = remoteBank;
         if (remoteUpdatedAt != null) {
@@ -116,9 +124,11 @@ class BankSmsSenderRuleSync {
         downloaded++;
         continue;
       }
+
       if (localBank == remoteBank) {
         if (remoteUpdatedAt != null &&
-            (localUpdatedAt == null || remoteUpdatedAt.isAfter(localUpdatedAt))) {
+            (localUpdatedAt == null ||
+                remoteUpdatedAt.isAfter(localUpdatedAt))) {
           localVersions[key] = remoteUpdatedAt.toUtc().toIso8601String();
         }
         continue;
@@ -127,10 +137,16 @@ class BankSmsSenderRuleSync {
       if (localUpdatedAt != null &&
           remoteUpdatedAt != null &&
           localUpdatedAt.isAfter(remoteUpdatedAt)) {
-        uploads.add(_row(userId, key, localBank, localUpdatedAt,
-            ((remote['revision'] as num?)?.toInt() ?? 0) + 1));
+        uploads.add(_row(
+          userId,
+          key,
+          localBank,
+          localUpdatedAt,
+          ((remote['revision'] as num?)?.toInt() ?? 0) + 1,
+        ));
       } else if (localUpdatedAt == null ||
-          (remoteUpdatedAt != null && remoteUpdatedAt.isAfter(localUpdatedAt))) {
+          (remoteUpdatedAt != null &&
+              remoteUpdatedAt.isAfter(localUpdatedAt))) {
         localRules[key] = remoteBank;
         if (remoteUpdatedAt != null) {
           localVersions[key] = remoteUpdatedAt.toUtc().toIso8601String();
@@ -154,9 +170,9 @@ class BankSmsSenderRuleSync {
 
     if (uploads.isNotEmpty) {
       await client.from('bank_sms_sender_rules').upsert(
-            uploads,
-            onConflict: 'user_id,sender_key',
-          );
+        uploads,
+        onConflict: 'user_id,sender_key',
+      );
     }
 
     await prefs.setString(senderMapKey, jsonEncode(localRules));
@@ -178,39 +194,6 @@ class BankSmsSenderRuleSync {
     int revision,
   ) {
     final numeric = RegExp(r'^\d+$').hasMatch(key);
-    return <String, dynamic>{
-      'user_id': userId,
-      'sender_key': key,
-      'sender_type': numeric ? 'numeric' : 'named',
-      'bank_name': bank,
-      'revision': revision,
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-).hasMatch(key);
-    return <String, dynamic>{
-      'user_id': userId,
-      'sender_key': key,
-      'sender_type': numeric ? 'numeric' : 'named',
-      'bank_name': bank,
-      'revision': revision,
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-).hasMatch(key);
-    return <String, dynamic>{
-      'user_id': userId,
-      'sender_key': key,
-      'sender_type': numeric ? 'numeric' : 'named',
-      'bank_name': bank,
-      'revision': revision,
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-).hasMatch(key);
     return <String, dynamic>{
       'user_id': userId,
       'sender_key': key,
