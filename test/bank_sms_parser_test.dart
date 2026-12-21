@@ -76,6 +76,33 @@ void main() {
       expect(result.transaction!.balance, 70100);
     });
 
+    test('parses Bank Melli Pol transfer with a five-digit account and plus sign', () {
+      final result = BankSmsParser.parse(
+        senderId: '700717',
+        body: 'بانك ملي ايران\nحواله پل:500,000+\nحساب:27006\nمانده:1,000,040\n0930-19:13',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک ملی ایران');
+      expect(result.transaction!.accountNumber, '27006');
+      expect(result.transaction!.amount, 500000);
+      expect(result.transaction!.isCredit, isTrue);
+      expect(result.transaction!.balance, 1000040);
+    });
+
+    test('normalizes Arabic letters in Bank Sarmayeh SMS', () {
+      final result = BankSmsParser.parse(
+        body: 'بانك سرمايه\nانتقال وجه آني\nبرداشت از:2304-713-2606796-1\nمبلغ:500,000\nتاريخ:1405/9/30\nزمان:19:24:20\nمانده:99,400,500',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک سرمایه');
+      expect(result.transaction!.accountNumber, '2304-713-2606796-1');
+      expect(result.transaction!.amount, 500000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 99400500);
+    });
+
     test('parses Tejarat SMS with Persian digits and embedded bidi controls', () {
       final result = BankSmsParser.parse(
         body: '\u200f*بانک تجارت*\nحساب: \u200e۰۱۶۰۱۲۵۴۷۹۳۳۶\nواریز: \u200f۱۰٬۰۰۰ ریال\nمانده: \u200e۷۰٬۱۰۰ ریال',
