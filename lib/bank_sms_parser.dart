@@ -145,9 +145,24 @@ class BankSmsParser {
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
-    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text) ||
+    var isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text) ||
         RegExp(r'[0-9]\s*\+').hasMatch(text);
-    final isDebit = RegExp(r'برداشت|خرید|پرداخت').hasMatch(text);
+    // "پرداخت نوین" is the payment-service name used by Eghtesad Novin,
+    // not evidence that the transaction itself is a debit.
+    var isDebit = RegExp(r'برداشت|خرید').hasMatch(text) ||
+        RegExp(r'پرداخت\s*(?:قبض|خرید|اینترنتی|شارژ)').hasMatch(text);
+    if (!isCredit && !isDebit) {
+      // Some banks encode direction only in the signed amount line.
+      final signedAmount = RegExp(
+        r'(?:^|\\n)\\s*(?:مبلغ\\s*[:：]?\\s*)?([-+])\\s*[\\d,]+(?=\\s*(?:\\n|$))',
+        multiLine: true,
+      ).firstMatch(text);
+      if (signedAmount?.group(1) == '-') {
+        isDebit = true;
+      } else if (signedAmount?.group(1) == '+') {
+        isCredit = true;
+      }
+    }
     if (isCredit == isDebit) {
       return const BankSmsParseResult.review(
           'نوع تراکنش در پیامک روشن نیست.');
