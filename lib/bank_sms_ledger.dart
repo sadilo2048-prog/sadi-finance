@@ -135,8 +135,13 @@ class BankSmsLedger {
 
     if (matches.isNotEmpty) {
       if (accountNo.isNotEmpty) account['accountNumber'] = accountNo;
-      account['observedBalance'] = balance;
-      account['observedAt'] = receivedAt;
+      // SMS can be delivered or reprocessed out of order. Never replace a
+      // newer observed balance with an older notification's balance.
+      final previousObservedAt = (account['observedAt'] as num?)?.toInt();
+      if (previousObservedAt == null || receivedAt >= previousObservedAt) {
+        account['observedBalance'] = balance;
+        account['observedAt'] = receivedAt;
+      }
       account['cards'] = List<String>.from(account['cards'] is List ? account['cards'] : const <String>[]);
     }
     final suffix = (cardLast4 ?? '').replaceAll(RegExp(r'[^0-9]'), '');
