@@ -37,22 +37,46 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   Future<void> _importStoredMessages() async {
     var changed = false;
     for (final item in _messages) {
-      if (item['imported'] == true || item['review'] == true) continue;
-      if (item['bank'] == null || item['amount'] is! num) continue;
+      if (item['imported'] == true) continue;
+
+      // Re-parse the original locally stored SMS, including messages previously
+      // marked for review. This lets parser fixes recover old inbox entries.
+      final parsed = BankSmsParser.parse(
+        senderId: (item['sender'] ?? '').toString(),
+        body: (item['body'] ?? '').toString(),
+      );
+      final tx = parsed.transaction;
+      if (tx == null) {
+        if (item['review'] != true || item['reason'] != parsed.reason) {
+          item['review'] = true;
+          item['reason'] = parsed.reason ?? 'پیامک قابل شناسایی نیست.';
+          changed = true;
+        }
+        continue;
+      }
+
+      item['bank'] = tx.bank;
+      item['amount'] = tx.amount;
+      item['credit'] = tx.isCredit;
+      item['balance'] = tx.balance;
+      item['accountNumber'] = tx.accountNumber;
+      item['cardLast4'] = tx.cardLast4;
+      item['section'] = tx.section;
+
       final result = await BankSmsLedger.importMessage(
         smsId: item['id'].toString(),
-        bank: item['bank'].toString(),
-        amount: (item['amount'] as num).round(),
-        credit: item['credit'] == true,
-        balance: (item['balance'] as num?)?.round(),
-        accountNumber: item['accountNumber']?.toString(),
-        cardLast4: item['cardLast4']?.toString(),
-        section: item['section']?.toString(),
+        bank: tx.bank,
+        amount: tx.amount,
+        credit: tx.isCredit,
+        balance: tx.balance,
+        accountNumber: tx.accountNumber,
+        cardLast4: tx.cardLast4,
+        section: tx.section,
         receivedAt: (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
       item['imported'] = result.imported;
+      item['review'] = !result.imported;
       item['reason'] = result.reason;
-      if (!result.imported) item['review'] = true;
       changed = true;
     }
     if (changed) await _save();
