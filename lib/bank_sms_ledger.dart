@@ -7,8 +7,8 @@ class BankSmsLedgerResult {
   final String? reason;
 }
 
-/// Imports only transactions whose full bank-account number and post-transaction
-/// balance are present. Display names and card suffixes are never account keys.
+/// Imports transactions with a full account number, or an explicit local
+/// account selection when the SMS omits that number. Card suffixes are never keys.
 class BankSmsLedger {
   static const _accountsKey = 'sf_bank_accounts_v1';
   static const _transactionsKey = 'sf_bank_transactions_v1';
