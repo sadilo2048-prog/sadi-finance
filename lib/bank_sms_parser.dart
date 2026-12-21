@@ -67,6 +67,8 @@ class BankSmsParser {
       // Remove Unicode bidi controls that can be embedded around mixed Persian/Latin runs.
       .replaceAll(RegExp(r'[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'), '')
       .replaceAll('\u200c', ' ')
+      .replaceAll('ك', 'ک')
+      .replaceAll(RegExp(r'[يى]'), 'ی')
       .trim();
 
   static int? _firstInt(Iterable<RegExpMatch> matches, String text) {
