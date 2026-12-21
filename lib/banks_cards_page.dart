@@ -1,4 +1,5 @@
-import 'dart:async';\nimport 'dart:convert';
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,8 +27,10 @@ class _Entry {
 class BanksCardsPage extends StatefulWidget{const BanksCardsPage({super.key});@override State<BanksCardsPage> createState()=>_BanksCardsPageState();}
 class _BanksCardsPageState extends State<BanksCardsPage>{
   static const _ak='sf_bank_accounts_v1',_tk='sf_bank_transactions_v1';
-  List<_Account> accounts=[];List<_Entry> entries=[];bool loading=true;\n  Timer? _smsRefreshTimer;
-  @override void initState(){super.initState();_load();_smsRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted)_load();});}\n  @override void dispose(){_smsRefreshTimer?.cancel();super.dispose();}
+  List<_Account> accounts=[];List<_Entry> entries=[];bool loading=true;
+  Timer? _smsRefreshTimer;
+  @override void initState(){super.initState();_load();_smsRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted)_load();});}
+  @override void dispose(){_smsRefreshTimer?.cancel();super.dispose();}
   Future<void> _load()async{final p=await SharedPreferences.getInstance();await p.reload();try{accounts=(jsonDecode(p.getString(_ak)??'[]') as List).map((e)=>_Account.fromJson(Map<String,dynamic>.from(e))).toList();entries=(jsonDecode(p.getString(_tk)??'[]') as List).map((e)=>_Entry.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){accounts=[];entries=[];}if(mounted)setState(()=>loading=false);}
   Future<void> _save()async{final p=await SharedPreferences.getInstance();await p.setString(_ak,jsonEncode(accounts.map((e)=>e.toJson()).toList()));await p.setString(_tk,jsonEncode(entries.map((e)=>e.toJson()).toList()));}
   int _balance(_Account a){if(a.observedBalance!=null&&a.observedAt!=null){return a.observedBalance!+entries.where((e)=>e.accountId==a.id&&e.at.millisecondsSinceEpoch>a.observedAt!).fold<int>(0,(s,e)=>s+(e.credit?e.amount:-e.amount));}return a.opening+entries.where((e)=>e.accountId==a.id).fold<int>(0,(s,e)=>s+(e.credit?e.amount:-e.amount));}
