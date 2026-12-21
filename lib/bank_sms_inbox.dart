@@ -42,8 +42,8 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         final number = BankSmsIdentityRepository.normalizeAccountNumber(entry.key);
         final bank = entry.value.toString().trim();
         if (number.isEmpty || bank.isEmpty) continue;
-        final values = <String>{...(accountBanks[number] ?? <String>[]), bank};
-        accountBanks[number] = values.toList()..sort();
+        // An explicit user confirmation is the authoritative account mapping.
+        accountBanks[number] = <String>[bank];
       }
     } catch (_) {}
     final learnedSenders = <String, String>{};
@@ -284,17 +284,19 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     final raw = (item['body'] ?? '').toString();
     final parsed = BankSmsParser.parse(senderId: sender, body: raw);
     final tx = parsed.transaction;
-    final account = tx?.accountNumber;
+    final account = (item['accountNumber'] ?? tx?.accountNumber)?.toString();
     final masked = account == null || account.length < 4
         ? 'استخراج نشد'
         : '••••${account.substring(account.length - 4)}';
-    final amount = tx == null ? 'استخراج نشد' : _money(tx.amount);
-    final balance = tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance);
+    final amountValue = item['amount'] ?? tx?.amount;
+    final amount = amountValue == null ? 'استخراج نشد' : _money(amountValue);
+    final balanceValue = item['balance'] ?? tx?.balance;
+    final balance = balanceValue == null ? 'استخراج نشد' : _money(balanceValue);
     final details = <String>[
       'طول متن دریافتی: ${raw.length} نویسه | تعداد سطر: ${raw.split('\n').length}',
-      'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+      'بانک: ${item['bank'] ?? tx?.bank ?? 'شناسایی نشد'}',
       'شماره حساب: $masked',
-      'نوع/مبلغ: ${tx == null ? 'نامشخص' : (tx.isCredit ? 'واریز' : 'برداشت')} — $amount',
+      'نوع/مبلغ: ${item['credit'] == null && tx == null ? 'نامشخص' : ((item['credit'] ?? tx?.isCredit) == true ? 'واریز' : 'برداشت')} — $amount',
       'مانده: $balance',
       'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'موفق'}',
       'ثبت در دفتر حساب: ${item['ledgerStatus'] == 'saved' ? 'موفق' : item['ledgerStatus'] == 'blocked' ? 'متوقف' : item['ledgerStatus'] == 'error' ? 'خطای ذخیره‌سازی' : 'انجام نشده'}',
