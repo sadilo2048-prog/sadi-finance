@@ -89,6 +89,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک سامان',
+      senderAliases: <String>['بلو'],
       bodyMarkers: <String>['بانک سامان'],
     ),
     BankSmsIdentityProfile(
@@ -149,7 +150,7 @@ class BankSmsIdentityRepository {
 
   static String normalizeSender(String value) => _normalizeDigits(value)
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');
 
   /// Returns a profile only when all matching evidence points to one bank.
   /// Conflicting sender/body evidence and unknown IDs deliberately return null.
