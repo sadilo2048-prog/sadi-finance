@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_parser.dart';
+import 'bank_sms_identity_repository.dart';
 import 'bank_sms_ledger.dart';
 
 class BankSmsInboxPage extends StatefulWidget {
@@ -13,6 +14,8 @@ class BankSmsInboxPage extends StatefulWidget {
 class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   static const _channel = MethodChannel('com.sadi.finance/bank_sms');
   static const _key = 'sf_bank_sms_inbox_v1';
+  static const _accountIdentityKey = 'sf_bank_sms_account_banks_v1';
+  static const _senderIdentityKey = 'sf_bank_sms_sender_banks_v1';
   static const _gold = Color(0xFFD6AD55);
   static const _panel = Color(0xFF1B1B1B);
   bool _loading = true, _permission = false, _busy = false;
@@ -29,6 +32,82 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     try { await _importStoredMessages(); } catch (_) { /* Per-message errors are shown on the affected card. */ }
     if (mounted) setState(() => _loading = false);
   }
+  Future<BankSmsParseResult> _parseMessage(Map<String, dynamic> item) async {
+    final prefs = await SharedPreferences.getInstance();
+    final accountBanks = await BankSmsLedger.accountBankIndex();
+    try {
+      final saved = jsonDecode(prefs.getString(_accountIdentityKey) ?? '{}')
+          as Map<String, dynamic>;
+      for (final entry in saved.entries) {
+        final number = BankSmsIdentityRepository.normalizeAccountNumber(entry.key);
+        final bank = entry.value.toString().trim();
+        if (number.isEmpty || bank.isEmpty) continue;
+        // An explicit user confirmation is the authoritative account mapping.
+        accountBanks[number] = <String>[bank];
+      }
+    } catch (_) {}
+    final learnedSenders = <String, String>{};
+    try {
+      final saved = jsonDecode(prefs.getString(_senderIdentityKey) ?? '{}')
+          as Map<String, dynamic>;
+      for (final entry in saved.entries) {
+        learnedSenders[BankSmsIdentityRepository.normalizeSender(entry.key)] =
+            entry.value.toString();
+      }
+    } catch (_) {}
+    return BankSmsParser.parse(
+      senderId: (item['sender'] ?? '').toString(),
+      body: (item['body'] ?? '').toString(),
+      knownAccountBanks: accountBanks,
+      learnedSenderBanks: learnedSenders,
+      bankOverride: (item['manualBank'] ?? '').toString().trim().isEmpty
+          ? null
+          : item['manualBank'].toString(),
+    );
+  }
+
+  Future<void> _chooseBank(Map<String, dynamic> item, String bank) async {
+    final parsed = BankSmsParser.parse(
+      senderId: (item['sender'] ?? '').toString(),
+      body: (item['body'] ?? '').toString(),
+      bankOverride: bank,
+    );
+    final tx = parsed.transaction;
+    if (tx == null) {
+      _toast(parsed.reason ?? 'این پیامک با قالب انتخاب‌شده قابل پردازش نیست.');
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    item['manualBank'] = bank;
+    final accountNumber = BankSmsIdentityRepository.normalizeAccountNumber(
+      tx.accountNumber ?? '',
+    );
+    if (accountNumber.isNotEmpty) {
+      Map<String, dynamic> saved = <String, dynamic>{};
+      try {
+        saved = Map<String, dynamic>.from(
+          jsonDecode(prefs.getString(_accountIdentityKey) ?? '{}') as Map,
+        );
+      } catch (_) {}
+      saved[accountNumber] = bank;
+      await prefs.setString(_accountIdentityKey, jsonEncode(saved));
+    }
+    final sender = (item['sender'] ?? '').toString().trim();
+    if (sender.isNotEmpty) {
+      Map<String, dynamic> saved = <String, dynamic>{};
+      try {
+        saved = Map<String, dynamic>.from(
+          jsonDecode(prefs.getString(_senderIdentityKey) ?? '{}') as Map,
+        );
+      } catch (_) {}
+      saved[sender] = bank;
+      await prefs.setString(_senderIdentityKey, jsonEncode(saved));
+    }
+    await _save();
+    await _importStoredMessages();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(_messages));
@@ -39,10 +118,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       // Re-run every stored message, including entries previously marked imported.
       // The ledger is idempotent and can repair an account missing after a partial write.
       try {
-        final parsed = BankSmsParser.parse(
-          senderId: (item['sender'] ?? '').toString(),
-          body: (item['body'] ?? '').toString(),
-        );
+        final parsed = await _parseMessage(item);
         final tx = parsed.transaction;
         if (tx == null) {
           item['imported'] = false;
@@ -106,7 +182,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       if (known.contains(id)) continue;
       final sender = (item['sender'] ?? '').toString();
       final body = (item['body'] ?? '').toString();
-      final result = BankSmsParser.parse(senderId: sender, body: body);
+      final result = await _parseMessage({'sender': sender, 'body': body});
       final tx = result.transaction;
       final receivedAt = (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
       var review = result.requiresReview;
@@ -208,19 +284,21 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     final raw = (item['body'] ?? '').toString();
     final parsed = BankSmsParser.parse(senderId: sender, body: raw);
     final tx = parsed.transaction;
-    final account = tx?.accountNumber;
+    final account = (item['accountNumber'] ?? tx?.accountNumber)?.toString();
     final masked = account == null || account.length < 4
         ? 'استخراج نشد'
         : '••••${account.substring(account.length - 4)}';
-    final amount = tx == null ? 'استخراج نشد' : _money(tx.amount);
-    final balance = tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance);
+    final amountValue = item['amount'] ?? tx?.amount;
+    final amount = amountValue == null ? 'استخراج نشد' : _money(amountValue);
+    final balanceValue = item['balance'] ?? tx?.balance;
+    final balance = balanceValue == null ? 'استخراج نشد' : _money(balanceValue);
     final details = <String>[
       'طول متن دریافتی: ${raw.length} نویسه | تعداد سطر: ${raw.split('\n').length}',
-      'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+      'بانک: ${item['bank'] ?? tx?.bank ?? 'شناسایی نشد'}',
       'شماره حساب: $masked',
-      'نوع/مبلغ: ${tx == null ? 'نامشخص' : (tx.isCredit ? 'واریز' : 'برداشت')} — $amount',
+      'نوع/مبلغ: ${item['credit'] == null && tx == null ? 'نامشخص' : ((item['credit'] ?? tx?.isCredit) == true ? 'واریز' : 'برداشت')} — $amount',
       'مانده: $balance',
-      'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'موفق'}',
+      'نتیجه پردازش: ${item['parseStatus'] == 'parsed' ? 'موفق' : (parsed.reason ?? 'نامشخص')}',
       'ثبت در دفتر حساب: ${item['ledgerStatus'] == 'saved' ? 'موفق' : item['ledgerStatus'] == 'blocked' ? 'متوقف' : item['ledgerStatus'] == 'error' ? 'خطای ذخیره‌سازی' : 'انجام نشده'}',
       'علت/نتیجه ثبت: ${item['ledgerReason'] ?? item['reason'] ?? 'ثبت هنوز انجام نشده'}',
     ];
@@ -260,7 +338,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         body: raw,
       );
       final tx = parsedResult.transaction;
-      final account = tx?.accountNumber ?? '';
+      final account = (item['accountNumber'] ?? tx?.accountNumber ?? '').toString();
       final sender = (item['sender'] ?? '').toString();
       final receivedAt = (item['receivedAt'] as num?)?.toInt();
       final stamp = receivedAt == null
@@ -271,10 +349,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         'پیامک ${i + 1} — $stamp',
         'شناسه فرستنده: ${sender.length > 4 ? '••••${sender.substring(sender.length - 4)}' : 'پنهان'}',
         'طول متن دریافتی: ${raw.length} نویسه؛ تعداد سطر: ${raw.split('\n').length}',
-        'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+        'بانک: ${item['bank'] ?? tx?.bank ?? 'شناسایی نشد'}',
         'حساب: ${account.length >= 4 ? '••••${account.substring(account.length - 4)}' : 'استخراج نشد'}',
-        'مبلغ: ${tx == null ? 'استخراج نشد' : _money(tx.amount)}',
-        'مانده: ${tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance)}',
+        'مبلغ: ${(item['amount'] ?? tx?.amount) == null ? 'استخراج نشد' : _money(item['amount'] ?? tx?.amount)}',
+        'مانده: ${(item['balance'] ?? tx?.balance) == null ? 'استخراج نشد' : _money(item['balance'] ?? tx?.balance)}',
         'تشخیص پیامک: ${item['parseStatus'] ?? (tx == null ? 'review' : 'parsed')}',
         'وضعیت ثبت دفتر: ${item['ledgerStatus'] ?? 'نامشخص'}',
         'علت ثبت/عدم ثبت: ${item['ledgerReason'] ?? item['reason'] ?? parsedResult.reason ?? 'ثبت نشده'}',
@@ -370,7 +448,33 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
           Text((credit ? 'واریز: ' : 'برداشت: ') + _money(item['amount']), style: TextStyle(color: credit ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.bold)),
           if (item['balance'] != null) Text('مانده پیامک: ' + _money(item['balance']), style: const TextStyle(color: Colors.white70, fontSize: 11)),
           if (item['section'] != null) Text('بخش: ' + item['section'].toString(), style: const TextStyle(color: _gold, fontSize: 11)),
-        ] else Text(reason, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+        ] else ...[
+          Text(reason, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String>(
+            value: null,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'بانک این پیامک را انتخاب کن',
+              labelStyle: const TextStyle(color: Colors.white70, fontSize: 11),
+              filled: true,
+              fillColor: Colors.black26,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            ),
+            dropdownColor: _panel,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            items: BankSmsIdentityRepository.profiles
+                .map((profile) => DropdownMenuItem<String>(
+                      value: profile.bankName,
+                      child: Text(profile.bankName),
+                    ))
+                .toList(),
+            onChanged: _busy ? null : (value) {
+              if (value != null) _chooseBank(item, value);
+            },
+          ),
+        ],
         const SizedBox(height: 5),
         Text(date.substring(0, 16), style: const TextStyle(color: Colors.white38, fontSize: 10)),
         _diagnostic(item),

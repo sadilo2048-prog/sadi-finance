@@ -87,14 +87,43 @@ class BankSmsParser {
   static BankSmsParseResult parse({
     required String body,
     String? senderId,
+    Map<String, List<String>> knownAccountBanks = const <String, List<String>>{},
+    Map<String, String> learnedSenderBanks = const <String, String>{},
+    String? bankOverride,
   }) {
     final text = _clean(body);
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
-
-    final identity = BankSmsIdentityRepository.resolve(
-      body: text,
-      senderId: sender,
+    final accountNumber = _capture(
+      text,
+      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{6,}[0-9])',
     );
+    final normalizedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
+      accountNumber ?? '',
+    );
+    final accountBanks = (knownAccountBanks[normalizedAccount] ?? const <String>[])
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet();
+    if (accountBanks.length > 1 && bankOverride == null) {
+      return const BankSmsParseResult.review(
+        'تعارض شناسایی: شماره حساب قبلاً به بیش از یک بانک نسبت داده شده است؛ انتخاب دستی لازم است.',
+      );
+    }
+    final learnedSender = learnedSenderBanks[
+      BankSmsIdentityRepository.normalizeSender(sender)
+    ];
+    final identity = bankOverride != null
+        ? BankSmsIdentityRepository.resolve(
+            body: text,
+            senderId: sender,
+            accountBank: bankOverride,
+          )
+        : BankSmsIdentityRepository.resolve(
+            body: text,
+            senderId: sender,
+            accountBank: accountBanks.isEmpty ? null : accountBanks.single,
+            learnedSenderBank: learnedSender,
+          );
     final bank = identity?.bankName;
     String? section;
 
@@ -164,10 +193,6 @@ class BankSmsParser {
         ? null
         : int.tryParse(balanceText.replaceAll(RegExp(r'[^0-9]'), ''));
 
-    final accountNumber = _capture(
-      text,
-      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{6,}[0-9])',
-    );
     final maskedCard = _capture(
       text,
       r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',

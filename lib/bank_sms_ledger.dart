@@ -13,6 +13,28 @@ class BankSmsLedger {
   static const _accountsKey = 'sf_bank_accounts_v1';
   static const _transactionsKey = 'sf_bank_transactions_v1';
 
+  /// Returns every bank already associated with each normalized full account
+  /// number. Multiple banks for one number are intentionally preserved so the
+  /// parser can route the message to manual review instead of guessing.
+  static Future<Map<String, List<String>>> accountBankIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final raw = jsonDecode(prefs.getString(_accountsKey) ?? '[]') as List;
+      final index = <String, Set<String>>{};
+      for (final value in raw) {
+        final account = Map<String, dynamic>.from(value as Map);
+        final number = _digits((account['accountNumber'] ?? '').toString())
+            .replaceAll(RegExp(r'[^0-9]'), '');
+        final bank = (account['bank'] ?? '').toString().trim();
+        if (number.isEmpty || bank.isEmpty) continue;
+        index.putIfAbsent(number, () => <String>{}).add(bank);
+      }
+      return index.map((key, value) => MapEntry(key, value.toList()..sort()));
+    } catch (_) {
+      return <String, List<String>>{};
+    }
+  }
+
   static String _digits(String value) {
     const fa = '۰۱۲۳۴۵۶۷۸۹';
     const ar = '٠١٢٣٤٥٦٧٨٩';
