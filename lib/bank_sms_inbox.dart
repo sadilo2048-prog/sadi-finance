@@ -179,9 +179,42 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     return out.toString() + ' ریال';
   }
   String _safeBody(String body) => body.replaceAllMapped(
-    RegExp(r'((?:حساب|شماره حساب)\s*:?\s*)([0-9]{8,})'),
+    RegExp(r'((?:حساب|شماره حساب)\s*:?\s*)([0-9۰-۹٠-٩]{8,})'),
     (m) => (m.group(1) ?? '') + '••••' + (m.group(2) ?? '').substring((m.group(2) ?? '').length - 4),
   );
+  Widget _diagnostic(Map<String, dynamic> item) {
+    final sender = (item['sender'] ?? '').toString();
+    final raw = (item['body'] ?? '').toString();
+    final parsed = BankSmsParser.parse(senderId: sender, body: raw);
+    final tx = parsed.transaction;
+    final account = tx?.accountNumber;
+    final masked = account == null || account.length < 4
+        ? 'استخراج نشد'
+        : '••••${account.substring(account.length - 4)}';
+    final amount = tx == null ? 'استخراج نشد' : _money(tx.amount);
+    final balance = tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance);
+    final details = <String>[
+      'طول متن دریافتی: ${raw.length} نویسه | تعداد سطر: ${raw.split('\\n').length}',
+      'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
+      'شماره حساب: $masked',
+      'نوع/مبلغ: ${tx == null ? 'نامشخص' : (tx.isCredit ? 'واریز' : 'برداشت')} — $amount',
+      'مانده: $balance',
+      'نتیجه پردازش: ${tx == null ? (parsed.reason ?? 'نامشخص') : 'اطلاعات اصلی استخراج شد'}',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(9)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('جزئیات تشخیص پیامک', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        ...details.map((line) => Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(line, textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.45)),
+        )),
+      ]),
+    );
+  }
   Future<void> _delete(String id) async {
     setState(() => _messages.removeWhere((e) => e['id'] == id));
     await _save();
@@ -261,8 +294,9 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
         ] else Text(reason, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
         const SizedBox(height: 5),
         Text(date.substring(0, 16), style: const TextStyle(color: Colors.white38, fontSize: 10)),
+        _diagnostic(item),
         ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('نمایش متن پیامک', style: TextStyle(fontSize: 10, color: Colors.white70)),
-          children: [Align(alignment: Alignment.centerRight, child: SelectableText(body, style: const TextStyle(fontSize: 10, color: Colors.white60, height: 1.6)))]),
+          children: [Align(alignment: Alignment.centerRight, child: SelectableText(body, textDirection: TextDirection.rtl, textAlign: TextAlign.right, style: const TextStyle(fontSize: 10, color: Colors.white60, height: 1.7)))]),
       ]),
     );
   }
