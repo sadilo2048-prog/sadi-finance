@@ -24,12 +24,19 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   bool _loading = true, _permission = false, _busy = false;
   List<Map<String, dynamic>> _messages = [];
   List<String> _bankNames = [];
+  List<Map<String, dynamic>> _accounts = [];
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
     try { _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); }
     catch (_) { _messages = []; }
+    try {
+      _accounts = (jsonDecode(prefs.getString('sf_bank_accounts_v1') ?? '[]') as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+    } catch (_) { _accounts = []; }
     _refreshBankNames(prefs);
     try { _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false; }
     catch (_) { _permission = false; }
@@ -236,6 +243,35 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _chooseAccount(Map<String, dynamic> item, String accountId) async {
+    final selected = _accounts.where((account) => account['id']?.toString() == accountId).toList();
+    if (selected.length != 1) {
+      _toast('حساب انتخاب‌شده دیگر در فهرست حساب‌ها وجود ندارد؛ صندوق را بازخوانی کن.');
+      return;
+    }
+    final account = selected.single;
+    final bank = (item['manualBank'] ?? item['bank'] ?? '').toString().trim();
+    if (bank.isEmpty || account['bank']?.toString() != bank) {
+      _toast('حساب انتخاب‌شده با بانک پیامک یکسان نیست.');
+      return;
+    }
+    final smsAccount = BankSmsIdentityRepository.normalizeAccountNumber(
+      (item['accountNumber'] ?? '').toString(),
+    );
+    final storedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
+      (account['accountNumber'] ?? '').toString(),
+    );
+    if (smsAccount.isNotEmpty && smsAccount != storedAccount) {
+      _toast('شماره حساب پیامک با حساب انتخاب‌شده متفاوت است؛ تطبیق دستی مجاز نیست.');
+      return;
+    }
+    item['manualBank'] = bank;
+    item['manualAccountId'] = accountId;
+    await _save();
+    await _importStoredMessages();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, jsonEncode(_messages));
@@ -280,6 +316,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
           cardLast4: tx.cardLast4,
           section: tx.section,
           receivedAt: (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+          manualAccountId: item['manualAccountId']?.toString(),
         );
         item['imported'] = result.imported;
         item['review'] = !result.imported;
