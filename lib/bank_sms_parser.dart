@@ -154,7 +154,7 @@ class BankSmsParser {
     if (!isCredit && !isDebit) {
       // Some banks encode direction only in the signed amount line.
       final signedAmount = RegExp(
-        r'(?:^|\\n)\\s*(?:مبلغ\\s*[:：]?\\s*)?([-+])\\s*[\\d,]+(?=\\s*(?:\\n|$))',
+        r'(?:^|\n)\s*(?:مبلغ\s*[:：]?\s*)?([-+])\s*[\d,]+(?=\s*(?:\n|$))',
         multiLine: true,
       ).firstMatch(text);
       if (signedAmount?.group(1) == '-') {
