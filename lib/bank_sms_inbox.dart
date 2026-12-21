@@ -211,7 +211,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     final amount = tx == null ? 'استخراج نشد' : _money(tx.amount);
     final balance = tx?.balance == null ? 'استخراج نشد' : _money(tx!.balance);
     final details = <String>[
-      'طول متن دریافتی: ${raw.length} نویسه | تعداد سطر: ${raw.split('\\n').length}',
+      'طول متن دریافتی: ${raw.length} نویسه | تعداد سطر: ${raw.split('\n').length}',
       'بانک: ${tx?.bank ?? 'شناسایی نشد'}',
       'شماره حساب: $masked',
       'نوع/مبلغ: ${tx == null ? 'نامشخص' : (tx.isCredit ? 'واریز' : 'برداشت')} — $amount',
