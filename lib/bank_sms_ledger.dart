@@ -83,7 +83,8 @@ class BankSmsLedger {
       if (values.length > 5000) {
         values.removeRange(0, values.length - 5000);
       }
-      return prefs.setString(_balanceObservationsKey, jsonEncode(values));
+      await prefs.setString(_balanceObservationsKey, jsonEncode(values));
+      return true;
     } catch (_) {
       return false;
     }
