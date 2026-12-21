@@ -95,9 +95,16 @@ class BankSmsParser {
   }) {
     final text = _clean(body);
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
-    final accountNumber = _capture(
+    var accountNumber = _capture(
       text,
       r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?|برداشت\s*از)\s*[:：]?\s*([0-9][0-9\s-]{3,}[0-9])',
+    );
+    // Some Eghtesad Novin templates label a dashed full account directly
+    // after "برداشت:". Restrict this fallback to multi-segment numeric IDs so
+    // a comma-separated transaction amount cannot be mistaken for an account.
+    accountNumber ??= _capture(
+      text,
+      r'برداشت\s*[:：]\s*([0-9]{1,6}(?:-[0-9]{1,8}){2,})',
     );
     final normalizedAccount = BankSmsIdentityRepository.normalizeAccountNumber(
       accountNumber ?? '',
@@ -154,7 +161,7 @@ class BankSmsParser {
     if (!isCredit && !isDebit) {
       // Some banks encode direction only in the signed amount line.
       final signedAmount = RegExp(
-        r'(?:^|\n)\s*(?:مبلغ\s*[:：]?\s*)?([-+])\s*[\d,]+(?=\s*(?:\n|$))',
+        r'(?:^|\n)\s*(?:مبلغ\s*[:：]?\s*)?([-+])\s*[\d,]+(?=\s*(?:ریال)?\s*(?:\n|$))',
         multiLine: true,
       ).firstMatch(text);
       if (signedAmount?.group(1) == '-') {
@@ -171,7 +178,7 @@ class BankSmsParser {
     int? amount;
     if (bank == 'بانک اقتصاد نوین') {
       amount = _firstInt(
-        RegExp(r'(?:^|\n)\s*-\s*([\d,]+)\s*(?=\n|$)', multiLine: true).allMatches(text),
+        RegExp(r'(?:^|\n)\s*-\s*([\d,]+)\s*(?:ریال)?\s*(?=\n|$)', multiLine: true).allMatches(text),
         text,
       );
     } else if (bank == 'پتروکارت') {
