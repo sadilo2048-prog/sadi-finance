@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_parser.dart';
+import 'bank_sms_auto_processor.dart';
 import 'bank_sms_identity_repository.dart';
 import 'bank_sms_ledger.dart';
 import 'bank_sms_sender_rule_sync.dart';
@@ -300,64 +301,15 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     if (changed) await _save();
   }
   Future<void> _collectPending() async {
-    final payload = await _channel.invokeMethod<String>('takePendingMessages');
-    if (payload == null || payload.isEmpty) return;
-    final pending = (jsonDecode(payload) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final known = _messages.map((e) => e['id'].toString()).toSet();
-    for (final item in pending) {
-      final id = item['id'].toString();
-      if (known.contains(id)) continue;
-      final sender = (item['sender'] ?? '').toString();
-      final body = (item['body'] ?? '').toString();
-      final result = await _parseMessage({'sender': sender, 'body': body});
-      final tx = result.transaction;
-      final receivedAt = (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
-      var review = result.requiresReview;
-      var reason = result.reason;
-      var imported = false;
-      var parseStatus = tx == null ? 'review' : 'parsed';
-      var ledgerStatus = tx == null ? 'not_attempted' : 'pending';
-      var ledgerReason = reason;
-      if (tx != null) {
-        try {
-          final ledger = await BankSmsLedger.importMessage(
-            smsId: id, bank: tx.bank, amount: tx.amount, credit: tx.isCredit,
-            balance: tx.balance, accountNumber: tx.accountNumber,
-            cardLast4: tx.cardLast4, section: tx.section, receivedAt: receivedAt,
-          );
-          imported = ledger.imported;
-          review = !ledger.imported;
-          reason = ledger.reason;
-          ledgerStatus = ledger.imported ? 'saved' : 'blocked';
-          ledgerReason = ledger.reason;
-        } catch (error) {
-          review = true;
-          ledgerStatus = 'error';
-          ledgerReason = 'خطای داخلی ذخیره‌سازی (${error.runtimeType})؛ بازخوانی را بزنید.';
-          reason = ledgerReason;
-        }
-      }
-      if (review && (reason ?? '').trim().isEmpty) {
-        reason = 'علت ثبت‌نشدن مشخص نیست؛ برای تلاش دوباره بازخوانی را بزنید.';
-      }
-      _messages.insert(0, {
-        'id': id, 'sender': sender, 'body': body,
-        'receivedAt': receivedAt,
-        'review': review, 'imported': imported, 'reason': reason,
-        'parseStatus': parseStatus, 'ledgerStatus': ledgerStatus,
-        'ledgerReason': ledgerReason,
-        if (tx != null) 'bank': tx.bank,
-        if (tx != null) 'amount': tx.amount,
-        if (tx != null) 'credit': tx.isCredit,
-        if (tx != null) 'balance': tx.balance,
-        if (tx != null) 'accountNumber': tx.accountNumber,
-        if (tx != null) 'cardLast4': tx.cardLast4,
-        if (tx != null) 'section': tx.section,
-      });
-      known.add(id);
+    await BankSmsAutoProcessor.processPendingMessages();
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+    } catch (_) {
+      // Preserve the current in-memory list if the saved inbox cannot be read.
     }
-    _messages = _messages.take(100).toList();
-    await _save();
   }
   Future<void> _enable() async {
     setState(() => _busy = true);
