@@ -98,4 +98,110 @@ void main() {
     expect(accounts.single['accountNumber'], '0160125479336');
     expect(transactions, hasLength(1));
   });
+
+  test('manual account selection updates an existing account for SMS without account number', () async {
+    SharedPreferences.setMockInitialValues({
+      'sf_bank_accounts_v1': jsonEncode([
+        {
+          'id': 'saman-account-1',
+          'bank': 'بانک سامان',
+          'name': 'حساب اصلی',
+          'mask': '8961',
+          'opening': 1000000,
+          'accountNumber': '1234567890',
+          'cards': ['8961'],
+        }
+      ]),
+      'sf_bank_transactions_v1': '[]',
+    });
+
+    final result = await BankSmsLedger.importMessage(
+      smsId: 'sms-without-account-number',
+      bank: 'بانک سامان',
+      amount: 750000,
+      credit: false,
+      balance: 25719580,
+      accountNumber: null,
+      cardLast4: null,
+      section: null,
+      receivedAt: 1797850000000,
+      manualAccountId: 'saman-account-1',
+    );
+
+    expect(result.imported, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    final transactions = jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+    expect(accounts, hasLength(1));
+    expect(accounts.single['accountNumber'], '1234567890');
+    expect(accounts.single['observedBalance'], 25719580);
+    expect(transactions, hasLength(1));
+    expect(transactions.single['accountId'], 'saman-account-1');
+  });
+
+  test('manual account selection cannot cross bank identities', () async {
+    SharedPreferences.setMockInitialValues({
+      'sf_bank_accounts_v1': jsonEncode([
+        {
+          'id': 'saman-account-1',
+          'bank': 'بانک سامان',
+          'name': 'حساب اصلی',
+          'opening': 0,
+          'accountNumber': '1234567890',
+          'cards': [],
+        }
+      ]),
+      'sf_bank_transactions_v1': '[]',
+    });
+
+    final result = await BankSmsLedger.importMessage(
+      smsId: 'sms-wrong-bank',
+      bank: 'بانک ملت',
+      amount: 1000,
+      credit: true,
+      balance: 2000,
+      accountNumber: null,
+      cardLast4: null,
+      section: null,
+      receivedAt: 1797850000000,
+      manualAccountId: 'saman-account-1',
+    );
+
+    expect(result.imported, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('sf_bank_transactions_v1')!), isEmpty);
+  });
+
+  test('manual account selection rejects a conflicting linked card suffix', () async {
+    SharedPreferences.setMockInitialValues({
+      'sf_bank_accounts_v1': jsonEncode([
+        {
+          'id': 'saman-account-1',
+          'bank': 'بانک سامان',
+          'name': 'حساب اصلی',
+          'opening': 0,
+          'accountNumber': '1234567890',
+          'cards': ['8961'],
+        }
+      ]),
+      'sf_bank_transactions_v1': '[]',
+    });
+
+    final result = await BankSmsLedger.importMessage(
+      smsId: 'sms-wrong-card',
+      bank: 'بانک سامان',
+      amount: 1000,
+      credit: true,
+      balance: 2000,
+      accountNumber: null,
+      cardLast4: '0000',
+      section: null,
+      receivedAt: 1797850000000,
+      manualAccountId: 'saman-account-1',
+    );
+
+    expect(result.imported, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('sf_bank_transactions_v1')!), isEmpty);
+  });
 }
