@@ -39,6 +39,102 @@ class BankSmsIdentityRepository {
       bankName: 'بانک تجارت',
       bodyMarkers: <String>['بانک تجارت'],
     ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک ملی ایران',
+      bodyMarkers: <String>['بانک ملی ایران', 'بانک ملی'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک صادرات ایران',
+      bodyMarkers: <String>['بانک صادرات ایران', 'بانک صادرات'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک سپه',
+      bodyMarkers: <String>['بانک سپه'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک رفاه کارگران',
+      bodyMarkers: <String>['بانک رفاه کارگران', 'بانک رفاه'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک کشاورزی',
+      bodyMarkers: <String>['بانک کشاورزی'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک مسکن',
+      bodyMarkers: <String>['بانک مسکن'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'پست بانک ایران',
+      bodyMarkers: <String>['پست بانک ایران', 'پست بانک'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک توسعه تعاون',
+      bodyMarkers: <String>['بانک توسعه تعاون'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک صنعت و معدن',
+      bodyMarkers: <String>['بانک صنعت و معدن'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک توسعه صادرات ایران',
+      bodyMarkers: <String>['بانک توسعه صادرات ایران', 'بانک توسعه صادرات'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک پارسیان',
+      bodyMarkers: <String>['بانک پارسیان'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک پاسارگاد',
+      bodyMarkers: <String>['بانک پاسارگاد'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک سامان',
+      bodyMarkers: <String>['بانک سامان'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک سرمایه',
+      bodyMarkers: <String>['بانک سرمایه'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک شهر',
+      bodyMarkers: <String>['بانک شهر'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک دی',
+      bodyMarkers: <String>['بانک دی'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک گردشگری',
+      bodyMarkers: <String>['بانک گردشگری'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک کارآفرین',
+      bodyMarkers: <String>['بانک کارآفرین'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک سینا',
+      bodyMarkers: <String>['بانک سینا'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک ایران زمین',
+      bodyMarkers: <String>['بانک ایران زمین'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک خاورمیانه',
+      bodyMarkers: <String>['بانک خاورمیانه'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک قرض‌الحسنه مهر ایران',
+      bodyMarkers: <String>['بانک قرض‌الحسنه مهر ایران', 'بانک مهر ایران'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'بانک قرض‌الحسنه رسالت',
+      bodyMarkers: <String>['بانک قرض‌الحسنه رسالت', 'بانک رسالت'],
+    ),
+    BankSmsIdentityProfile(
+      bankName: 'مؤسسه اعتباری ملل',
+      bodyMarkers: <String>['مؤسسه اعتباری ملل', 'بانک ملل'],
+    ),
   ];
 
   static String _normalizeDigits(String value) {
