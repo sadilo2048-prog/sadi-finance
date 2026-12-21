@@ -65,7 +65,7 @@ class BankSmsIntelligence {
       .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]'), '');
 
   static final RegExp _amountPattern = RegExp(
-    r'(?<![a-zA-Z])(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{3,})(?![0-9])',
+    r'(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{3,})(?![0-9])',
   );
 
   static final List<RegExp> _otpPatterns = <RegExp>[
@@ -83,7 +83,7 @@ class BankSmsIntelligence {
   ];
 
   static final List<RegExp> _failedPatterns = <RegExp>[
-    RegExp(r'تراکنش.{0,20}(?:ناموفق|موفق\s*نبود|انجام\s*نشد)'),
+    RegExp(r'تراکنش.{0,80}(?:ناموفق|موفق\s*نبود|انجام\s*نشد)'),
     RegExp(r'(?:عملیات|پرداخت|انتقال).{0,20}(?:ناموفق|لغو\s*شد|انجام\s*نشد)'),
     RegExp(r'موجودی\s*کافی\s*نیست|عدم\s*انجام\s*تراکنش'),
     RegExp(r'\b(?:failed|declined|unsuccessful)\b', caseSensitive: false),
@@ -180,7 +180,7 @@ class BankSmsIntelligence {
             'transaction_without_amount',
             'نشانه تراکنش وجود دارد اما مبلغ قابل تشخیص نیست.');
       }
-      return result(BankSmsMessageCategory.completedTransaction, 0.95,
+      return result(BankSmsMessageCategory.completedTransaction, 0.90,
           'completed_transaction',
           'نشانه تراکنش و مبلغ در پیام وجود دارد؛ بررسی حساب همچنان لازم است.');
     }
