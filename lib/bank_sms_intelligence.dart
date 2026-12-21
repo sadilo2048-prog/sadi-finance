@@ -118,11 +118,11 @@ class BankSmsIntelligence {
   /// when a balance label is reached.
   static bool _hasTransactionAmount(String text) {
     final signals = RegExp(
-      r'برداشت|واریز|خرید|کارت\\s*به\\s*کارت|انتقال\\s*وجه|حواله|پرداخت|دریافت\\s*وجه|\\b(?:debited|credited|withdrawn|deposited|transferred|paid)\\b',
+      r'برداشت|واریز|خرید|کارت\s*به\s*کارت|انتقال\s*وجه|حواله|پرداخت|دریافت\s*وجه|\b(?:debited|credited|withdrawn|deposited|transferred|paid)\b',
       caseSensitive: false,
     );
     final amount = RegExp(
-      r'(?:مبلغ\\s*[:：]?\\s*)?[-+]?\\s*(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{4,})(?![0-9])\\s*(?:ریال|تومان)?',
+      r'(?:مبلغ\s*[:：]?\s*)?[-+]?\s*(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{4,})(?![0-9])\s*(?:ریال|تومان)?',
     );
     for (final signal in signals.allMatches(text)) {
       final end = (signal.end + 160).clamp(0, text.length);
