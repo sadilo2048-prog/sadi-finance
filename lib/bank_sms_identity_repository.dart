@@ -170,7 +170,8 @@ class BankSmsIdentityRepository {
       for (final profile in profiles) {
         if (profile.bankName == accountName) return profile;
       }
-      return null;
+      // Account mappings are user-confirmed identities and may name a custom bank.
+      return BankSmsIdentityProfile(bankName: accountName);
     }
 
     final learnedName = (learnedSenderBank ?? '').trim();
