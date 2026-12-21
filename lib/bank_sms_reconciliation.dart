@@ -77,21 +77,22 @@ class BankSmsReconciliation {
         if (current.observedAt <= previous.observedAt) continue;
 
         var transactionChange = 0;
-      for (final transaction in transactions) {
-        if (transaction['accountId']?.toString() != current.accountId) {
-          continue;
+        for (final transaction in transactions) {
+          if (transaction['accountId']?.toString() != current.accountId) {
+            continue;
+          }
+          if (transaction['source']?.toString() != 'sms') continue;
+          final at = DateTime.tryParse(transaction['at']?.toString() ?? '');
+          if (at == null) continue;
+          final timestamp = at.millisecondsSinceEpoch;
+          if (timestamp <= previous.observedAt ||
+              timestamp > current.observedAt) {
+            continue;
+          }
+          final amount = (transaction['amount'] as num?)?.toInt() ?? 0;
+          transactionChange +=
+              transaction['credit'] == true ? amount : -amount;
         }
-        if (transaction['source']?.toString() != 'sms') continue;
-        final at = DateTime.tryParse(transaction['at']?.toString() ?? '');
-        if (at == null) continue;
-        final timestamp = at.millisecondsSinceEpoch;
-        if (timestamp <= previous.observedAt ||
-            timestamp > current.observedAt) {
-          continue;
-        }
-        final amount = (transaction['amount'] as num?)?.toInt() ?? 0;
-        transactionChange += transaction['credit'] == true ? amount : -amount;
-      }
 
         results.add(BankSmsReconciliationResult(
           accountId: current.accountId,
