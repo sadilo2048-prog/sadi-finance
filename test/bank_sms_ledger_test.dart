@@ -259,4 +259,36 @@ void main() {
     expect(observations.single['accountId'], isNotEmpty);
   });
 
+  test('exposes reconciliation results from the stored bank observations', () async {
+    final first = await BankSmsLedger.importMessage(
+      smsId: 'sms-reconcile-1',
+      bank: 'بانک تجارت',
+      amount: 10000,
+      credit: true,
+      balance: 110000,
+      accountNumber: '0160125479336',
+      cardLast4: null,
+      section: null,
+      receivedAt: 1000000,
+    );
+    final second = await BankSmsLedger.importMessage(
+      smsId: 'sms-reconcile-2',
+      bank: 'بانک تجارت',
+      amount: 5000,
+      credit: false,
+      balance: 105000,
+      accountNumber: '0160125479336',
+      cardLast4: null,
+      section: null,
+      receivedAt: 2000000,
+    );
+
+    expect(first.imported, isTrue);
+    expect(second.imported, isTrue);
+    final results = await BankSmsLedger.reconciliationResults();
+    expect(results, hasLength(1));
+    expect(results.single.unexplainedDifference, 0);
+    expect(results.single.isReconciled, isTrue);
+  });
+
 }
