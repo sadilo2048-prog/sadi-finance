@@ -55,11 +55,9 @@ class BankSmsLedger {
     required String? cardLast4,
     required String? section,
     required int receivedAt,
+    String? manualAccountId,
   }) async {
     final accountNo = _digits(accountNumber ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-    if (accountNo.length < 5) {
-      return const BankSmsLedgerResult(false, 'شماره کامل حساب در پیامک وجود ندارد؛ تطبیق خودکار امن نیست.');
-    }
     if (balance == null) {
       return const BankSmsLedgerResult(false, 'مانده پس از تراکنش در پیامک موجود نیست؛ برای جلوگیری از موجودی اشتباه، بررسی دستی لازم است.');
     }
@@ -76,6 +74,23 @@ class BankSmsLedger {
       return const BankSmsLedgerResult(false, 'ساختار دفتر حساب قابل خواندن نیست؛ هیچ تغییری اعمال نشد.');
     }
 
+    Map<String, dynamic>? manuallySelectedAccount;
+    if (accountNo.length < 5) {
+      if (manualAccountId == null || manualAccountId.trim().isEmpty) {
+        return const BankSmsLedgerResult(false, 'شماره کامل حساب در پیامک وجود ندارد؛ برای ثبت، حساب مقصد را دستی انتخاب کن.');
+      }
+      final selected = accounts.where((a) => a['id']?.toString() == manualAccountId).toList();
+      if (selected.length != 1 || selected.single['bank']?.toString() != bank) {
+        return const BankSmsLedgerResult(false, 'حساب انتخاب‌شده پیدا نشد یا متعلق به بانک تشخیص‌داده‌شده نیست.');
+      }
+      manuallySelectedAccount = selected.single;
+      final suffix = (cardLast4 ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+      final linkedCards = List<String>.from(manuallySelectedAccount['cards'] is List ? manuallySelectedAccount['cards'] : const <String>[]);
+      if (suffix.length == 4 && linkedCards.isNotEmpty && !linkedCards.contains(suffix)) {
+        return const BankSmsLedgerResult(false, 'چهار رقم کارت پیامک با کارت‌های متصل به حساب انتخاب‌شده تطبیق ندارد.');
+      }
+    }
+
     final existingTransactionIndex =
         transactions.indexWhere((e) => e['smsId']?.toString() == smsId);
     final existingTransaction = existingTransactionIndex >= 0
@@ -83,7 +98,11 @@ class BankSmsLedger {
         : null;
 
     final matches = <Map<String, dynamic>>[];
+    if (manuallySelectedAccount != null) {
+      matches.add(manuallySelectedAccount);
+    }
     for (final account in accounts) {
+      if (manuallySelectedAccount != null) break;
       final stored = _digits((account['accountNumber'] ?? '').toString())
           .replaceAll(RegExp(r'[^0-9]'), '');
       if (account['bank'] == bank && stored == accountNo) matches.add(account);
@@ -115,7 +134,7 @@ class BankSmsLedger {
     };
 
     if (matches.isNotEmpty) {
-      account['accountNumber'] = accountNo;
+      if (accountNo.isNotEmpty) account['accountNumber'] = accountNo;
       account['observedBalance'] = balance;
       account['observedAt'] = receivedAt;
       account['cards'] = List<String>.from(account['cards'] is List ? account['cards'] : const <String>[]);
