@@ -76,6 +76,18 @@ void main() {
       expect(result.transaction!.balance, 70100);
     });
 
+    test('parses Tejarat SMS with Persian digits and embedded bidi controls', () {
+      final result = BankSmsParser.parse(
+        body: '\u200f*بانک تجارت*\nحساب: \u200e۰۱۶۰۱۲۵۴۷۹۳۳۶\nواریز: \u200f۱۰٬۰۰۰ ریال\nمانده: \u200e۷۰٬۱۰۰ ریال',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.accountNumber, '0160125479336');
+      expect(result.transaction!.amount, 10000);
+      expect(result.transaction!.isCredit, isTrue);
+      expect(result.transaction!.balance, 70100);
+    });
+
     test('routes unknown or incomplete messages to manual review', () {
       final unknown = BankSmsParser.parse(
         senderId: '00000',
