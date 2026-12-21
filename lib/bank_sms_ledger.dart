@@ -121,8 +121,14 @@ class BankSmsLedger {
       });
     }
 
-    await prefs.setString(_accountsKey, jsonEncode(accounts));
-    await prefs.setString(_transactionsKey, jsonEncode(transactions));
+    final accountSaved = await prefs.setString(_accountsKey, jsonEncode(accounts));
+    if (!accountSaved) {
+      return const BankSmsLedgerResult(false, 'ذخیره فهرست حساب‌ها توسط حافظه گوشی تأیید نشد.');
+    }
+    final transactionsSaved = await prefs.setString(_transactionsKey, jsonEncode(transactions));
+    if (!transactionsSaved) {
+      return const BankSmsLedgerResult(false, 'حساب ذخیره شد، اما ذخیره تراکنش تأیید نشد؛ بازخوانی صندوق را برای تکمیل ثبت اجرا کن.');
+    }
     if (existingTransaction != null) {
       return const BankSmsLedgerResult(true, 'حساب جاافتاده از روی پیامک قبلی بازسازی شد؛ تراکنش تکراری ساخته نشد.');
     }
