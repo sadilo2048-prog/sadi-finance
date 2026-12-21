@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_parser.dart';
+import 'bank_sms_identity_repository.dart';
 import 'bank_sms_ledger.dart';
 
 class BankSmsInboxPage extends StatefulWidget {
