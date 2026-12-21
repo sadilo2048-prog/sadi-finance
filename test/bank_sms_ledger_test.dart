@@ -1,0 +1,101 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sadi_finance/bank_sms_ledger.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Future<BankSmsLedgerResult> importTejarat({
+    required String smsId,
+    required String accountNumber,
+  }) {
+    return BankSmsLedger.importMessage(
+      smsId: smsId,
+      bank: 'بانک تجارت',
+      amount: 10000,
+      credit: true,
+      balance: 70100,
+      accountNumber: accountNumber,
+      cardLast4: null,
+      section: null,
+      receivedAt: 1796000000000,
+    );
+  }
+
+  test('creates an independent account and transaction from a valid SMS', () async {
+    final result = await importTejarat(
+      smsId: 'sms-1',
+      accountNumber: '0160125479336',
+    );
+
+    expect(result.imported, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    final transactions =
+        jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+
+    expect(accounts, hasLength(1));
+    expect(accounts.single['bank'], 'بانک تجارت');
+    expect(accounts.single['accountNumber'], '0160125479336');
+    expect(accounts.single['observedBalance'], 70100);
+    expect(transactions, hasLength(1));
+    expect(transactions.single['smsId'], 'sms-1');
+    expect(transactions.single['accountId'], accounts.single['id']);
+  });
+
+  test('does not merge same-bank accounts with different full account numbers', () async {
+    await importTejarat(smsId: 'sms-1', accountNumber: '0160125479336');
+    await importTejarat(smsId: 'sms-2', accountNumber: '0160125479444');
+
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    final transactions =
+        jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+
+    expect(accounts, hasLength(2));
+    expect(transactions, hasLength(2));
+    expect(
+      (accounts.map((e) => e['accountNumber']).toSet()),
+      {'0160125479336', '0160125479444'},
+    );
+  });
+
+  test('repairs a missing account when a prior partial write left its SMS transaction', () async {
+    SharedPreferences.setMockInitialValues({
+      'sf_bank_accounts_v1': '[]',
+      'sf_bank_transactions_v1': jsonEncode([
+        {
+          'accountId': 'sms-legacy-account-id',
+          'bank': 'بانک تجارت',
+          'title': 'بانک تجارت',
+          'amount': 10000,
+          'credit': true,
+          'at': DateTime.fromMillisecondsSinceEpoch(1796000000000).toIso8601String(),
+          'transfer': false,
+          'source': 'sms',
+          'smsId': 'sms-repair',
+        }
+      ]),
+    });
+
+    final result = await importTejarat(
+      smsId: 'sms-repair',
+      accountNumber: '0160125479336',
+    );
+
+    expect(result.imported, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    final transactions =
+        jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+
+    expect(accounts, hasLength(1));
+    expect(accounts.single['id'], 'sms-legacy-account-id');
+    expect(accounts.single['accountNumber'], '0160125479336');
+    expect(transactions, hasLength(1));
+  });
+}
