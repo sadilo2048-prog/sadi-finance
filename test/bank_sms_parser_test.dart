@@ -303,5 +303,18 @@ void main() {
         BankSmsParser.fingerprint('x', 'برداشت 13500000'),
       );
     });
+
+    test('does not treat Eghtesad Novin payment-service name as transaction direction', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.eghtesadNovinSender,
+        body: 'پرداخت نوین\n-1,000,000\nمانده: 30,909,488',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک اقتصاد نوین');
+      expect(result.transaction!.amount, 1000000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 30909488);
+    });
   });
 }
