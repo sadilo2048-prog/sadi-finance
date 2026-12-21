@@ -180,17 +180,17 @@ class BankSmsIdentityRepository {
     }
 
     final sender = normalizeSender(senderId ?? '');
-    final matches = <BankSmsIdentityProfile>{};
-    for (final profile in profiles) {
-      final senderIdMatch = sender.isNotEmpty && profile.senderIds.any(
-        (id) => normalizeSender(id) == sender,
-      );
-      final senderAliasMatch = sender.isNotEmpty && profile.senderAliases.any(
-        (alias) => normalizeSender(alias) == sender,
-      );
-      final bodyMatch = profile.bodyMarkers.any(body.contains);
-      if (senderIdMatch || senderAliasMatch || bodyMatch) matches.add(profile);
+    if (sender.isNotEmpty) {
+      final senderMatches = profiles.where((profile) =>
+          profile.senderIds.any((id) => normalizeSender(id) == sender) ||
+          profile.senderAliases.any((alias) => normalizeSender(alias) == sender));
+      if (senderMatches.length == 1) return senderMatches.single;
+      if (senderMatches.length > 1) return null;
     }
-    return matches.length == 1 ? matches.single : null;
+
+    final bodyMatches = profiles
+        .where((profile) => profile.bodyMarkers.any(body.contains))
+        .toList();
+    return bodyMatches.length == 1 ? bodyMatches.single : null;
   }
 }
