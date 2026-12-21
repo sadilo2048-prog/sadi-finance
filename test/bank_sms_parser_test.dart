@@ -122,6 +122,7 @@ void main() {
       expect(result.transaction!.isCredit, isFalse);
       expect(result.transaction!.balance, 26469580);
       expect(result.transaction!.accountNumber, isNull);
+      expect(result.transaction!.timestampText, contains('1405.09.30'));
     });
 
     test('identifies Mellat from its Latin sender ID when SMS body omits bank name', () {
