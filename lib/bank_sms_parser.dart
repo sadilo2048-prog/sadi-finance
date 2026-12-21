@@ -128,11 +128,10 @@ class BankSmsParser {
     String? section;
 
     if (bank == 'پتروکارت') {
-      if (text.contains('فرهنگی_ورزشی') ||
-          text.contains('فرهنگی ورزشی')) {
-        section = 'فرهنگی ورزشی';
-      } else if (text.contains('رستوران')) {
+      if (text.contains('رستوران')) {
         section = 'رستوران';
+      } else if (text.contains('ورزشی')) {
+        section = 'فرهنگی ورزشی';
       } else {
         return const BankSmsParseResult.review(
             'بخش پتروکارت در پیامک مشخص نیست.');
