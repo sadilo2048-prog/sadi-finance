@@ -88,6 +88,17 @@ void main() {
       expect(result.transaction!.balance, 70100);
     });
 
+    test('extracts account numbers containing spaces or hyphens', () {
+      final result = BankSmsParser.parse(
+        body: '*بانک تجارت*\\nشماره حساب: 0160-1254-79336\\nبرداشت: 118,500 ریال\\nمانده: 60,100 ریال',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.accountNumber, '0160-1254-79336');
+      expect(result.transaction!.amount, 118500);
+      expect(result.transaction!.balance, 60100);
+    });
+
     test('routes unknown or incomplete messages to manual review', () {
       final unknown = BankSmsParser.parse(
         senderId: '00000',
