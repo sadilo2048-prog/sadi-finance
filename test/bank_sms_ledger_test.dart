@@ -240,4 +240,23 @@ void main() {
     expect(accounts.single['observedAt'], 1796000000000);
     expect(transactions, hasLength(2));
   });
+  test('stores separate bank balance observations and does not duplicate them', () async {
+    final first = await importTejarat(
+      smsId: 'sms-observation-1',
+      accountNumber: '0160125479336',
+    );
+    final duplicate = await importTejarat(
+      smsId: 'sms-observation-1',
+      accountNumber: '0160125479336',
+    );
+
+    expect(first.imported, isTrue);
+    expect(duplicate.imported, isTrue);
+    final observations = await BankSmsLedger.balanceObservations();
+    expect(observations, hasLength(1));
+    expect(observations.single['smsId'], 'sms-observation-1');
+    expect(observations.single['balance'], 70100);
+    expect(observations.single['accountId'], isNotEmpty);
+  });
+
 }
