@@ -163,7 +163,7 @@ class BankSmsParser {
 
     final accountNumber = _capture(
       text,
-      r'(?:حساب|شماره حساب)\s*:?\s*([0-9]{8,})',
+      r'(?:شماره\s*حساب|حساب(?:\s*(?:بانکی|شماره))?)\s*[:：]?\s*([0-9][0-9\s-]{6,}[0-9])',
     );
     final maskedCard = _capture(
       text,
