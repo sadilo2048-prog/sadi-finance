@@ -32,7 +32,7 @@ activity = next(root.rglob("MainActivity.kt"), None)
 if activity is None:
     raise SystemExit("MainActivity.kt not found")
 match = re.search(
-    r"^\s*package\\s+([A-Za-z0-9_.]+)",
+    r"^\s*package\s+([A-Za-z0-9_.]+)",
     activity.read_text(encoding="utf-8"),
     re.M,
 )
