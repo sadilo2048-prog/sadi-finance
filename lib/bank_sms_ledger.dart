@@ -57,7 +57,7 @@ class BankSmsLedger {
     required int receivedAt,
   }) async {
     final accountNo = _digits(accountNumber ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-    if (accountNo.length < 8) {
+    if (accountNo.length < 5) {
       return const BankSmsLedgerResult(false, 'شماره کامل حساب در پیامک وجود ندارد؛ تطبیق خودکار امن نیست.');
     }
     if (balance == null) {
