@@ -24,6 +24,25 @@ void main() {
       expect(result.transaction!.cardLast4, '8961');
     });
 
+    test('parses Eghtesad Novin dashed account and Rial-suffixed amount', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.eghtesadNovinSender,
+        body: '''
+برداشت: 314-206-7091854-6
+-5,270,000ريال
+مانده: 1,234,567,890ريال
+05/08/10 10:04
+''',
+      );
+
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک اقتصاد نوین');
+      expect(result.transaction!.accountNumber, '314-206-7091854-6');
+      expect(result.transaction!.amount, 5270000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 1234567890);
+    });
+
     test('keeps Petro Card sections as separate identities', () {
       final restaurant = BankSmsParser.parse(
         senderId: BankSmsParser.petroCardSender,
