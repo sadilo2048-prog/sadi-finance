@@ -60,23 +60,23 @@ class BankSmsReconciliation {
     required Iterable<Map<String, dynamic>> observations,
     required Iterable<Map<String, dynamic>> transactions,
   }) {
-    final snapshots = observations
-        .map(BankSmsBalanceObservation.fromMap)
-        .where((value) =>
-            value.accountId.isNotEmpty && value.smsId.isNotEmpty)
-        .toList()
-      ..sort((a, b) => a.observedAt.compareTo(b.observedAt));
+    final grouped = <String, List<BankSmsBalanceObservation>>{};
+    for (final value in observations.map(BankSmsBalanceObservation.fromMap)) {
+      if (value.accountId.isEmpty || value.smsId.isEmpty) continue;
+      grouped.putIfAbsent(value.accountId, () => <BankSmsBalanceObservation>[])
+          .add(value);
+    }
 
     final results = <BankSmsReconciliationResult>[];
-    for (var index = 1; index < snapshots.length; index++) {
-      final previous = snapshots[index - 1];
-      final current = snapshots[index];
-      if (previous.accountId != current.accountId ||
-          current.observedAt <= previous.observedAt) {
-        continue;
-      }
+    for (final entry in grouped.entries) {
+      final snapshots = entry.value
+        ..sort((a, b) => a.observedAt.compareTo(b.observedAt));
+      for (var index = 1; index < snapshots.length; index++) {
+        final previous = snapshots[index - 1];
+        final current = snapshots[index];
+        if (current.observedAt <= previous.observedAt) continue;
 
-      var transactionChange = 0;
+        var transactionChange = 0;
       for (final transaction in transactions) {
         if (transaction['accountId']?.toString() != current.accountId) {
           continue;
@@ -93,15 +93,16 @@ class BankSmsReconciliation {
         transactionChange += transaction['credit'] == true ? amount : -amount;
       }
 
-      results.add(BankSmsReconciliationResult(
-        accountId: current.accountId,
-        fromAt: previous.observedAt,
-        toAt: current.observedAt,
-        previousBalance: previous.balance,
-        currentBalance: current.balance,
-        recordedTransactionChange: transactionChange,
-        observedBalanceChange: current.balance - previous.balance,
-      ));
+        results.add(BankSmsReconciliationResult(
+          accountId: current.accountId,
+          fromAt: previous.observedAt,
+          toAt: current.observedAt,
+          previousBalance: previous.balance,
+          currentBalance: current.balance,
+          recordedTransactionChange: transactionChange,
+          observedBalanceChange: current.balance - previous.balance,
+        ));
+      }
     }
     return results;
   }
