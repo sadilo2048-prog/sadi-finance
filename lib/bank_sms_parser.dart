@@ -176,6 +176,7 @@ class BankSmsParser {
         ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
         : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
 
+    // Accept the slash, dot, and dash date separators used by bank notifications.
     final timestamp = _capture(
       text,
       r'((?:13|14)?[0-9]{2}[./-][0-9]{1,2}[./-][0-9]{1,2}(?:\s+|[-–])?[0-9]{0,2}:?[0-9]{0,2}(?::[0-9]{2})?)',
