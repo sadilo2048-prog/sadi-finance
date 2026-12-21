@@ -107,7 +107,8 @@ class BankSmsParser {
     } else if (sender == eghtesadNovinSender ||
         text.contains('پرداخت نوین')) {
       bank = 'بانک اقتصاد نوین';
-    } else if (text.contains('بانک ملت')) {
+    } else if (text.contains('بانک ملت') ||
+        sender.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').contains('mellat')) {
       bank = 'بانک ملت';
     } else if (text.contains('بانک تجارت')) {
       bank = 'بانک تجارت';
