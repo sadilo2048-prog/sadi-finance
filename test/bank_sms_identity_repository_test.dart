@@ -30,6 +30,15 @@ void main() {
       expect(profile?.bankName, 'بانک ملت');
     });
 
+    test('resolves Persian Bloo sender alias as Saman', () {
+      final profile = BankSmsIdentityRepository.resolve(
+        senderId: 'بلو',
+        body: 'برداشت پول',
+      );
+
+      expect(profile?.bankName, 'بانک سامان');
+    });
+
     test('resolves bank from a bank-specific body marker', () {
       final profile = BankSmsIdentityRepository.resolve(
         body: '*بانک تجارت* برداشت: 10000',
