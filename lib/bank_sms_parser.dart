@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'bank_sms_identity_repository.dart';
+
 /// Normalized result from a supported bank SMS. All monetary values are Rials.
 class ParsedBankSms {
   const ParsedBankSms({
@@ -89,12 +91,14 @@ class BankSmsParser {
     final text = _clean(body);
     final sender = _digits(senderId ?? '').replaceAll(RegExp(r'\s+'), '');
 
-    String? bank;
+    final identity = BankSmsIdentityRepository.resolve(
+      body: text,
+      senderId: sender,
+    );
+    final bank = identity?.bankName;
     String? section;
 
-    if (sender == petroCardSender ||
-        text.contains('شرکت عملیات غیر صنعتی')) {
-      bank = 'پتروکارت';
+    if (bank == 'پتروکارت') {
       if (text.contains('فرهنگی_ورزشی') ||
           text.contains('فرهنگی ورزشی')) {
         section = 'فرهنگی ورزشی';
@@ -104,19 +108,11 @@ class BankSmsParser {
         return const BankSmsParseResult.review(
             'بخش پتروکارت در پیامک مشخص نیست.');
       }
-    } else if (sender == eghtesadNovinSender ||
-        text.contains('پرداخت نوین')) {
-      bank = 'بانک اقتصاد نوین';
-    } else if (text.contains('بانک ملت') ||
-        sender.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '').contains('mellat')) {
-      bank = 'بانک ملت';
-    } else if (text.contains('بانک تجارت')) {
-      bank = 'بانک تجارت';
     }
 
     if (bank == null) {
       return const BankSmsParseResult.review(
-          'بانک پیامک با اطمینان قابل تشخیص نیست.');
+          'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
     final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text);
