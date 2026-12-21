@@ -152,29 +152,45 @@ class BankSmsIdentityRepository {
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');
 
-  /// Returns a profile only when all matching evidence points to one bank.
-  /// Conflicting sender/body evidence and unknown IDs deliberately return null.
+  static String normalizeAccountNumber(String value) =>
+      _normalizeDigits(value).replaceAll(RegExp(r'[^0-9]'), '');
+
+  /// Identity priority: a previously confirmed full account number first,
+  /// then a user-confirmed sender, then the conservative built-in evidence.
   static BankSmsIdentityProfile? resolve({
     required String body,
     String? senderId,
+    String? accountBank,
+    String? learnedSenderBank,
   }) {
+    final accountName = (accountBank ?? '').trim();
+    if (accountName.isNotEmpty) {
+      for (final profile in profiles) {
+        if (profile.bankName == accountName) return profile;
+      }
+      return null;
+    }
+
+    final learnedName = (learnedSenderBank ?? '').trim();
+    if (learnedName.isNotEmpty) {
+      for (final profile in profiles) {
+        if (profile.bankName == learnedName) return profile;
+      }
+      return null;
+    }
+
     final sender = normalizeSender(senderId ?? '');
     final matches = <BankSmsIdentityProfile>{};
-
     for (final profile in profiles) {
-      final senderIdMatch = profile.senderIds.any(
+      final senderIdMatch = sender.isNotEmpty && profile.senderIds.any(
         (id) => normalizeSender(id) == sender,
       );
-      final senderAliasMatch = profile.senderAliases.any(
+      final senderAliasMatch = sender.isNotEmpty && profile.senderAliases.any(
         (alias) => normalizeSender(alias) == sender,
       );
       final bodyMatch = profile.bodyMarkers.any(body.contains);
-
-      if (senderIdMatch || senderAliasMatch || bodyMatch) {
-        matches.add(profile);
-      }
+      if (senderIdMatch || senderAliasMatch || bodyMatch) matches.add(profile);
     }
-
     return matches.length == 1 ? matches.single : null;
   }
 }
