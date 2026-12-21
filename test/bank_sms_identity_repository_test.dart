@@ -53,10 +53,10 @@ void main() {
         body: 'برداشت 10000',
       );
 
-      expect(profile, isNull);
+      expect(profile?.bankName, 'بانک اقتصاد نوین');
     });
 
-    test('rejects conflicting sender and body evidence', () {
+    test('prioritizes verified numeric sender over a conflicting body marker', () {
       final profile = BankSmsIdentityRepository.resolve(
         senderId: '90004800',
         body: '*بانک تجارت* برداشت: 10000',
