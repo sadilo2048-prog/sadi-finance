@@ -100,7 +100,7 @@ class BankSmsParser {
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
         .toSet();
-    if (accountBanks.length > 1) {
+    if (accountBanks.length > 1 && bankOverride == null) {
       return const BankSmsParseResult.review(
         'تعارض شناسایی: شماره حساب قبلاً به بیش از یک بانک نسبت داده شده است؛ انتخاب دستی لازم است.',
       );
