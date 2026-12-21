@@ -23,11 +23,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     final prefs = await SharedPreferences.getInstance();
     try { _messages = (jsonDecode(prefs.getString(_key) ?? '[]') as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); }
     catch (_) { _messages = []; }
-    try {
-      _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false;
-      await _collectPending();
-      await _importStoredMessages();
-    } catch (_) { _permission = false; }
+    try { _permission = await _channel.invokeMethod<bool>('hasSmsPermission') ?? false; }
+    catch (_) { _permission = false; }
+    try { await _collectPending(); } catch (_) { /* Keep locally stored messages for retry. */ }
+    try { await _importStoredMessages(); } catch (_) { /* Per-message errors are shown on the affected card. */ }
     if (mounted) setState(() => _loading = false);
   }
   Future<void> _save() async {
@@ -37,47 +36,55 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   Future<void> _importStoredMessages() async {
     var changed = false;
     for (final item in _messages) {
-      if (item['imported'] == true) continue;
-
-      // Re-parse the original locally stored SMS, including messages previously
-      // marked for review. This lets parser fixes recover old inbox entries.
-      final parsed = BankSmsParser.parse(
-        senderId: (item['sender'] ?? '').toString(),
-        body: (item['body'] ?? '').toString(),
-      );
-      final tx = parsed.transaction;
-      if (tx == null) {
-        if (item['review'] != true || item['reason'] != parsed.reason) {
+      // Re-run every stored message, including entries previously marked imported.
+      // The ledger is idempotent and can repair an account missing after a partial write.
+      try {
+        final parsed = BankSmsParser.parse(
+          senderId: (item['sender'] ?? '').toString(),
+          body: (item['body'] ?? '').toString(),
+        );
+        final tx = parsed.transaction;
+        if (tx == null) {
+          item['imported'] = false;
           item['review'] = true;
-          item['reason'] = parsed.reason ?? 'پیامک قابل شناسایی نیست.';
+          item['reason'] = (parsed.reason ?? '').trim().isEmpty
+              ? 'اطلاعات پیامک برای ثبت خودکار کافی نیست؛ بررسی دستی لازم است.'
+              : parsed.reason;
           changed = true;
+          continue;
         }
-        continue;
+
+        item['bank'] = tx.bank;
+        item['amount'] = tx.amount;
+        item['credit'] = tx.isCredit;
+        item['balance'] = tx.balance;
+        item['accountNumber'] = tx.accountNumber;
+        item['cardLast4'] = tx.cardLast4;
+        item['section'] = tx.section;
+
+        final result = await BankSmsLedger.importMessage(
+          smsId: item['id'].toString(),
+          bank: tx.bank,
+          amount: tx.amount,
+          credit: tx.isCredit,
+          balance: tx.balance,
+          accountNumber: tx.accountNumber,
+          cardLast4: tx.cardLast4,
+          section: tx.section,
+          receivedAt: (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        );
+        item['imported'] = result.imported;
+        item['review'] = !result.imported;
+        item['reason'] = (result.reason ?? '').trim().isEmpty
+            ? (result.imported ? 'ثبت پیامک تأیید شد.' : 'ثبت انجام نشد؛ دوباره تلاش کنید.')
+            : result.reason;
+        changed = true;
+      } catch (_) {
+        item['imported'] = false;
+        item['review'] = true;
+        item['reason'] = 'هنگام ذخیره حساب یا تراکنش خطای داخلی رخ داد؛ برای تلاش دوباره، بازخوانی را بزنید.';
+        changed = true;
       }
-
-      item['bank'] = tx.bank;
-      item['amount'] = tx.amount;
-      item['credit'] = tx.isCredit;
-      item['balance'] = tx.balance;
-      item['accountNumber'] = tx.accountNumber;
-      item['cardLast4'] = tx.cardLast4;
-      item['section'] = tx.section;
-
-      final result = await BankSmsLedger.importMessage(
-        smsId: item['id'].toString(),
-        bank: tx.bank,
-        amount: tx.amount,
-        credit: tx.isCredit,
-        balance: tx.balance,
-        accountNumber: tx.accountNumber,
-        cardLast4: tx.cardLast4,
-        section: tx.section,
-        receivedAt: (item['receivedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
-      );
-      item['imported'] = result.imported;
-      item['review'] = !result.imported;
-      item['reason'] = result.reason;
-      changed = true;
     }
     if (changed) await _save();
   }
@@ -98,14 +105,22 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       var reason = result.reason;
       var imported = false;
       if (tx != null) {
-        final ledger = await BankSmsLedger.importMessage(
-          smsId: id, bank: tx.bank, amount: tx.amount, credit: tx.isCredit,
-          balance: tx.balance, accountNumber: tx.accountNumber,
-          cardLast4: tx.cardLast4, section: tx.section, receivedAt: receivedAt,
-        );
-        imported = ledger.imported;
-        if (!ledger.imported) { review = true; reason = ledger.reason; }
-        else { reason = ledger.reason; }
+        try {
+          final ledger = await BankSmsLedger.importMessage(
+            smsId: id, bank: tx.bank, amount: tx.amount, credit: tx.isCredit,
+            balance: tx.balance, accountNumber: tx.accountNumber,
+            cardLast4: tx.cardLast4, section: tx.section, receivedAt: receivedAt,
+          );
+          imported = ledger.imported;
+          review = !ledger.imported;
+          reason = ledger.reason;
+        } catch (_) {
+          review = true;
+          reason = 'پیامک شناسایی شد، اما ذخیره حساب/تراکنش با خطا روبه‌رو شد؛ بازخوانی را بزنید.';
+        }
+      }
+      if (review && (reason ?? '').trim().isEmpty) {
+        reason = 'علت ثبت‌نشدن مشخص نیست؛ برای تلاش دوباره بازخوانی را بزنید.';
       }
       _messages.insert(0, {
         'id': id, 'sender': sender, 'body': body,
@@ -135,6 +150,23 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     } catch (e) { _toast('فعال‌سازی انجام نشد: ' + e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
   }
+  Future<void> _retry() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (_permission) await _collectPending();
+      await _importStoredMessages();
+      if (mounted) {
+        final imported = _messages.where((e) => e['imported'] == true).length;
+        setState(() {});
+        _toast('بازخوانی انجام شد؛ $imported پیامک ثبت‌شده است.');
+      }
+    } catch (_) {
+      if (mounted) _toast('بازخوانی کامل نشد؛ پیامک‌ها در صندوق باقی مانده‌اند. دوباره تلاش کن.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   void _toast(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   String _money(dynamic value) {
     final n = (value as num?)?.round();
@@ -161,7 +193,11 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
     child: Scaffold(
       backgroundColor: const Color(0xFF101010),
       appBar: AppBar(backgroundColor: _panel, title: const Text('دریافت پیامک بانکی'),
-        actions: [if (_messages.isNotEmpty) IconButton(onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined))]),
+        actions: [
+          IconButton(tooltip: 'بازخوانی و تلاش دوباره', onPressed: _busy ? null : _retry,
+            icon: const Icon(Icons.refresh, color: _gold)),
+          if (_messages.isNotEmpty) IconButton(onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined)),
+        ]),
       body: _loading ? const Center(child: CircularProgressIndicator(color: _gold)) :
       ListView(padding: const EdgeInsets.all(14), children: [
         Container(padding: const EdgeInsets.all(14),
@@ -202,6 +238,10 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   );
   Widget _card(Map<String, dynamic> item) {
     final review = item['review'] == true, credit = item['credit'] == true, imported = item['imported'] == true;
+    final rawReason = (item['reason'] ?? '').toString().trim();
+    final reason = rawReason.isEmpty
+        ? (imported ? 'ثبت پیامک تأیید شده است.' : 'علت ثبت‌نشدن مشخص نیست؛ بازخوانی را بزنید.')
+        : rawReason;
     final body = _safeBody((item['body'] ?? '').toString());
     final ms = (item['receivedAt'] as num?)?.toInt() ?? 0;
     final date = DateTime.fromMillisecondsSinceEpoch(ms).toLocal().toString();
@@ -218,7 +258,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
           Text((credit ? 'واریز: ' : 'برداشت: ') + _money(item['amount']), style: TextStyle(color: credit ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.bold)),
           if (item['balance'] != null) Text('مانده پیامک: ' + _money(item['balance']), style: const TextStyle(color: Colors.white70, fontSize: 11)),
           if (item['section'] != null) Text('بخش: ' + item['section'].toString(), style: const TextStyle(color: _gold, fontSize: 11)),
-        ] else Text((item['reason'] ?? 'نیازمند بررسی دستی').toString(), style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+        ] else Text(reason, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
         const SizedBox(height: 5),
         Text(date.substring(0, 16), style: const TextStyle(color: Colors.white38, fontSize: 10)),
         ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('نمایش متن پیامک', style: TextStyle(fontSize: 10, color: Colors.white70)),
