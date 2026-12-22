@@ -64,10 +64,6 @@ class BankSmsIntelligence {
       .replaceAll(RegExp(r'\s+'), '')
       .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]'), '');
 
-  static final RegExp _amountPattern = RegExp(
-    r'(?:[0-9]{1,3}(?:[,٬،][0-9]{3})+|[0-9]{3,})(?![0-9])',
-  );
-
   static final List<RegExp> _otpPatterns = <RegExp>[
     RegExp(r'رمز\s*(?:پویا|یکبار\s*مصرف|یک\s*بار\s*مصرف|ورود|تایید|تأیید)'),
     RegExp(r'کد\s*(?:تایید|تأیید|فعال\s*سازی|ورود)'),
