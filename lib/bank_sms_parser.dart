@@ -225,7 +225,7 @@ class BankSmsParser {
     // Mehr Iran and some statement formats put a signed amount on its own line.
     // Keep horizontal whitespace separate so the matcher cannot consume the line break.
     signedMatch ??= RegExp(
-      r'(?:^|\\r?\\n)[ \\t]*([+-][ \\t]*[\\d,]+|[\\d,]+[ \\t]*[+-])[ \\t]*(?=\\r?\\n|$)',
+      r'(?:^|\r?\n)[ \t]*([+-][ \t]*[\d,]+|[\d,]+[ \t]*[+-])[ \t]*(?=\r?\n|$)',
       multiLine: true,
     ).firstMatch(text);
 
