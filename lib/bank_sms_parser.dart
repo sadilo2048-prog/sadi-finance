@@ -176,7 +176,7 @@ class BankSmsParser {
     if (signedMatch != null) {
       final raw = signedMatch.group(1) ?? '';
       final matchedText = signedMatch.group(0) ?? '';
-      final suffix = RegExp(r'[+-]\\s*
+      final suffix = RegExp(r'[+-]\s*$').firstMatch(matchedText)?.group(0) ?? '';
       amount = int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), ''));
       final sign = raw.contains('+') || suffix.contains('+')
           ? '+'
