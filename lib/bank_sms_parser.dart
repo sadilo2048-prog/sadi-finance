@@ -218,7 +218,7 @@ class BankSmsParser {
     RegExpMatch? signedMatch;
     // Labelled formats: Melli, Saderat, Sarmayeh and account statements.
     signedMatch = RegExp(
-      r'(?:قسط|اقساط|حواله\s*پل|انتقال(?:ی|ي)?|انتقالي|قبض(?:\s*برق)?|برداشت|واریز|مبلغ)\s*[:：]?\s*([+-]?\s*[\d,]+)\s*([+-]?)',
+      r'(?:قسط|اقساط|حواله[ \t]*پل|انتقال(?:ی|ي)?|انتقالي|قبض(?:[ \t]*برق)?|برداشت|واریز|مبلغ)[ \t]*[:：]?[ \t]*([+-]?[ \t]*[\d,]+)[ \t]*([+-]?)',
       caseSensitive: false,
     ).firstMatch(text);
 
