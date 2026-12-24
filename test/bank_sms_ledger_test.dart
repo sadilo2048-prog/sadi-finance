@@ -98,4 +98,81 @@ void main() {
     expect(accounts.single['accountNumber'], '0160125479336');
     expect(transactions, hasLength(1));
   });
+
+  test('indexes only explicit bank-card links to full account numbers', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'sf_bank_accounts_v1': jsonEncode(<Map<String, Object>>[
+        <String, Object>{
+          'id': 'a1',
+          'bank': 'بانک اقتصاد نوین',
+          'accountNumber': '123456789012',
+          'cards': <String>['8961'],
+          'mask': '8961',
+        },
+        <String, Object>{
+          'id': 'a2',
+          'bank': 'بانک اقتصاد نوین',
+          'accountNumber': '987654321098',
+          'cards': <String>['1111'],
+          'mask': '1111',
+        },
+      ]),
+    });
+    final index = await BankSmsLedger.accountCardIndex();
+    expect(index['بانک اقتصاد نوین|8961'], <String>['123456789012']);
+    expect(index.containsKey('بانک اقتصاد نوین|1111'), isTrue);
+    expect(index.containsKey('بانک ملت|8961'), isFalse);
+  });
+
+  test('historical SMS does not roll back a newer observed account balance', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'sf_bank_accounts_v1': jsonEncode(<Map<String, Object>>[
+        <String, Object>{
+          'id': 'a1',
+          'bank': 'بانک اقتصاد نوین',
+          'accountNumber': '123456789012',
+          'cards': <String>['8961'],
+          'mask': '8961',
+          'opening': 0,
+          'observedBalance': 30000000,
+          'observedAt': 2000,
+        },
+      ]),
+      'sf_bank_transactions_v1': jsonEncode(<Object>[]),
+    });
+    final result = await BankSmsLedger.importMessage(
+      smsId: 'old-sms-1',
+      bank: 'بانک اقتصاد نوین',
+      amount: 6800000,
+      credit: false,
+      balance: 22609488,
+      accountNumber: '123456789012',
+      cardLast4: '8961',
+      section: null,
+      receivedAt: 1000,
+    );
+    expect(result.imported, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    expect(accounts.single['observedBalance'], 30000000);
+    expect(accounts.single['observedAt'], 2000);
+    final transactions = jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+    expect(transactions, hasLength(1));
+
+    final duplicate = await BankSmsLedger.importMessage(
+      smsId: 'old-sms-1',
+      bank: 'بانک اقتصاد نوین',
+      amount: 6800000,
+      credit: false,
+      balance: 22609488,
+      accountNumber: '123456789012',
+      cardLast4: '8961',
+      section: null,
+      receivedAt: 1000,
+    );
+    expect(duplicate.imported, isTrue);
+    final afterDuplicate = jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+    expect(afterDuplicate, hasLength(1));
+  });
+
 }
