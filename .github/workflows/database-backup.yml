@@ -32,31 +32,51 @@ jobs:
           python3 - <<'PY'
           import os
           import subprocess
-          from urllib.parse import quote, unquote, urlsplit, urlunsplit
+          from urllib.parse import unquote, urlsplit
 
-          raw_url = os.environ["SUPABASE_DB_URL"]
-          parsed = urlsplit(raw_url)
-          if not parsed.scheme or not parsed.hostname or parsed.username is None or parsed.password is None:
-              raise SystemExit("SUPABASE_DB_URL is not a valid PostgreSQL connection URI.")
+          raw = os.environ["SUPABASE_DB_URL"]
+          if "://" not in raw:
+              raise SystemExit("SUPABASE_DB_URL must be a PostgreSQL connection URI.")
+          scheme, remainder = raw.split("://", 1)
+          if "/" not in remainder:
+              raise SystemExit("SUPABASE_DB_URL is missing its database path.")
+          authority, path_and_query = remainder.split("/", 1)
+          if "@" not in authority or ":" not in authority.rsplit("@", 1)[0]:
+              raise SystemExit("SUPABASE_DB_URL must include username and password.")
+          userinfo, hostport = authority.rsplit("@", 1)
+          username_raw, password_raw = userinfo.split(":", 1)
 
-          # Decode any existing escapes, then encode the raw credentials exactly once.
-          username = quote(unquote(parsed.username), safe="")
-          password = quote(unquote(parsed.password), safe="")
-          hostname = parsed.hostname
-          if ":" in hostname and not hostname.startswith("["):
-              hostname = f"[{hostname}]"
-          port = f":{parsed.port}" if parsed.port is not None else ""
-          netloc = f"{username}:{password}@{hostname}{port}"
-          normalized_url = urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
+          # Parse only the host portion; reserved characters in the password never
+          # enter urllib's authority parser.
+          host_parts = urlsplit(f"{scheme}://placeholder@{hostport}/")
+          if not host_parts.hostname:
+              raise SystemExit("Could not read the database host from SUPABASE_DB_URL.")
+          if host_parts.username != "placeholder":
+              raise SystemExit("Could not safely parse the database host.")
+          if not path_and_query:
+              raise SystemExit("SUPABASE_DB_URL is missing the database name.")
+
+          database = path_and_query.split("?", 1)[0].split("#", 1)[0]
+          if not database:
+              raise SystemExit("SUPABASE_DB_URL is missing the database name.")
 
           env = os.environ.copy()
-          env["PG_DUMP_URL"] = normalized_url
+          env["PGPASSWORD"] = unquote(password_raw)
+          env["PGHOST"] = host_parts.hostname
+          env["PGPORT"] = str(host_parts.port or 5432)
+          env["PGUSER"] = unquote(username_raw)
+          env["PGDATABASE"] = unquote(database)
+
           with open("sadi-finance-pre-migration.dump", "wb") as dump_file:
               subprocess.run(
                   [
-                      "docker", "run", "--rm", "-e", "PG_DUMP_URL",
-                      "postgres:17", "sh", "-c",
-                      'pg_dump --format=custom --no-owner --no-acl "$PG_DUMP_URL"',
+                      "docker", "run", "--rm",
+                      "-e", "PGPASSWORD", "-e", "PGHOST", "-e", "PGPORT",
+                      "-e", "PGUSER", "-e", "PGDATABASE",
+                      "postgres:17", "pg_dump",
+                      "--format=custom", "--no-owner", "--no-acl",
+                      "--host", "$PGHOST", "--port", "$PGPORT",
+                      "--username", "$PGUSER", "--dbname", "$PGDATABASE",
                   ],
                   env=env,
                   stdout=dump_file,
