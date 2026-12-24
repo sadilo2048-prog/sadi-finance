@@ -480,6 +480,48 @@ void main() {
       expect(result.transaction?.balance, 695127);
     });
 
+    test('parses the confirmed Bloo balance-increase wording as credit', () {
+      final result = BankSmsParser.parse(
+        senderId: '0999 998 7641',
+        body: '''
+بلو
+دریافت پل
+سیدصادق عزیز، 500,000 ریال به حساب شما نشست.
+موجودی: 22,108,580 ریال
+00:52
+1405.10.04
+''',
+      );
+
+      expect(result.requiresReview, isFalse, reason: result.reason ?? 'Bloo credit was not parsed');
+      expect(result.transaction!.bank, 'بانک سامان');
+      expect(result.transaction!.amount, 500000);
+      expect(result.transaction!.isCredit, isTrue);
+      expect(result.transaction!.balance, 22108580);
+      expect(result.transaction!.accountNumber, isNull);
+    });
+
+    test('parses the confirmed Bloo balance-decrease wording as debit', () {
+      final result = BankSmsParser.parse(
+        senderId: '09999987641',
+        body: '''
+بلو
+برداشت
+سیدصادق عزیز، 125,000 ریال از حساب شما پرید.
+موجودی: 21,983,580 ریال
+00:53
+1405.10.04
+''',
+      );
+
+      expect(result.requiresReview, isFalse, reason: result.reason ?? 'Bloo debit was not parsed');
+      expect(result.transaction!.bank, 'بانک سامان');
+      expect(result.transaction!.amount, 125000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 21983580);
+      expect(result.transaction!.accountNumber, isNull);
+    });
+
     test('parses Bloo referral reward as credit and blocks OTP as ledger entry', () {
       final reward = BankSmsParser.parse(
         senderId: '0999 998 7641',
