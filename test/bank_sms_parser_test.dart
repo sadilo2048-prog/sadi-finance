@@ -43,7 +43,12 @@ void main() {
     test('identifies an unknown sender bank from one uniquely linked card', () {
       final result = BankSmsParser.parse(
         senderId: 'unlisted-sender',
-        body: 'برداشت\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488',
+        body: '''
+برداشت
+627412-**-8961
+-6,800,000
+مانده: 22,609,488
+''',
         knownCardAccounts: const <String, List<String>>{
           'بانک اقتصاد نوین|8961': <String>['123456789012'],
         },
@@ -56,7 +61,12 @@ void main() {
     test('does not infer bank when the same card suffix is linked across banks', () {
       final result = BankSmsParser.parse(
         senderId: 'unlisted-sender',
-        body: 'برداشت\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488',
+        body: '''
+برداشت
+627412-**-8961
+-6,800,000
+مانده: 22,609,488
+''',
         knownCardAccounts: const <String, List<String>>{
           'بانک اقتصاد نوین|8961': <String>['123456789012'],
           'بانک ملت|8961': <String>['987654321098'],
