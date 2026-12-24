@@ -48,7 +48,7 @@ void main() {
           'بانک اقتصاد نوین|8961': <String>['123456789012'],
         },
       );
-      expect(result.requiresReview, isFalse);
+      expect(result.requiresReview, isFalse, reason: result.reason ?? 'parser returned no transaction without a reason');
       expect(result.transaction!.bank, 'بانک اقتصاد نوین');
       expect(result.transaction!.accountNumber, '123456789012');
     });
