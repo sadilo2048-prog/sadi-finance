@@ -40,6 +40,31 @@ void main() {
       expect(result.transaction!.balance, 22609488);
     });
 
+    test('identifies an unknown sender bank from one uniquely linked card', () {
+      final result = BankSmsParser.parse(
+        senderId: 'unlisted-sender',
+        body: 'برداشت\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488',
+        knownCardAccounts: const <String, List<String>>{
+          'بانک اقتصاد نوین|8961': <String>['123456789012'],
+        },
+      );
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.bank, 'بانک اقتصاد نوین');
+      expect(result.transaction!.accountNumber, '123456789012');
+    });
+
+    test('does not infer bank when the same card suffix is linked across banks', () {
+      final result = BankSmsParser.parse(
+        senderId: 'unlisted-sender',
+        body: 'برداشت\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488',
+        knownCardAccounts: const <String, List<String>>{
+          'بانک اقتصاد نوین|8961': <String>['123456789012'],
+          'بانک ملت|8961': <String>['987654321098'],
+        },
+      );
+      expect(result.requiresReview, isTrue);
+    });
+
     test('keeps masked-card match in review when suffix belongs to two accounts', () {
       final result = BankSmsParser.parse(
         senderId: BankSmsParser.eghtesadNovinSender,
