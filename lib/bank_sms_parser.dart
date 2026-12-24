@@ -67,6 +67,8 @@ class BankSmsParser {
       // Remove Unicode bidi controls that can be embedded around mixed Persian/Latin runs.
       .replaceAll(RegExp(r'[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'), '')
       .replaceAll('\u200c', ' ')
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
       .trim();
 
   static int? _firstInt(Iterable<RegExpMatch> matches, String text) {
@@ -152,14 +154,14 @@ class BankSmsParser {
     }
 
     final creditWords = RegExp(r'واریز|افزایش موجودی|دریافت|در حساب نشست');
-    final debitWords = RegExp(r'برداشت|خرید|پرداخت|قسط|قبض|کسر گردید');
+    final debitWords = RegExp(r'برداشت|خرید|پرداخت|قسط|اقساط|قبض|کسر گردید');
     final saysCredit = creditWords.hasMatch(text);
     final saysDebit = debitWords.hasMatch(text);
 
     RegExpMatch? signedMatch;
     // Labelled formats: Melli, Saderat, Sarmayeh and account statements.
     signedMatch = RegExp(
-      r'(?:قسط|حواله\s*پل|انتقال(?:ی)?|قبض(?:\s*برق)?|اقساط\s*تسهیلات\s*اینترنتی|برداشت|واریز|مبلغ)\s*[:：]?\s*([+-]?\s*[\d,]+)\s*([+-]?)',
+      r'(?:قسط|اقساط|حواله\s*پل|انتقال(?:ی|ي)?|انتقالي|قبض(?:\s*برق)?|برداشت|واریز|مبلغ)\s*[:：]?\s*([+-]?\s*[\d,]+)\s*([+-]?)',
       caseSensitive: false,
     ).firstMatch(text);
 
