@@ -148,10 +148,10 @@ class BankSmsParser {
 
     final maskedCard = _capture(
       text,
-      r'([0-9]{6}\\s*[-–]\\s*\\*{2}\\s*[-–]\\s*[0-9]{4})',
+      r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
     );
     final cardLast4 = maskedCard == null
-        ? _capture(text, r'(?:کارت|شماره کارت)\\s*:?\\s*[0-9* -]*([0-9]{4})')
+        ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
         : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
     var resolvedAccountNumber = accountNumber;
     if (normalizedAccount.isEmpty && cardLast4 != null) {
