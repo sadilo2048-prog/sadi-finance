@@ -13,6 +13,41 @@ class BankSmsLedger {
   static const _accountsKey = 'sf_bank_accounts_v1';
   static const _transactionsKey = 'sf_bank_transactions_v1';
 
+  /// Maps a confirmed bank/card suffix to the full account number(s) already
+  /// linked to that card in Banks & Cards. Card suffixes are lookup hints only;
+  /// callers may use a match only when exactly one full account is returned.
+  static Future<Map<String, List<String>>> accountCardIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final raw = jsonDecode(prefs.getString(_accountsKey) ?? '[]') as List;
+      final index = <String, Set<String>>{};
+      for (final value in raw) {
+        final account = Map<String, dynamic>.from(value as Map);
+        final number = _digits((account['accountNumber'] ?? '').toString())
+            .replaceAll(RegExp(r'[^0-9]'), '');
+        final bank = (account['bank'] ?? '').toString().trim();
+        if (number.length < 8 || bank.isEmpty) continue;
+        final suffixes = <String>{};
+        final cards = account['cards'];
+        if (cards is List) {
+          for (final card in cards) {
+            final digits = _digits(card.toString()).replaceAll(RegExp(r'[^0-9]'), '');
+            if (digits.length >= 4) suffixes.add(digits.substring(digits.length - 4));
+          }
+        }
+        final mask = _digits((account['mask'] ?? '').toString())
+            .replaceAll(RegExp(r'[^0-9]'), '');
+        if (mask.length >= 4) suffixes.add(mask.substring(mask.length - 4));
+        for (final suffix in suffixes) {
+          index.putIfAbsent('$bank|$suffix', () => <String>{}).add(number);
+        }
+      }
+      return index.map((key, value) => MapEntry(key, value.toList()..sort()));
+    } catch (_) {
+      return <String, List<String>>{};
+    }
+  }
+
   /// Returns every bank already associated with each normalized full account
   /// number. Multiple banks for one number are intentionally preserved so the
   /// parser can route the message to manual review instead of guessing.
@@ -116,8 +151,14 @@ class BankSmsLedger {
 
     if (matches.isNotEmpty) {
       account['accountNumber'] = accountNo;
-      account['observedBalance'] = balance;
-      account['observedAt'] = receivedAt;
+      // An older stored SMS may be imported after a newer one. Keep the newest
+      // observed balance as the baseline so historical reprocessing cannot roll
+      // the account balance backwards.
+      final previousObservedAt = (account['observedAt'] as num?)?.toInt();
+      if (previousObservedAt == null || receivedAt >= previousObservedAt) {
+        account['observedBalance'] = balance;
+        account['observedAt'] = receivedAt;
+      }
       account['cards'] = List<String>.from(account['cards'] is List ? account['cards'] : const <String>[]);
     }
     final suffix = (cardLast4 ?? '').replaceAll(RegExp(r'[^0-9]'), '');
