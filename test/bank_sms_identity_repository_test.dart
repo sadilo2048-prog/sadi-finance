@@ -92,5 +92,23 @@ void main() {
 
       expect(profile?.bankName, 'بانک اقتصاد نوین');
     });
+
+    test('resolves all newly confirmed bank sender IDs', () {
+      const cases = <(String, String)>[
+        ('Bank mellat', 'بانک ملت'),
+        ('BankSaderat', 'بانک صادرات ایران'),
+        ('SEPAH BANK', 'بانک سپه'),
+        ('7007058', 'بانک سرمایه'),
+        ('B.QMEHRIRAN', 'بانک قرض‌الحسنه مهر ایران'),
+      ];
+
+      for (final entry in cases) {
+        final profile = BankSmsIdentityRepository.resolve(
+          body: 'متن پیامک بدون نام بانک',
+          senderId: entry.$1,
+        );
+        expect(profile?.bankName, entry.$2, reason: entry.$1);
+      }
+    });
   });
 }
