@@ -167,6 +167,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   Future<BankSmsParseResult> _parseMessage(Map<String, dynamic> item) async {
     final prefs = await SharedPreferences.getInstance();
     final accountBanks = await BankSmsLedger.accountBankIndex();
+    final cardAccounts = await BankSmsLedger.accountCardIndex();
     try {
       final saved = jsonDecode(prefs.getString(_accountIdentityKey) ?? '{}')
           as Map<String, dynamic>;
@@ -192,6 +193,7 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
       body: (item['body'] ?? '').toString(),
       knownAccountBanks: accountBanks,
       learnedSenderBanks: learnedSenders,
+      knownCardAccounts: cardAccounts,
       bankOverride: (item['manualBank'] ?? '').toString().trim().isEmpty
           ? null
           : item['manualBank'].toString(),
