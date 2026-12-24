@@ -307,6 +307,23 @@ void main() {
       expect(credit.transaction?.isCredit, isTrue);
     });
 
+    test('normalizes Arabic bank spelling and Melli transfer suffix signs', () {
+      final result = BankSmsParser.parse(
+        body: '''
+بانك ملي ايران
+انتقالي:23,000,000+
+حساب:27006
+مانده:23,500,000
+0718-11:35
+''',
+      );
+
+      expect(result.transaction?.bank, 'بانک ملی ایران');
+      expect(result.transaction?.amount, 23000000);
+      expect(result.transaction?.isCredit, isTrue);
+      expect(result.transaction?.balance, 23500000);
+    });
+
     test('parses Mehr Iran standalone signed amount without importing OTP', () {
       final statement = BankSmsParser.parse(
         senderId: 'B.QMEHRIRAN',
