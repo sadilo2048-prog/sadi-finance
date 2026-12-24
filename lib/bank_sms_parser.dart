@@ -143,45 +143,78 @@ class BankSmsParser {
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
-    final isCredit = RegExp(r'واریز|افزایش موجودی|دریافت').hasMatch(text);
-    final isDebit = RegExp(r'برداشت|خرید|پرداخت').hasMatch(text);
-    if (isCredit == isDebit) {
+    // OTP/authorization notices and loan-payment confirmations are not
+    // completed account-ledger transactions.
+    if (RegExp(r'رمز\s*(?:پویا|یکبارمصرف)|رمز خرید|کد تایید|کد تأیید|با موفقیت انجام شد.*تسهیلات')
+        .hasMatch(text)) {
       return const BankSmsParseResult.review(
-          'نوع تراکنش در پیامک روشن نیست.');
+          'پیامک رمز/تأیید یا گزارش پرداخت تسهیلات است، نه گردش قطعی حساب.');
     }
+
+    final creditWords = RegExp(r'واریز|افزایش موجودی|دریافت|در حساب نشست');
+    final debitWords = RegExp(r'برداشت|خرید|پرداخت|قسط|قبض|کسر گردید');
+    final saysCredit = creditWords.hasMatch(text);
+    final saysDebit = debitWords.hasMatch(text);
+
+    RegExpMatch? signedMatch;
+    // Labelled formats: Melli, Saderat, Sarmayeh and account statements.
+    signedMatch = RegExp(
+      r'(?:قسط|حواله\s*پل|انتقال(?:ی)?|قبض(?:\s*برق)?|اقساط\s*تسهیلات\s*اینترنتی|برداشت|واریز|مبلغ)\s*[:：]?\s*([+-]?\s*[\d,]+)\s*([+-]?)',
+      caseSensitive: false,
+    ).firstMatch(text);
+
+    // Mehr Iran and some statement formats put a signed amount on its own line.
+    signedMatch ??= RegExp(
+      r'(?:^|\n)\s*([+-]\s*[\d,]+|[\d,]+\s*[+-])\s*(?=\n|$)',
+      multiLine: true,
+    ).firstMatch(text);
 
     int? amount;
-    if (bank == 'بانک اقتصاد نوین') {
-      amount = _firstInt(
-        RegExp(r'(?:^|\n)\s*-\s*([\d,]+)\s*(?=\n|$)', multiLine: true).allMatches(text),
-        text,
-      );
-    } else if (bank == 'پتروکارت') {
-      amount = _firstInt(
-        RegExp(r'(?:،|,)??\s*([\d,]+)\s*ریال\s*از\s*بخش').allMatches(text),
-        text,
-      );
-    } else if (bank == 'بانک سامان') {
-      // Bloo notifications state the amount as "X ریال".
-      amount = _firstInt(
-        RegExp(r'([\d,]+)\s*ریال').allMatches(text),
-        text,
-      );
-    } else {
-      amount = _firstInt(
-        RegExp(r'(?:برداشت|واریز|مبلغ)\s*:?\s*(-?\s*[\d,]+)')
-            .allMatches(text),
-        text,
-      );
+    bool? signedCredit;
+    if (signedMatch != null) {
+      final raw = signedMatch.group(1) ?? '';
+      final suffix = signedMatch.group(2) ?? '';
+      amount = int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), ''));
+      final sign = raw.contains('+') || suffix.contains('+')
+          ? '+'
+          : raw.contains('-') || suffix.contains('-')
+              ? '-'
+              : '';
+      if (sign.isNotEmpty) signedCredit = sign == '+';
+    }
+
+    // Descriptive notices such as Bloo referral rewards.
+    if (amount == null && bank == 'بانک سامان') {
+      final reward = RegExp(
+        r'(?:مبلغ|شارژ[^\n]*?مبلغ)\s*[:：]?\s*([\d,]+)\s*ریال',
+      ).firstMatch(text);
+      if (reward != null) {
+        amount = int.tryParse((reward.group(1) ?? '').replaceAll(',', ''));
+      }
       amount ??= _firstInt(
-        RegExp(r'(-\s*[\d,]+)').allMatches(text),
+        RegExp(r'([\d,]+)\s*ریال\s*از\s*حساب').allMatches(text),
         text,
       );
     }
 
-    if (amount == null) {
+    // PetroCard's amount is tied to its wallet section.
+    if (amount == null && bank == 'پتروکارت') {
+      amount = _firstInt(
+        RegExp(r'([\d,]+)\s*ریال\s*از\s*بخش').allMatches(text),
+        text,
+      );
+    }
+
+    if (amount == null || amount <= 0) {
       return const BankSmsParseResult.review(
           'مبلغ تراکنش از پیامک استخراج نشد.');
+    }
+
+    final isCredit = signedCredit ?? saysCredit;
+    final isDebit = signedCredit == null ? saysDebit : !signedCredit;
+    if (isCredit == isDebit) {
+      return const BankSmsParseResult.review(
+          'نوع تراکنش از متن یا علامت مبلغ با اطمینان مشخص نیست.');
     }
 
     final balanceText = _capture(
