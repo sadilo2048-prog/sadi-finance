@@ -1,0 +1,46 @@
+name: Sadi Finance Database Backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate database connection secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Add the SUPABASE_DB_URL repository secret using the Supabase session-pooler connection string, then rerun this workflow."
+            exit 1
+          fi
+
+      - name: Create PostgreSQL 17 logical backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          docker run --rm -e SUPABASE_DB_URL postgres:17 \
+            sh -c 'pg_dump --format=custom --no-owner --no-acl "$SUPABASE_DB_URL"' \
+            > sadi-finance-pre-migration.dump
+          test -s sadi-finance-pre-migration.dump
+          docker run --rm -i postgres:17 pg_restore --list \
+            < sadi-finance-pre-migration.dump > backup-contents.txt
+          test -s backup-contents.txt
+          sha256sum sadi-finance-pre-migration.dump | tee backup-sha256.txt
+          echo "Backup verified; size: $(wc -c < sadi-finance-pre-migration.dump) bytes"
+
+      - name: Upload verified backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadi-finance-pre-migration-backup
+          path: |
+            sadi-finance-pre-migration.dump
+            backup-sha256.txt
+            backup-contents.txt
+          retention-days: 7
+          if-no-files-found: error
