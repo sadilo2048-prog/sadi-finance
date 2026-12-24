@@ -276,5 +276,194 @@ void main() {
         BankSmsParser.fingerprint('x', 'برداشت 13500000'),
       );
     });
+
+    test('uses trailing minus and plus signs in saved Melli fixtures', () {
+      final debit = BankSmsParser.parse(
+        senderId: '700717',
+        body: '''
+بانك ملي ايران
+قسط:22,000,000-
+حساب:27006
+مانده:500,000
+1002-22:18
+''',
+      );
+      final credit = BankSmsParser.parse(
+        senderId: '700717',
+        body: '''
+بانك ملي ايران
+حواله پل:22,000,000+
+حساب:27006
+مانده:22,500,000
+1002-22:17
+''',
+      );
+
+      expect(debit.transaction?.bank, 'بانک ملی ایران');
+      expect(debit.transaction?.amount, 22000000);
+      expect(debit.transaction?.isCredit, isFalse);
+      expect(debit.transaction?.balance, 500000);
+      expect(credit.transaction?.amount, 22000000);
+      expect(credit.transaction?.isCredit, isTrue);
+    });
+
+    test('parses Mehr Iran standalone signed amount without importing OTP', () {
+      final statement = BankSmsParser.parse(
+        senderId: 'B.QMEHRIRAN',
+        body: '''
+بانک قرض‌الحسنه مهر ایران
+حساب: [شماره حساب ماسک شد؛ پایان 3001]
+5,511,000-
+1405/10/02-21:59
+مانده:804,820
+''',
+      );
+      final otp = BankSmsParser.parse(
+        senderId: 'B.QMEHRIRAN',
+        body: '''
+انتقال به 610433*7777
+مبلغ: 5,500,000 ریال
+رمز: [حذف شد]
+اعتبار: 22:01:06
+''',
+      );
+
+      expect(statement.transaction?.bank, 'بانک قرض‌الحسنه مهر ایران');
+      expect(statement.transaction?.amount, 5511000);
+      expect(statement.transaction?.isCredit, isFalse);
+      expect(statement.transaction?.balance, 804820);
+      expect(otp.requiresReview, isTrue);
+    });
+
+    test('parses Sarmayeh labelled withdrawal amount without assuming currency', () {
+      final result = BankSmsParser.parse(
+        senderId: '7007058',
+        body: '''
+*بانک سرمایه*
+انتقال وجه آنی
+برداشت از: [شماره حساب ماسک شد؛ پایان 6796-1]
+مبلغ: 500,000
+تاریخ: 1405/09/30
+زمان: 19:24:20
+مانده: 99,400,500
+''',
+      );
+
+      expect(result.transaction?.bank, 'بانک سرمایه');
+      expect(result.transaction?.amount, 500000);
+      expect(result.transaction?.isCredit, isFalse);
+      expect(result.transaction?.balance, 99400500);
+    });
+
+    test('parses Saderat debit statement but reviews unsigned transfer', () {
+      final debit = BankSmsParser.parse(
+        senderId: 'BankSaderat',
+        body: '''
+قبض: 894,000-
+حساب: 20009
+مانده: 3,139,537
+0925 - 11:19
+''',
+      );
+      final ambiguous = BankSmsParser.parse(
+        senderId: 'BankSaderat',
+        body: '''
+انتقال: 90,000,000
+کارت: ****2370
+مانده: 90,226,733
+1405/04/04-12:20
+''',
+      );
+
+      expect(debit.transaction?.bank, 'بانک صادرات ایران');
+      expect(debit.transaction?.amount, 894000);
+      expect(debit.transaction?.isCredit, isFalse);
+      expect(ambiguous.requiresReview, isTrue);
+    });
+
+    test('parses Sepah grouped debit and keeps sender identity separate', () {
+      final result = BankSmsParser.parse(
+        senderId: 'SEPAH BANK',
+        body: '''
+*بانک سپه*
+عملیات متمرکز گروهی
+برداشت از: [شماره حساب ماسک شد؛ پایان 9765]
+مبلغ: 200,000 ریال
+03/11/13_10:57
+موجودی: 695,127 ریال
+''',
+      );
+
+      expect(result.transaction?.bank, 'بانک سپه');
+      expect(result.transaction?.amount, 200000);
+      expect(result.transaction?.isCredit, isFalse);
+      expect(result.transaction?.balance, 695127);
+    });
+
+    test('parses Bloo referral reward as credit and blocks OTP as ledger entry', () {
+      final reward = BankSmsParser.parse(
+        senderId: '0999 998 7641',
+        body: '''
+بلو
+مبلغ 300,000 ریال بابت معرفی بلو در حساب نشست.
+موجودی: 2,367,910 ریال
+08:17
+1403/10/05
+''',
+      );
+      final otp = BankSmsParser.parse(
+        senderId: '0999 998 7641',
+        body: '''
+خرید
+رمز پویا: [حذف شد]
+مبلغ: 940,000 ریال
+مایکت
+''',
+      );
+
+      expect(reward.transaction?.bank, 'بانک سامان');
+      expect(reward.transaction?.amount, 300000);
+      expect(reward.transaction?.isCredit, isTrue);
+      expect(otp.requiresReview, isTrue);
+    });
+
+    test('parses masked Tejarat account SMS but does not invent account identity', () {
+      final result = BankSmsParser.parse(
+        body: '''
+بانک تجارت
+حساب: •••••••••9336
+برداشت: 8,959,100 ریال
+از طریق: شعبه
+کدشعبه: 6012
+مانده: 100,000 ریال
+1405/10/03
+14:58
+''',
+      );
+
+      expect(result.transaction?.bank, 'بانک تجارت');
+      expect(result.transaction?.amount, 8959100);
+      expect(result.transaction?.isCredit, isFalse);
+      expect(result.transaction?.balance, 100000);
+      expect(result.transaction?.accountNumber, isNull);
+    });
+
+    test('parses Eghtesad Novin signed credit fixture', () {
+      final result = BankSmsParser.parse(
+        senderId: '90004800',
+        body: '''
+پرداخت نوین
+627412-**-8961
++80,000,000
+05/09/30 13:01:33
+مانده: 131,909,488
+''',
+      );
+
+      expect(result.transaction?.bank, 'بانک اقتصاد نوین');
+      expect(result.transaction?.amount, 80000000);
+      expect(result.transaction?.isCredit, isTrue);
+      expect(result.transaction?.cardLast4, '8961');
+    });
   });
 }
