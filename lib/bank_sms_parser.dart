@@ -91,6 +91,7 @@ class BankSmsParser {
     String? senderId,
     Map<String, List<String>> knownAccountBanks = const <String, List<String>>{},
     Map<String, String> learnedSenderBanks = const <String, String>{},
+    Map<String, List<String>> knownCardAccounts = const <String, List<String>>{},
     String? bankOverride,
   }) {
     final text = _clean(body);
@@ -143,6 +144,28 @@ class BankSmsParser {
     if (bank == null) {
       return const BankSmsParseResult.review(
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
+    }
+
+    final maskedCard = _capture(
+      text,
+      r'([0-9]{6}\\s*[-–]\\s*\\*{2}\\s*[-–]\\s*[0-9]{4})',
+    );
+    final cardLast4 = maskedCard == null
+        ? _capture(text, r'(?:کارت|شماره کارت)\\s*:?\\s*[0-9* -]*([0-9]{4})')
+        : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
+    var resolvedAccountNumber = accountNumber;
+    if (normalizedAccount.isEmpty && cardLast4 != null) {
+      final cardKey = '$bank|$cardLast4';
+      final cardAccounts = (knownCardAccounts[cardKey] ?? const <String>[])
+          .map(BankSmsIdentityRepository.normalizeAccountNumber)
+          .where((value) => value.length >= 8)
+          .toSet();
+      if (cardAccounts.length > 1) {
+        return const BankSmsParseResult.review(
+          'تطبیق کارت مبهم است: این چهار رقم به بیش از یک حساب از همین بانک متصل است؛ انتخاب دستی لازم است.',
+        );
+      }
+      if (cardAccounts.length == 1) resolvedAccountNumber = cardAccounts.single;
     }
 
     // OTP/authorization notices and loan-payment confirmations are not
@@ -228,14 +251,6 @@ class BankSmsParser {
         ? null
         : int.tryParse(balanceText.replaceAll(RegExp(r'[^0-9]'), ''));
 
-    final maskedCard = _capture(
-      text,
-      r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
-    );
-    final cardLast4 = maskedCard == null
-        ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
-        : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
-
     // Accept the slash, dot, and dash date separators used by bank notifications.
     final timestamp = _capture(
       text,
@@ -250,7 +265,7 @@ class BankSmsParser {
         balance: balance,
         description: bank == 'پتروکارت' ? section! : bank,
         sourceText: body,
-        accountNumber: accountNumber,
+        accountNumber: resolvedAccountNumber,
         cardLast4: cardLast4,
         section: section,
         senderId: sender.isEmpty ? null : sender,
