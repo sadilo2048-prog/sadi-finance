@@ -107,6 +107,13 @@ class BankSmsParser {
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
         .toSet();
+    final maskedCard = _capture(
+      text,
+      r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
+    );
+    final cardLast4 = maskedCard == null
+        ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
+        : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
     if (accountBanks.length > 1 && bankOverride == null) {
       return const BankSmsParseResult.review(
         'تعارض شناسایی: شماره حساب قبلاً به بیش از یک بانک نسبت داده شده است؛ انتخاب دستی لازم است.',
@@ -115,7 +122,7 @@ class BankSmsParser {
     final learnedSender = learnedSenderBanks[
       BankSmsIdentityRepository.normalizeSender(sender)
     ];
-    final identity = bankOverride != null
+    var identity = bankOverride != null
         ? BankSmsIdentityRepository.resolve(
             body: text,
             senderId: sender,
@@ -127,6 +134,30 @@ class BankSmsParser {
             accountBank: accountBanks.isEmpty ? null : accountBanks.single,
             learnedSenderBank: learnedSender,
           );
+
+    // A linked card may identify an otherwise unknown bank, but only when
+    // every account attached to that suffix belongs to one bank. Sender/body
+    // evidence keeps priority and is never silently overridden by the card.
+    if (identity == null && bankOverride == null && cardLast4 != null) {
+      final cardBankEntries = knownCardAccounts.entries.where((entry) {
+        final split = entry.key.lastIndexOf('|');
+        return split >= 0 &&
+            entry.key.substring(split + 1) == cardLast4 &&
+            entry.value.any((number) =>
+                BankSmsIdentityRepository.normalizeAccountNumber(number).length >= 8);
+      }).toList();
+      final candidateBanks = cardBankEntries
+          .map((entry) => entry.key.substring(0, entry.key.lastIndexOf('|')))
+          .where((value) => value.trim().isNotEmpty)
+          .toSet();
+      if (candidateBanks.length == 1) {
+        identity = BankSmsIdentityRepository.resolve(
+          body: text,
+          senderId: sender,
+          accountBank: candidateBanks.single,
+        );
+      }
+    }
     final bank = identity?.bankName;
     String? section;
 
@@ -146,13 +177,6 @@ class BankSmsParser {
           'بانک پیامک با اطمینان قابل تشخیص نیست یا شواهد شناسایی با هم تعارض دارند.');
     }
 
-    final maskedCard = _capture(
-      text,
-      r'([0-9]{6}\s*[-–]\s*\*{2}\s*[-–]\s*[0-9]{4})',
-    );
-    final cardLast4 = maskedCard == null
-        ? _capture(text, r'(?:کارت|شماره کارت)\s*:?\s*[0-9* -]*([0-9]{4})')
-        : maskedCard.replaceAll(RegExp(r'[^0-9]'), '').substring(6);
     var resolvedAccountNumber = accountNumber;
     if (normalizedAccount.isEmpty && cardLast4 != null) {
       final cardKey = '$bank|$cardLast4';
@@ -165,7 +189,17 @@ class BankSmsParser {
           'تطبیق کارت مبهم است: این چهار رقم به بیش از یک حساب از همین بانک متصل است؛ انتخاب دستی لازم است.',
         );
       }
-      if (cardAccounts.length == 1) resolvedAccountNumber = cardAccounts.single;
+      if (cardAccounts.length == 1) {
+        resolvedAccountNumber = cardAccounts.single;
+      } else {
+        final otherBanks = knownCardAccounts.keys.where((key) =>
+            key.endsWith('|$cardLast4') && key != cardKey).toList();
+        if (otherBanks.isNotEmpty && identity != null) {
+          return const BankSmsParseResult.review(
+            'تعارض شناسایی: بانک پیامک با بانک کارت متصل به حساب یکسان نیست؛ بررسی دستی لازم است.',
+          );
+        }
+      }
     }
 
     // OTP/authorization notices and loan-payment confirmations are not
