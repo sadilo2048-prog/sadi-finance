@@ -24,6 +24,34 @@ void main() {
       expect(result.transaction!.cardLast4, '8961');
     });
 
+    test('resolves a masked card to one explicitly linked full account', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.eghtesadNovinSender,
+        body: 'برداشت\\nپرداخت نوین\\n627412-**-8961\\n-6,800,000\\n05/10/03 21:57:57\\nمانده: 22,609,488',
+        knownCardAccounts: const <String, List<String>>{
+          'بانک اقتصاد نوین|8961': <String>['123456789012'],
+        },
+      );
+      expect(result.requiresReview, isFalse);
+      expect(result.transaction!.accountNumber, '123456789012');
+      expect(result.transaction!.cardLast4, '8961');
+      expect(result.transaction!.amount, 6800000);
+      expect(result.transaction!.isCredit, isFalse);
+      expect(result.transaction!.balance, 22609488);
+    });
+
+    test('keeps masked-card match in review when suffix belongs to two accounts', () {
+      final result = BankSmsParser.parse(
+        senderId: BankSmsParser.eghtesadNovinSender,
+        body: 'برداشت\\nپرداخت نوین\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488',
+        knownCardAccounts: const <String, List<String>>{
+          'بانک اقتصاد نوین|8961': <String>['123456789012', '987654321098'],
+        },
+      );
+      expect(result.requiresReview, isTrue);
+      expect(result.reason, contains('بیش از یک حساب'));
+    });
+
     test('keeps Petro Card sections as separate identities', () {
       final restaurant = BankSmsParser.parse(
         senderId: BankSmsParser.petroCardSender,
