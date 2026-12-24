@@ -32,7 +32,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک ملت',
-      senderAliases: <String>['Mellat'],
+      senderAliases: <String>['Mellat', 'Bank mellat'],
       bodyMarkers: <String>['بانک ملت'],
     ),
     BankSmsIdentityProfile(
@@ -46,10 +46,12 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک صادرات ایران',
+      senderAliases: <String>['BankSaderat'],
       bodyMarkers: <String>['بانک صادرات ایران', 'بانک صادرات'],
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک سپه',
+      senderAliases: <String>['SEPAH BANK'],
       bodyMarkers: <String>['بانک سپه'],
     ),
     BankSmsIdentityProfile(
@@ -96,6 +98,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک سرمایه',
+      senderIds: <String>['7007058'],
       bodyMarkers: <String>['بانک سرمایه'],
     ),
     BankSmsIdentityProfile(
@@ -128,6 +131,7 @@ class BankSmsIdentityRepository {
     ),
     BankSmsIdentityProfile(
       bankName: 'بانک قرض‌الحسنه مهر ایران',
+      senderAliases: <String>['B.QMEHRIRAN'],
       bodyMarkers: <String>['بانک قرض‌الحسنه مهر ایران', 'بانک مهر ایران'],
     ),
     BankSmsIdentityProfile(
