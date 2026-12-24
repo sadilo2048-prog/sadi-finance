@@ -210,8 +210,8 @@ class BankSmsParser {
           'پیامک رمز/تأیید یا گزارش پرداخت تسهیلات است، نه گردش قطعی حساب.');
     }
 
-    final creditWords = RegExp(r'واریز|افزایش موجودی|دریافت|در حساب نشست');
-    final debitWords = RegExp(r'برداشت|خرید|پرداخت|قسط|اقساط|قبض|کسر گردید');
+    final creditWords = RegExp(r'واریز|افزایش موجودی|دریافت|در حساب نشست|به حساب شما نشست');
+    final debitWords = RegExp(r'برداشت|خرید|پرداخت|قسط|اقساط|قبض|کسر گردید|از حساب شما پرید');
     final saysCredit = creditWords.hasMatch(text);
     final saysDebit = debitWords.hasMatch(text);
 
@@ -223,8 +223,9 @@ class BankSmsParser {
     ).firstMatch(text);
 
     // Mehr Iran and some statement formats put a signed amount on its own line.
+    // Keep horizontal whitespace separate so the matcher cannot consume the line break.
     signedMatch ??= RegExp(
-      r'(?:^|\n)\s*([+-]\s*[\d,]+|[\d,]+\s*[+-])\s*(?=\n|$)',
+      r'(?:^|\\r?\\n)[ \\t]*([+-][ \\t]*[\\d,]+|[\\d,]+[ \\t]*[+-])[ \\t]*(?=\\r?\\n|$)',
       multiLine: true,
     ).firstMatch(text);
 
@@ -252,7 +253,7 @@ class BankSmsParser {
         amount = int.tryParse((reward.group(1) ?? '').replaceAll(',', ''));
       }
       amount ??= _firstInt(
-        RegExp(r'([\d,]+)\s*ریال\s*از\s*حساب').allMatches(text),
+        RegExp(r'([\d,]+)\s*ریال\s*(?:از\s*حساب|به\s*حساب\s*شما\s*نشست)').allMatches(text),
         text,
       );
     }
