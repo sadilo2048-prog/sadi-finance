@@ -175,4 +175,59 @@ void main() {
     expect(afterDuplicate, hasLength(1));
   });
 
+
+  test('retry completes a transaction when only its account was persisted', () async {
+    SharedPreferences.setMockInitialValues({
+      'sf_bank_accounts_v1': jsonEncode([
+        {
+          'id': 'account-1',
+          'bank': 'بانک تجارت',
+          'name': 'حساب بانکی',
+          'accountNumber': '0160125479336',
+          'cards': <String>[],
+          'mask': '',
+          'opening': 0,
+          'observedBalance': 70100,
+          'observedAt': 1796000000000,
+        }
+      ]),
+      'sf_bank_transactions_v1': '[]',
+    });
+
+    final result = await importTejarat(
+      smsId: 'sms-retry-after-account-save',
+      accountNumber: '0160125479336',
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+    final accounts = jsonDecode(prefs.getString('sf_bank_accounts_v1')!) as List;
+    final transactions =
+        jsonDecode(prefs.getString('sf_bank_transactions_v1')!) as List;
+
+    expect(result.imported, isTrue);
+    expect(accounts, hasLength(1));
+    expect(transactions, hasLength(1));
+    expect(transactions.single['smsId'], 'sms-retry-after-account-save');
+    expect(transactions.single['accountId'], 'account-1');
+  });
+
+  test('missing full account number never creates an account or transaction', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final result = await BankSmsLedger.importMessage(
+      smsId: 'sms-with-card-only',
+      bank: 'بانک تجارت',
+      amount: 10000,
+      credit: true,
+      balance: 70100,
+      accountNumber: null,
+      cardLast4: '8961',
+      section: null,
+      receivedAt: 1796000000000,
+    );
+
+    expect(result.imported, isFalse);
+    expect(jsonDecode(prefs.getString('sf_bank_accounts_v1') ?? '[]'), isEmpty);
+    expect(jsonDecode(prefs.getString('sf_bank_transactions_v1') ?? '[]'), isEmpty);
+  });
+
 }
