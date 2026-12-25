@@ -88,7 +88,12 @@ void main() {
     ]));
     await prefs.setString('sf_bank_transactions_v1', '[]');
     pendingSender = 'unlisted-sender';
-    pendingBody = 'برداشت\\n627412-**-8961\\n-6,800,000\\nمانده: 22,609,488';
+    pendingBody = '''
+برداشت
+627412-**-8961
+-6,800,000
+مانده: 22,609,488
+''';
 
     final processed = await BankSmsAutoProcessor.processPendingMessages();
     final inbox = jsonDecode(
