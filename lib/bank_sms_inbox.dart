@@ -201,11 +201,12 @@ class _BankSmsInboxPageState extends State<BankSmsInboxPage> {
   }
 
   Future<void> _chooseBank(Map<String, dynamic> item, String bank) async {
-    final parsed = BankSmsParser.parse(
-      senderId: (item['sender'] ?? '').toString(),
-      body: (item['body'] ?? '').toString(),
-      bankOverride: bank,
-    );
+    // Reuse the complete inbox parser context so a manual bank choice can still
+    // resolve a masked card to its uniquely linked full account number.
+    final parsed = await _parseMessage(<String, dynamic>{
+      ...item,
+      'manualBank': bank,
+    });
     final tx = parsed.transaction;
     if (tx == null) {
       _toast(parsed.reason ?? 'این پیامک با قالب انتخاب‌شده قابل پردازش نیست.');
