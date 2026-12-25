@@ -56,11 +56,14 @@ class BankSmsAutoProcessor {
       ] = entry.value;
     }
 
+    final cardAccounts = await BankSmsLedger.accountCardIndex();
+
     return BankSmsParser.parse(
       senderId: (item['sender'] ?? '').toString(),
       body: (item['body'] ?? '').toString(),
       knownAccountBanks: accountBanks,
       learnedSenderBanks: learnedSenders,
+      knownCardAccounts: cardAccounts,
       bankOverride: (item['manualBank'] ?? '').toString().trim().isEmpty
           ? null
           : item['manualBank'].toString(),
