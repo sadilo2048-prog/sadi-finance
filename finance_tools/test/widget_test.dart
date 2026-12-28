@@ -10,6 +10,18 @@ void main() {
     expect(find.text('مرکز کنترل توسعه'), findsOneWidget);
   });
 
+  testWidgets('Global test feedback button stays visible on every main tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const SadiFinanceToolsApp());
+    expect(find.text('گزارش تست'), findsOneWidget);
+
+    for (final tab in ['مدیریت', 'بازخورد', 'تنظیمات', 'خانه']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(find.text('گزارش تست'), findsOneWidget, reason: 'Missing on $tab tab');
+    }
+  });
+
   testWidgets('Admin console shows the fixed work target and protected refs', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const SadiFinanceToolsApp());
