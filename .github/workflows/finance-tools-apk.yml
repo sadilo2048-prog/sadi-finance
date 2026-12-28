@@ -58,7 +58,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          from pathlib import Path
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           source = manifest.read_text()
           permission = 'android.permission.INTERNET'
