@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -207,7 +208,7 @@ class GitHubDiagnostics {
 
 Map<String, dynamic>? _decodeObject(String body) {
   try {
-    final decoded = http.jsonDecode(body);
+    final decoded = jsonDecode(body);
     return decoded is Map<String, dynamic> ? decoded : null;
   } catch (_) {
     return null;
