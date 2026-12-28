@@ -1,0 +1,66 @@
+name: Build Sadi Finance Tools APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "finance-tools" ]
+    paths:
+      - "finance_tools/**"
+      - ".github/workflows/finance-tools-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finance-tools-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout experimental branch only
+        uses: actions/checkout@v4
+        with:
+          ref: finance-tools
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate isolated Android project
+        working-directory: finance_tools
+        run: flutter create . --platforms=android --org com.sadilo --project-name sadi_finance_tools
+      - name: Set independent Android application ID
+        working-directory: finance_tools
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/build.gradle.kts')
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('applicationId = "com.example.sadi_finance_tools"', 'applicationId = "com.sadilo.sadi_finance_tools"')
+              p.write_text(s)
+          else:
+              p = Path('android/app/build.gradle')
+              s = p.read_text()
+              s = s.replace("applicationId 'com.example.sadi_finance_tools'", "applicationId 'com.sadilo.sadi_finance_tools'")
+              p.write_text(s)
+          PY
+      - name: Install dependencies
+        working-directory: finance_tools
+        run: flutter pub get
+      - name: Analyze
+        working-directory: finance_tools
+        run: flutter analyze
+      - name: Test
+        working-directory: finance_tools
+        run: flutter test
+      - name: Build APK
+        working-directory: finance_tools
+        run: flutter build apk --release
+      - name: Upload Sadi Finance Tools APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadi-finance-tools-apk
+          path: finance_tools/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
