@@ -48,24 +48,48 @@ final ValueNotifier<String> _sadiFinanceTabLabel = ValueNotifier<String>('خان
 final ValueNotifier<bool> _sadiAdminButtonVisible = ValueNotifier<bool>(true);
 
 class _SadiFinanceRouteObserver extends NavigatorObserver {
-  void _update(Route<dynamic>? route) {
+  final List<Route<dynamic>> _pageStack = <Route<dynamic>>[];
+
+  void _update(Route<dynamic>? route, {required bool isRoot}) {
+    final name = route?.settings.name;
+    if (name != null && name.trim().isNotEmpty && name != '/') {
+      _sadiFinanceEnvironment.value = name;
+    } else {
+      _sadiFinanceEnvironment.value = isRoot
+          ? _sadiFinanceTabLabel.value
+          : 'صفحه داخلی • ${_sadiFinanceTabLabel.value}';
+    }
+    _sadiAdminButtonVisible.value = true;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PopupRoute) {
       _sadiAdminButtonVisible.value = false;
-    } else {
-      _sadiAdminButtonVisible.value = true;
-      final name = route?.settings.name;
-      if (name != null && name.trim().isNotEmpty && name != '/') {
-        _sadiFinanceEnvironment.value = name;
-      } else if (route?.isFirst == true) {
-        _sadiFinanceEnvironment.value = _sadiFinanceTabLabel.value;
-      } else {
-        _sadiFinanceEnvironment.value = 'صفحه داخلی • ${_sadiFinanceTabLabel.value}';
-      }
+      return;
     }
+    _pageStack.add(route);
+    _update(route, isRoot: _pageStack.length == 1);
   }
-  @override void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(route);
-  @override void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(previousRoute);
-  @override void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(previousRoute);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) {
+      _sadiAdminButtonVisible.value = true;
+      return;
+    }
+    _pageStack.remove(route);
+    final current = _pageStack.isNotEmpty ? _pageStack.last : previousRoute;
+    _update(current, isRoot: _pageStack.length <= 1);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) return;
+    _pageStack.remove(route);
+    final current = _pageStack.isNotEmpty ? _pageStack.last : previousRoute;
+    _update(current, isRoot: _pageStack.length <= 1);
+  }
 }
 final _sadiFinanceRouteObserver = _SadiFinanceRouteObserver();
 
