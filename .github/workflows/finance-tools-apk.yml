@@ -116,7 +116,13 @@ jobs:
           target.write_bytes(data)
           print("Decoded the private signing keystore for this isolated build.")
           PY
-          keytool -list -keystore android/app/upload-keystore.jks -storepass "$TOOLS_ANDROID_KEYSTORE_PASSWORD" -alias "$TOOLS_ANDROID_KEY_ALIAS" >/dev/null
+          if ! keytool_output="$(keytool -list -storetype JKS -keystore android/app/upload-keystore.jks -storepass "$TOOLS_ANDROID_KEYSTORE_PASSWORD" -alias "$TOOLS_ANDROID_KEY_ALIAS" 2>&1)"; then
+            echo "Android signing keystore verification failed:"
+            echo "$keytool_output"
+            echo "Check TOOLS_ANDROID_KEYSTORE_PASSWORD and TOOLS_ANDROID_KEY_ALIAS against the generated signing files."
+            exit 1
+          fi
+          echo "Verified the isolated JKS keystore and alias."
           python3 - <<'PY'
           from pathlib import Path
           import re
