@@ -46,6 +46,13 @@ jobs:
               s = s.replace("applicationId 'com.example.sadi_finance_tools'", "applicationId 'com.sadilo.sadi_finance_tools'")
               p.write_text(s)
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s = s.replace('android:label="sadi_finance_tools"', 'android:label="Sadi Finance Tools 🔧"')
+          p.write_text(s)
+          PY
       - name: Install dependencies
         working-directory: finance_tools
         run: flutter pub get
