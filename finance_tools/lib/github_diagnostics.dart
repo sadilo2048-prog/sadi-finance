@@ -125,9 +125,12 @@ class GitHubDiagnostics {
         message: describeException(error),
       );
     } on http.ClientException catch (error) {
+      final message = describeException(error);
       return GitHubDiagnosticResult(
-        status: GitHubDiagnosticStatus.networkError,
-        message: describeException(error),
+        status: message.startsWith('خطای امن‌سازی TLS')
+            ? GitHubDiagnosticStatus.tlsError
+            : GitHubDiagnosticStatus.networkError,
+        message: message,
       );
     } catch (error) {
       return GitHubDiagnosticResult(
@@ -215,6 +218,13 @@ class GitHubDiagnostics {
       return 'اتصال شبکه به GitHub برقرار نشد؛ اینترنت، VPN یا محدودیت شبکه را بررسی کن.';
     }
     if (error is http.ClientException) {
+      final details = error.message.toLowerCase();
+      if (details.contains('dns') || details.contains('lookup') || details.contains('address')) {
+        return 'خطای DNS: نشانی api.github.com پیدا نشد. DNS یا اینترنت دستگاه را بررسی کن.';
+      }
+      if (details.contains('tls') || details.contains('handshake') || details.contains('certificate')) {
+        return 'خطای امن‌سازی TLS هنگام اتصال به GitHub رخ داد؛ تاریخ/ساعت دستگاه و گواهی شبکه را بررسی کن.';
+      }
       return 'ارتباط HTTP با GitHub قطع شد؛ اینترنت یا محدودیت شبکه را بررسی کن.';
     }
     return 'خطای ارتباطی پیش‌بینی‌نشده رخ داد (${error.runtimeType}). توکن نمایش داده نشده است.';
