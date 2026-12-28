@@ -388,8 +388,8 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   Widget _githubPage() => ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          _sectionTitle('تنظیم ارسال بازخورد'),
-          _notice('دسترسی محدود لازم است', 'Fine-grained token را فقط برای مخزن $_repo بساز. مجوزها: Metadata: Read و Contents: Read and write. دسترسی Issues، Actions و Secrets لازم نیست.'),
+          _sectionTitle('اتصال GitHub'),
+          _notice('مجوزهای لازم برای مدیریت', 'Fine-grained token را فقط برای مخزن $_repo بساز. مجوزها: Metadata: Read، Contents: Read and write، Actions: Read and write. دسترسی Secrets لازم نیست.'),
           const SizedBox(height: 16),
           TokenEditor(
             onSave: _saveToken,
