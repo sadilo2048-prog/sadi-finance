@@ -10,7 +10,20 @@ void main() {
     expect(find.text('مرکز کنترل توسعه'), findsOneWidget);
   });
 
-  testWidgets('Settings explain feedback-only GitHub permissions', (tester) async {
+  testWidgets('Admin console shows the fixed work target and protected refs', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const SadiFinanceToolsApp());
+    await tester.tap(find.text('مدیریت'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('جعبه‌ابزار مدیریتی'), findsOneWidget);
+    expect(find.textContaining('work/finance-tools-2026-12-28'), findsOneWidget);
+    expect(find.textContaining('main — قفل‌شده'), findsOneWidget);
+    expect(find.textContaining('finance-tools — قفل‌شده'), findsOneWidget);
+    expect(find.text('بررسی دسترسی مخزن و شاخه کاری'), findsOneWidget);
+  });
+
+  testWidgets('Settings retain secure token configuration', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const SadiFinanceToolsApp());
     await tester.tap(find.text('تنظیمات'));
@@ -18,7 +31,6 @@ void main() {
 
     expect(find.text('تنظیم ارسال بازخورد'), findsOneWidget);
     expect(find.textContaining('Contents: Read and write'), findsOneWidget);
-    expect(find.textContaining('Issues، Actions و Secrets لازم نیست'), findsOneWidget);
     expect(find.text('توکن هنوز تنظیم نشده'), findsOneWidget);
   });
 }
