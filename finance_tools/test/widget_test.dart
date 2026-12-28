@@ -16,11 +16,11 @@ void main() {
     await tester.tap(find.text('مدیریت'));
     await tester.pumpAndSettle();
 
-    expect(find.text('جعبه‌ابزار مدیریتی'), findsOneWidget);
+    expect(find.text('مرکز فرماندهی Sadi Finance'), findsOneWidget);
     expect(find.textContaining('work/finance-tools-2026-12-28'), findsOneWidget);
     expect(find.textContaining('main — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
     expect(find.textContaining('finance-tools — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
-    expect(find.text('بررسی دسترسی مخزن و شاخه کاری'), findsOneWidget);
+    expect(find.text('بررسی اتصال، شاخه‌ها و ساخت‌های اخیر'), findsOneWidget);\n    expect(find.text('باز کردن مرورگر فایل و ویرایشگر'), findsOneWidget);\n    expect(find.text('مرکز ساخت و آزمایش APK'), findsOneWidget);
   });
 
   testWidgets('Settings retain secure token configuration', (tester) async {
