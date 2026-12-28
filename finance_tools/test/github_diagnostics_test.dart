@@ -83,6 +83,25 @@ void main() {
           contains('زمان'));
     });
 
+    test('returns a network diagnostic when the HTTP client throws a socket error', () async {
+      final client = MockClient((_) async => throw const SocketException('Failed host lookup'));
+      final result = await GitHubDiagnostics(client: client).check(token: 'test-token');
+      expect(result.status, GitHubDiagnosticStatus.networkError);
+      expect(result.message, contains('DNS'));
+    });
+
+    test('returns a timeout diagnostic when GitHub does not respond in time', () async {
+      final client = MockClient((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return http.Response('{"login":"test-user"}', 200);
+      });
+      final result = await GitHubDiagnostics(
+        client: client,
+        timeout: const Duration(milliseconds: 1),
+      ).check(token: 'test-token');
+      expect(result.status, GitHubDiagnosticStatus.timeout);
+    });
+
     test('rejects empty token without making a request', () async {
       var called = false;
       final client = MockClient((_) async {
