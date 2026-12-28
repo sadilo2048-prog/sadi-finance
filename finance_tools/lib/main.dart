@@ -120,6 +120,66 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
     setState(() => _hasToken = token.trim().isNotEmpty);
   }
 
+  Future<void> _listenForFinanceFeedback() async {
+    try {
+      _linkSubscription = _appLinks.uriLinkStream.listen(
+        (uri) => _handleFinanceFeedback(uri),
+        onError: (_) {},
+      );
+      final initialUri = await _appLinks.getInitialLink();
+      if (initialUri != null) {
+        await _handleFinanceFeedback(initialUri);
+      }
+    } catch (_) {
+      // Deep links are unavailable in widget tests or on unsupported platforms.
+    }
+  }
+
+  Future<void> _handleFinanceFeedback(Uri? uri) async {
+    if (uri == null ||
+        uri.scheme != 'sadifinancetools' ||
+        uri.host != 'feedback') {
+      return;
+    }
+    final encodedPayload = uri.queryParameters['payload'];
+    if (encodedPayload == null || encodedPayload.isEmpty) {
+      _message('گزارش دریافتی ناقص است؛ payload پیدا نشد.', warning: true);
+      return;
+    }
+
+    try {
+      final normalized = base64Url.normalize(encodedPayload);
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (decoded is! Map) {
+        throw const FormatException('Feedback payload must be a JSON object.');
+      }
+      final item = Map<String, dynamic>.from(decoded);
+      final id = item['id']?.toString();
+      if (id == null || id.isEmpty) {
+        throw const FormatException('Feedback id is missing.');
+      }
+      if (_feedback.any((existing) => existing['id']?.toString() == id)) {
+        return;
+      }
+
+      item['status'] = 'local';
+      item['source'] = 'Sadi Finance';
+      await _saveFeedback(item);
+      if (!mounted) return;
+
+      if (_hasToken) {
+        setState(() => _tab = 1);
+        _message('بازخورد از Sadi Finance دریافت شد؛ ارسال امن آغاز می‌شود.');
+        await _sendFeedback(item);
+      } else {
+        setState(() => _tab = 3);
+        _message('بازخورد دریافت و ذخیره شد؛ برای ارسال، اتصال GitHub را تنظیم کن.');
+      }
+    } catch (_) {
+      _message('خواندن گزارش دریافتی ناموفق بود؛ پیوند یا محتوای آن معتبر نیست.', warning: true);
+    }
+  }
+
   Future<void> _sendFeedback(Map<String, dynamic> item) async {
     if (_busy) return;
     final token = await _secure.read(key: 'github_fine_grained_token');
