@@ -93,8 +93,8 @@ class _AdminConsolePageState extends State<AdminConsolePage> {
       const Text('مدیریت توسعه، بررسی دسترسی و کنترل نسخه‌ها؛ همه عملیات نوشتن فقط روی شاخه کاری انجام می‌شود.', style: TextStyle(color: Colors.white60, height: 1.6)),
       const SizedBox(height: 16),
       _panel(title: 'مقصد امن تغییرات', subtitle: 'مخزن: $_repo\nشاخه مجاز نوشتن: $_workBranch', icon: Icons.verified_user_outlined, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ..._protectedBranches.map((b) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Row(children: [const Icon(Icons.lock, color: Colors.greenAccent, size: 16), const SizedBox(width: 7), Text('$b — قفل‌شده و غیرقابل انتخاب برای نوشتن', style: const TextStyle(fontSize: 12))]))),
-        const SizedBox(height: 4), const Text('هیچ عملیات ادغام، انتشار، حذف شاخه یا تغییر داده تولیدی از این صفحه انجام نمی‌شود.', style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5)),
+        ..._protectedBranches.map((b) => Padding(padding: const EdgeInsets.only(bottom: 5), child: Row(children: [const Icon(Icons.lock, color: Colors.greenAccent, size: 16), const SizedBox(width: 7), Text('$b — در ابزار، مقصد نوشتن نیست', style: const TextStyle(fontSize: 12))]))),
+        const SizedBox(height: 4), const Text('این محدودیت در خود ابزار اعمال می‌شود؛ حفاظت رسمی GitHub هنوز فعال نشده است. هیچ ادغام، انتشار یا تغییر داده تولیدی از این صفحه انجام نمی‌شود.', style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5)),
       ])),
       _panel(title: 'سلامت اتصال GitHub', subtitle: _status, icon: Icons.cloud_sync_outlined, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _checking ? null : _checkAccess, icon: _checking ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.health_and_safety_outlined), label: Text(_checking ? 'در حال بررسی…' : 'بررسی دسترسی مخزن و شاخه کاری'))),
@@ -105,7 +105,7 @@ class _AdminConsolePageState extends State<AdminConsolePage> {
       _panel(title: 'مدیریت کد و فایل‌ها', subtitle: 'مرور فایل‌ها، ویرایشگر کد، نمایش اختلاف تغییرات و ثبت commit روی شاخه کاری در مرحله بعدی فعال می‌شود.', icon: Icons.code, child: const _StatusLine(label: 'در حال آماده‌سازی', detail: 'پس از تکمیل مرورگر کد و پشتیبان‌گیری خودکار')),
       _panel(title: 'ساخت و آزمایش APK', subtitle: 'نمایش اجرای GitHub Actions، وضعیت تست‌ها و لینک APK؛ اجرای workflow نیازمند مجوز Actions است.', icon: Icons.android, child: const _StatusLine(label: 'نیازمند اتصال ماژول CI', detail: 'هیچ workflow یا انتشار فروشگاهی از این نسخه اجرا نمی‌شود.')),
       _panel(title: 'تنظیمات قابلیت‌ها و داده‌ها', subtitle: 'تنظیمات برنامه و عیب‌یابی همگام‌سازی/SMS فقط از رابط رسمی و با حداقل‌سازی داده حساس متصل می‌شوند.', icon: Icons.tune, child: const _StatusLine(label: 'فقط تشخیص‌گر امن در نقشه راه', detail: 'هیچ پیامک خام، رمز یک‌بارمصرف یا شماره کامل حساب جمع‌آوری نمی‌شود.')),
-      _panel(title: 'عملیات حساس', subtitle: 'حذف، تغییر شاخه مرجع، ادغام، انتشار و تغییر داده تولیدی در این جعبه‌ابزار قفل می‌ماند و تأیید جداگانه می‌خواهد.', icon: Icons.gpp_maybe_outlined, child: const _StatusLine(label: 'قفل حفاظتی فعال', detail: 'نسخه‌های مرجع خارج از محدوده عملیات هستند.')),
+      _panel(title: 'عملیات حساس', subtitle: 'حذف، تغییر شاخه مرجع، ادغام، انتشار و تغییر داده تولیدی در این جعبه‌ابزار قفل می‌ماند و تأیید جداگانه می‌خواهد.', icon: Icons.gpp_maybe_outlined, child: const _StatusLine(label: 'محدودیت عملیاتی فعال', detail: 'این محدودیت نرم‌افزاری است؛ حفاظت رسمی GitHub هنوز تنظیم نشده است.')),
     ],
   );
 }
