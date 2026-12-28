@@ -3,7 +3,7 @@ name: Build Sadi Finance Tools APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "finance-tools" ]
+    branches: [ "finance-tools", "feature/**" ]
     paths:
       - "finance_tools/**"
       - ".github/workflows/finance-tools-apk.yml"
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout experimental branch only
         uses: actions/checkout@v4
         with:
-          ref: finance-tools
+          ref: ${{ github.ref_name }}
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
