@@ -29,7 +29,7 @@ void main() {
 
       expect(result.isConnected, isTrue);
       expect(result.username, 'test-user');
-      expect(result.message, contains('مجوز ایجاد Issue'));
+      expect(result.message, contains('مجوز Issues write'));
       expect(requests, ['/user', '/repos/sadilo2048-prog/sadi-finance',
         '/repos/sadilo2048-prog/sadi-finance/issues']);
     });
