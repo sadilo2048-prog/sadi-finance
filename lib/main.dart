@@ -40,6 +40,105 @@ import 'banks_cards_page.dart';
 import 'bank_sms_sender_rule_sync.dart';
 import 'bank_sms_auto_processor.dart';
 
+
+const _sadiAdminQueueKey = 'sf_contextual_admin_feedback_v1';
+final GlobalKey<NavigatorState> _sadiFinanceNavigatorKey = GlobalKey<NavigatorState>();
+final ValueNotifier<String> _sadiFinanceEnvironment = ValueNotifier<String>('خانه');
+final ValueNotifier<bool> _sadiAdminButtonVisible = ValueNotifier<bool>(true);
+
+class _SadiFinanceRouteObserver extends NavigatorObserver {
+  void _update(Route<dynamic>? route) {
+    if (route is PopupRoute) {
+      _sadiAdminButtonVisible.value = false;
+    } else {
+      _sadiAdminButtonVisible.value = true;
+      final name = route?.settings.name;
+      if (name != null && name.trim().isNotEmpty) {
+        _sadiFinanceEnvironment.value = name;
+      }
+    }
+  }
+  @override void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(route);
+  @override void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(previousRoute);
+  @override void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _update(previousRoute);
+}
+final _sadiFinanceRouteObserver = _SadiFinanceRouteObserver();
+
+Future<void> _openSadiContextAdmin() async {
+  final context = _sadiFinanceNavigatorKey.currentContext;
+  if (context == null) return;
+  final environment = _sadiFinanceEnvironment.value;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: panel,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(9)))),
+          const SizedBox(height: 14),
+          Row(children: [const Icon(Icons.tune_rounded, color: gold), const SizedBox(width: 9), Expanded(child: Text('مدیریت هوشمند • $environment', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15))), IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
+          const SizedBox(height: 6),
+          Text('محیط فعلی به‌صورت خودکار تشخیص داده شده است. ابزارهای این منو فقط روی تنظیمات و گزارش‌ها اثر می‌گذارند؛ داده‌های مالی بدون تأیید تغییر نمی‌کنند.', style: const TextStyle(color: muted, fontSize: 11, height: 1.7)),
+          const SizedBox(height: 14),
+          _sadiAdminTile(Icons.bug_report_outlined, 'ثبت بازخورد برای همین محیط', 'ثبت ایراد یا پیشنهاد همراه نام محیط فعلی', () { Navigator.pop(sheetContext); _showSadiContextFeedback(environment); }),
+          _sadiAdminTile(Icons.info_outline, 'اطلاعات محیط فعلی', environment, () { Navigator.pop(sheetContext); _showSadiEnvironmentInfo(environment); }),
+          ValueListenableBuilder<bool>(valueListenable: _sadiAdminButtonVisible, builder: (context, visible, _) => SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: visible, activeColor: gold, title: const Text('نمایش دکمه شناور'), subtitle: const Text('در تمام صفحات داخلی برنامه'), onChanged: (value) { _sadiAdminButtonVisible.value = value; })),
+          const SizedBox(height: 8),
+          _sadiAdminTile(Icons.build_circle_outlined, 'مرکز ابزارهای Sadi Finance Tools', 'گزارش‌ها پس از اتصال به ابزارها به GitHub منتقل می‌شوند.', () { Navigator.pop(sheetContext); _showSadiToolsHandoffInfo(environment); }),
+        ]),
+      ),
+    ),
+  );
+}
+
+Widget _sadiAdminTile(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(
+  contentPadding: EdgeInsets.zero, leading: Icon(icon, color: gold), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+  subtitle: Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)), trailing: const Icon(Icons.chevron_left, color: gold), onTap: onTap,
+);
+
+Future<void> _showSadiContextFeedback(String environment) async {
+  final context = _sadiFinanceNavigatorKey.currentContext;
+  if (context == null) return;
+  final title = TextEditingController();
+  final details = TextEditingController();
+  final save = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+    title: Text('گزارش • $environment'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان کوتاه')),
+      const SizedBox(height: 10),
+      TextField(controller: details, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'شرح ایراد یا تغییر دلخواه')),
+      const SizedBox(height: 8),
+      const Text('فقط متن و نام محیط ثبت می‌شود؛ پیامک‌ها، مبالغ، شماره حساب و تصاویر جمع‌آوری نمی‌شوند.', style: TextStyle(color: muted, fontSize: 10, height: 1.6)),
+    ])),
+    actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ذخیره گزارش'))],
+  ));
+  if (save == true && title.text.trim().isNotEmpty && details.text.trim().isNotEmpty) {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sadiAdminQueueKey);
+    final queue = raw == null ? <dynamic>[] : (jsonDecode(raw) as List).toList();
+    queue.insert(0, <String, dynamic>{'id': DateTime.now().microsecondsSinceEpoch.toString(), 'title': title.text.trim(), 'description': details.text.trim(), 'screen': environment, 'category': 'بازخورد محیطی', 'createdAt': DateTime.now().toUtc().toIso8601String(), 'status': 'local'});
+    await prefs.setString(_sadiAdminQueueKey, jsonEncode(queue.take(100).toList()));
+    final messengerContext = _sadiFinanceNavigatorKey.currentContext;
+    if (messengerContext != null) ScaffoldMessenger.of(messengerContext).showSnackBar(const SnackBar(content: Text('گزارش در صف محلی ذخیره شد.')));
+  }
+  title.dispose(); details.dispose();
+}
+
+void _showSadiEnvironmentInfo(String environment) {
+  final context = _sadiFinanceNavigatorKey.currentContext;
+  if (context == null) return;
+  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('محیط شناسایی‌شده'), content: Text('بخش فعلی: $environment\\n\\nنسخه برنامه: $appReleaseVersion'), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن'))]));
+}
+
+void _showSadiToolsHandoffInfo(String environment) {
+  final context = _sadiFinanceNavigatorKey.currentContext;
+  if (context == null) return;
+  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('Sadi Finance Tools'), content: Text('گزارش‌های $environment فعلاً به‌صورت امن در صف محلی نگهداری می‌شوند. اتصال مستقیم و خودکار این صف به ابزار همراه باید در مرحله بعد با دریافت‌کننده امن بین دو برنامه تکمیل و آزمایش شود.'), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('متوجه شدم'))]));
+}
+
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
@@ -567,7 +666,12 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
  @override void dispose(){_cometController.dispose();super.dispose();}
  @override
  Widget build(BuildContext context) => MaterialApp(
-  builder:(context,child)=>CometGlowScope(animation:_cometController,child:child??const SizedBox.shrink()),
+  navigatorKey: _sadiFinanceNavigatorKey,
+  navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
+  builder:(context,child)=>CometGlowScope(animation:_cometController,child:Stack(fit:StackFit.expand,children:[
+   child??const SizedBox.shrink(),
+   ValueListenableBuilder<bool>(valueListenable:_sadiAdminButtonVisible,builder:(context,visible,_)=>visible?Positioned(right:14,bottom:18,child:SafeArea(child:FloatingActionButton.small(heroTag:'sadi-context-admin',backgroundColor:gold,foregroundColor:bg,tooltip:'مدیریت هوشمند این محیط',onPressed:_openSadiContextAdmin,child:const Icon(Icons.tune_rounded)))):const SizedBox.shrink()),
+  ])),
   title: 'Sadi Finance',
   debugShowCheckedModeBanner: false,
   theme: ThemeData(
