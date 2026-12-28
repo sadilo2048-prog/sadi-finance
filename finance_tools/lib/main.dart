@@ -230,6 +230,93 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
     }
   }
 
+  Future<void> _openQuickFeedback() async {
+    if (_busy) return;
+    final titleController = TextEditingController();
+    final descriptionController = TextEditingController();
+    const pageNames = ['خانه', 'مدیریت', 'بازخورد', 'تنظیمات'];
+    final currentPage = pageNames[_tab];
+
+    final item = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('گزارش سریع تست'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('صفحه فعلی: $currentPage',
+                      style: const TextStyle(color: _gold, fontSize: 12)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'عنوان ایراد یا پیشنهاد',
+                    hintText: 'مثلاً دکمه واکنش نشان نمی‌دهد',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descriptionController,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'شرح و مراحل تکرار مشکل',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'گزارش فقط به‌صورت متن در feedback/inbox ذخیره می‌شود؛ تصویر، پیامک و اطلاعات حساب ارسال نمی‌شود.',
+                  style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                final title = titleController.text.trim();
+                final description = descriptionController.text.trim();
+                if (title.isEmpty || description.isEmpty) return;
+                Navigator.pop(dialogContext, {
+                  'id': DateTime.now().microsecondsSinceEpoch.toString(),
+                  'title': title,
+                  'description': description,
+                  'category': 'باگ / خطا',
+                  'screen': currentPage,
+                  'location': 'ثبت‌شده با دکمه شناور گزارش تست',
+                  'markMode': 'دکمه شناور همه صفحات',
+                  'status': 'local',
+                  'createdAt': DateTime.now().toIso8601String(),
+                });
+              },
+              icon: const Icon(Icons.send_outlined),
+              label: const Text('ثبت و ارسال گزارش'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    titleController.dispose();
+    descriptionController.dispose();
+    if (item == null || !mounted) return;
+    await _saveFeedback(item);
+    if (!mounted) return;
+    await _sendFeedback(item);
+  }
+
   Future<void> _persistQueue() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('feedback_queue_v1', jsonEncode(_feedback));
@@ -283,6 +370,15 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           ],
         ),
         body: SafeArea(child: pages[_tab]),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'global-test-feedback',
+          onPressed: _busy ? null : _openQuickFeedback,
+          backgroundColor: _gold,
+          foregroundColor: Colors.black,
+          icon: const Icon(Icons.bug_report_outlined),
+          label: const Text('گزارش تست'),
+          tooltip: 'ثبت ایراد یا پیشنهاد از هر صفحه',
+        ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (v) => setState(() => _tab = v),
