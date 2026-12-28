@@ -22,6 +22,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:payv/payv.dart' as payv;
 import 'package:share_plus/share_plus.dart';
+import 'sadi_admin_editor.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
 import 'finance_ledger.dart';
@@ -125,6 +126,7 @@ Future<void> _openSadiContextAdmin() async {
           _sadiAdminTile(Icons.info_outline, 'اطلاعات محیط فعلی', environment, () { Navigator.pop(sheetContext); _showSadiEnvironmentInfo(environment); }),
           ValueListenableBuilder<bool>(valueListenable: _sadiAdminOnLeft, builder: (context, onLeft, _) => SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: onLeft, activeColor: gold, title: const Text('موقعیت دکمه شناور'), subtitle: Text(onLeft ? 'پایین صفحه، سمت چپ' : 'پایین صفحه، سمت راست'), onChanged: (value) async { _sadiAdminOnLeft.value = value; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('sf_admin_button_left', value); })),
           ValueListenableBuilder<int>(valueListenable: _sadiAdminColorIndex, builder: (context, colorIndex, _) => _sadiAdminTile(Icons.palette_outlined, 'تغییر رنگ دکمه', const ['طلایی', 'آبی', 'فیروزه‌ای', 'بنفش'][colorIndex], () async { final next = (colorIndex + 1) % _sadiAdminColors.length; _sadiAdminColorIndex.value = next; final prefs = await SharedPreferences.getInstance(); await prefs.setInt('sf_admin_button_color', next); })),
+          _sadiAdminTile(Icons.palette_outlined, 'ویرایش گسترده ظاهر و چیدمان', 'رنگ تأکیدی، اندازه نوشته‌ها، تراکم و بازنشانی تنظیمات ظاهری', () { Navigator.pop(sheetContext); SadiAdminEditor.show(context); }),
           const SizedBox(height: 8),
           _sadiAdminTile(Icons.build_circle_outlined, 'مرکز ابزارهای Sadi Finance Tools', 'گزارش‌ها پس از اتصال به ابزارها به GitHub منتقل می‌شوند.', () { Navigator.pop(sheetContext); _showSadiToolsHandoffInfo(environment); }),
         ]),
@@ -520,6 +522,7 @@ Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero})
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SadiAdminEditor.load();
   await _loadSadiAdminPreferences();
   await SadiDiagnostics.initialize();
   if (supabaseConfigured) {
@@ -731,7 +734,9 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
  @override void initState(){super.initState();_cometController=AnimationController(vsync:this,duration:const Duration(seconds:12))..repeat();}
  @override void dispose(){_cometController.dispose();super.dispose();}
  @override
- Widget build(BuildContext context) => MaterialApp(
+ Widget build(BuildContext context) => AnimatedBuilder(
+  animation: Listenable.merge([SadiAdminEditor.themePreset, SadiAdminEditor.textScale, SadiAdminEditor.compactDensity]),
+  builder: (context, _) => MaterialApp(
   navigatorKey: _sadiFinanceNavigatorKey,
   navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
   builder:(context,child)=>CometGlowScope(animation:_cometController,child:Stack(fit:StackFit.expand,children:[
@@ -743,7 +748,9 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
   theme: ThemeData(
    brightness: Brightness.dark,
    scaffoldBackgroundColor: bg,
-   colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
+   colorScheme: ColorScheme.dark(primary: SadiAdminEditor.accent, secondary: SadiAdminEditor.accent, surface: panel),
+   visualDensity: SadiAdminEditor.compactDensity.value ? VisualDensity.compact : VisualDensity.standard,
+   textTheme: ThemeData.dark().textTheme.apply(fontSizeFactor: SadiAdminEditor.textScale.value),
    useMaterial3: true,
    inputDecorationTheme: InputDecorationTheme(
     filled: true,
@@ -780,6 +787,7 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
    child: _AndroidBackExitGuard(child: FinanceHome(cometAnimation:_cometController)),
   ),
  );
+  ),
 }
 
 class _SadiGlassMessage extends StatelessWidget {
