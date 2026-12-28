@@ -9,4 +9,14 @@ void main() {
     expect(find.text('Sadi Finance Tools'), findsOneWidget);
     expect(find.text('مرکز کنترل توسعه'), findsOneWidget);
   });
+
+  testWidgets('GitHub tab offers a manual connection diagnostic', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const SadiFinanceToolsApp());
+    await tester.tap(find.text('GitHub'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('آزمایش اتصال و مجوزهای GitHub'), findsOneWidget);
+    expect(find.text('توکن هنوز تنظیم نشده'), findsOneWidget);
+  });
 }
