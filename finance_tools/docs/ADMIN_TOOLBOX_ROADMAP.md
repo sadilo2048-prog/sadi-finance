@@ -77,14 +77,6 @@ Potential additional fine-grained permissions, only if/when those modules are im
 6. Run static analysis, tests, and an Android test build; deliver APK only after successful CI.
 7. User tests on device; no merge/release until separately approved.
 
-## Current known implementation gaps
-- App currently has only Dashboard, Feedback, and GitHub token settings.
-- Feedback upload is hard-coded to `finance-tools`.
-- Version badge says 0.1.2 while pubspec says 0.1.1+2.
-- No source browser, branch protection UI, CI dashboard, data diagnostics, or feature controls exist.
-- `image_picker` is declared but screenshot attachment is not implemented; do not infer that it is.
-
-
 ## Version 0.3.0 implementation status
 - Repository browser: implemented for the isolated work branch.
 - Text editor: implemented with a confirmation before commit.
