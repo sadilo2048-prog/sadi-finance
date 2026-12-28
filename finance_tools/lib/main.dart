@@ -144,7 +144,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         '**صفحه/بخش:** ${item['screen']}',
         '**محل دقیق:** ${item['location']}',
         '**زمان ثبت:** ${item['createdAt']}',
-        '**نسخه ابزار:** 0.2.0',
+        '**نسخه ابزار:** 0.3.0',
         '',
         '## شرح بازخورد',
         item['description'],
@@ -166,7 +166,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         Uri.parse('https://api.github.com/repos/$_repo/contents/$path'),
         headers: {
           'Accept': 'application/vnd.github+json',
-          'User-Agent': 'Sadi-Finance-Tools/0.2.0',
+          'User-Agent': 'Sadi-Finance-Tools/0.3.0',
           'Authorization': 'Bearer $token',
           'X-GitHub-Api-Version': '2022-11-28',
           'Content-Type': 'application/json',
@@ -276,7 +276,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
                     border: Border.all(color: _gold.withOpacity(.5)),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text('0.2.0', style: TextStyle(color: _gold, fontSize: 11)),
+                  child: const Text('0.3.0', style: TextStyle(color: _gold, fontSize: 11)),
                 ),
               ),
             )
@@ -316,7 +316,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           const SizedBox(height: 18),
           _notice('حفاظت نسخه مرجع', 'این ابزار فقط به شاخه کاری `$_branch` می‌نویسد. شاخه‌های main و finance-tools مقصد نوشتن نیستند.'),
           const SizedBox(height: 12),
-          _notice('ارسال محدود به بازخورد', 'این ابزار فقط فایل بازخورد را در پوشه feedback/inbox شاخه کاری ذخیره می‌کند؛ به main یا finance-tools نمی‌نویسد.'),
+          _notice('مرکز مدیریت', 'مرور و ویرایش کد، ساخت بکاپ، بررسی شاخه‌ها و اجرای ساخت آزمایشی از صفحه مدیریت در دسترس است. تمام نوشتن‌ها به شاخه کاری محدود هستند.'),
         ],
       );
 
@@ -337,7 +337,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           SizedBox(height: 10),
           Text('اصلاح دقیق.\nآزمایش امن.\nبدون دست‌کاری نسخه مرجع.', style: TextStyle(fontSize: 24, height: 1.45, fontWeight: FontWeight.w800)),
           SizedBox(height: 12),
-          Text('ابزار همراه Sadi Finance برای ثبت بازخورد و پیگیری تغییرات آزمایشی.', style: TextStyle(color: Colors.white70, height: 1.6)),
+          Text('مرکز کنترل همراه Sadi Finance برای مدیریت کد، نسخه‌ها، آزمایش و بازخورد روی شاخه کاری.', style: TextStyle(color: Colors.white70, height: 1.6)),
         ]),
       );
 
@@ -399,7 +399,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           _actionTile(
             Icons.open_in_new,
             'ساخت یا مدیریت توکن GitHub',
-            'توکن فقط روی همین دستگاه و در حافظه امن ذخیره می‌شود.',
+            'توکن فقط روی همین دستگاه و در حافظه امن ذخیره می‌شود؛ هرگز در مخزن یا گزارش‌ها قرار نمی‌گیرد.',
             () => launchUrl(
               Uri.parse('https://github.com/settings/personal-access-tokens/new'),
               mode: LaunchMode.externalApplication,
@@ -407,7 +407,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           ),
           const SizedBox(height: 10),
           _notice('مقصد بازخوردها', 'feedback/inbox در شاخه work/finance-tools-2026-12-28'),
-          _notice('محدودیت عملکرد', 'این برنامه فقط بازخورد ارسال می‌کند؛ هیچ Issue، Pull Request، تغییر کد، اجرای workflow یا دست‌کاری داده‌های برنامه انجام نمی‌دهد.'),
+          _notice('محدودیت‌های ایمنی', 'ویرایش کد و اجرای ساخت فقط روی شاخه کاری انجام می‌شود. دسترسی به Secrets، حذف فایل/شاخه، merge، انتشار و تغییر داده تولیدی فعال نیست.'),
         ],
       );
 }
