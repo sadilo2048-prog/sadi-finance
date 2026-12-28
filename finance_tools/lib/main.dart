@@ -135,23 +135,24 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
     try {
       // Only the user's written summary and non-sensitive screen metadata are sent.
       // Original bank SMS text, OTPs, screenshots and local files are never uploaded.
-      final safeBody = [
-        '## گزارش اصلاح Sadi Finance',
-        '',
-        '**نوع:** ${item['category']}',
-        '**صفحه/بخش:** ${item['screen']}',
-        '**محل دقیق:** ${item['location']}',
-        '**شاخه مقصد:** `$_branch`',
-        '**نسخه ابزار:** 0.1.0+1',
-        '',
-        '## شرح درخواست',
-        item['description'],
-        '',
-        '## حریم خصوصی',
-        'این گزارش از Finance Tools ارسال شده است. متن خام پیامک، رمز یک‌بارمصرف، تصویر صفحه و فایل محلی در این درخواست قرار نگرفته‌اند.',
-        '',
-        '> این Issue فقط درخواست بررسی است؛ هیچ کدی در نسخه مرجع تغییر نمی‌کند.'
-      ].join('\n');
+      final safeBody = jsonEncode(<String, dynamic>{
+        'schema': 'sadi-finance-feedback-v1',
+        'id': item['id'] ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        'title': item['title'],
+        'category': item['category'],
+        'screen': item['screen'],
+        'location': item['location'],
+        'description': item['description'],
+        'markMode': item['markMode'],
+        'createdAt': item['createdAt'] ?? DateTime.now().toUtc().toIso8601String(),
+        'source': 'Sadi Finance Tools',
+        'appVersion': item['appVersion'] ?? 'unknown',
+      });
+      final safeFileId = (item['id'] ?? DateTime.now().microsecondsSinceEpoch.toString())
+          .toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final fileName = 'feedback-${DateTime.now().toUtc().millisecondsSinceEpoch}-$safeFileId.json';
+      final filePath = 'feedback/inbox/$fileName';
+
 
       setState(() {
         _progress = .25;
@@ -164,8 +165,8 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         _stage = 'اتصال به GitHub';
       });
 
-      final response = await http.post(
-        Uri.parse('https://api.github.com/repos/$_repo/issues'),
+      final response = await http.put(
+        Uri.https('api.github.com', '/repos/$_repo/contents/$filePath'),
         headers: {
           'Accept': 'application/vnd.github+json',
           'Authorization': 'Bearer $token',
@@ -173,8 +174,9 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           'Content-Type': 'application/json',
         },
         body: jsonEncode({
-          'title': '[Finance Tools] ${item['title']}',
-          'body': safeBody,
+          'message': 'feedback(finance-tools): add inbox report',
+          'content': base64Encode(utf8.encode(safeBody)),
+          'branch': _branch,
         }),
       );
 
@@ -183,9 +185,9 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         _stage = 'دریافت نتیجه از GitHub';
       });
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final url = data['html_url'] as String?;
+        final url = data['content'] is Map ? (data['content']['html_url'] as String?) : null;
         item['status'] = 'sent';
         item['githubUrl'] = url;
         item['githubNumber'] = data['number'];
@@ -219,7 +221,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
     if (code == 401) return 'توکن GitHub نامعتبر یا منقضی شده است (401).';
     if (code == 403) return 'مجوز کافی نیست یا محدودیت درخواست GitHub فعال شده است (403).';
     if (code == 404) return 'مخزن یا دسترسی به آن پیدا نشد (404).';
-    if (code == 422) return 'GitHub گزارش را نپذیرفت؛ برچسب یا محتوای تکراری را بررسی کن (422).';
+    if (code == 422) return 'GitHub فایل گزارش را نپذیرفت؛ نام فایل یا محتوای ارسالی را بررسی کن (422).';
     if (code >= 500) return 'اختلال موقت در GitHub ($code). بعداً دوباره تلاش کن.';
     return 'ارسال ناموفق بود (HTTP $code). ${body.length > 180 ? body.substring(0, 180) : body}';
   }
@@ -396,7 +398,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         padding: const EdgeInsets.all(18),
         children: [
           _sectionTitle('اتصال امن GitHub'),
-          _notice('مجوز محدود لازم است', 'یک Fine-grained Personal Access Token فقط برای مخزن $_repo بساز؛ دسترسی Contents لازم نیست. فقط Metadata: Read و Issues: Read and write را فعال کن.'),
+          _notice('مجوز محدود لازم است', 'یک Fine-grained Personal Access Token فقط برای مخزن $_repo بساز؛ Metadata: Read و Contents: Read and write را فعال کن. گزارش‌ها فقط به feedback/inbox/ در شاخه finance-tools می‌روند.'),
           const SizedBox(height: 16),
           TokenEditor(onSave: _saveToken, connected: _hasToken),
           const SizedBox(height: 14),
