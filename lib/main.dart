@@ -786,8 +786,8 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
    textDirection: TextDirection.rtl,
    child: _AndroidBackExitGuard(child: FinanceHome(cometAnimation:_cometController)),
   ),
+ ),
  );
-  ),
 }
 
 class _SadiGlassMessage extends StatelessWidget {
