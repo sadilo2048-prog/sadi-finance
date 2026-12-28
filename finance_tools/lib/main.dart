@@ -223,6 +223,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         Uri.parse('https://api.github.com/repos/$_repo/issues'),
         headers: {
           'Accept': 'application/vnd.github+json',
+          'User-Agent': 'Sadi-Finance-Tools/0.1.1',
           'Authorization': 'Bearer $token',
           'X-GitHub-Api-Version': '2022-11-28',
           'Content-Type': 'application/json',
