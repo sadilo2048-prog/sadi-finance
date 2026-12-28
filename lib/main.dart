@@ -53,7 +53,7 @@ final ValueNotifier<int> _sadiAdminColorIndex = ValueNotifier<int>(0);
 Future<void> _loadSadiAdminPreferences() async {
   final prefs = await SharedPreferences.getInstance();
   _sadiAdminOnLeft.value = prefs.getBool('sf_admin_button_left') ?? false;
-  _sadiAdminColorIndex.value = (prefs.getInt('sf_admin_button_color') ?? 0).clamp(0, _sadiAdminColors.length - 1);
+  _sadiAdminColorIndex.value = (prefs.getInt('sf_admin_button_color') ?? 0).clamp(0, _sadiAdminColors.length - 1).toInt();
 }
 
 class _SadiFinanceRouteObserver extends NavigatorObserver {
