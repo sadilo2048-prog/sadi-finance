@@ -18,8 +18,8 @@ void main() {
 
     expect(find.text('مرکز فرماندهی Sadi Finance'), findsOneWidget);
     expect(find.textContaining('work/finance-tools-2026-12-28'), findsOneWidget);
-    expect(find.textContaining('main — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
-    expect(find.textContaining('finance-tools — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
+    expect(find.textContaining('main — خارج از محدوده ویرایش ابزار'), findsOneWidget);
+    expect(find.textContaining('finance-tools — خارج از محدوده ویرایش ابزار'), findsOneWidget);
     expect(find.text('بررسی اتصال، شاخه‌ها و ساخت‌های اخیر'), findsOneWidget);\n    expect(find.text('باز کردن مرورگر فایل و ویرایشگر'), findsOneWidget);\n    expect(find.text('مرکز ساخت و آزمایش APK'), findsOneWidget);
   });
 
