@@ -1,7 +1,7 @@
 name: sadi_finance_tools
 description: Companion diagnostics and feedback app for Sadi Finance.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
