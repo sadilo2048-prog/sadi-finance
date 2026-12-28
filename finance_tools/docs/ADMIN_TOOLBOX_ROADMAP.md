@@ -4,7 +4,7 @@ Status: implementation baseline, 2026-12-28
 Target branch: `work/finance-tools-2026-12-28`
 
 ## Non-negotiable reference protection
-- Never write to `main`, `finance-tools`, release tags, or any reference-build commit.
+- Never write to `main`, `finance-tools`, release tags, or any reference-build commit.\n- Current GitHub API integration cannot enable branch protection (403); the app-level write-target guard is not a substitute for formal GitHub rules.
 - All source edits, commits, diagnostics, and test builds target this dedicated work branch only.
 - Before each source-edit batch, capture and verify a backup ref/commit for the working branch.
 - No merge, release, signing-key rotation, production database mutation, or destructive operation without a separate explicit confirmation.
@@ -51,7 +51,7 @@ Turn the Android companion app into a phone-first administration console for Sad
 ### 6. Feedback and issue tracking
 - Keep the current local feedback queue.
 - Optional issue/PR integration only when permissions are granted and the user explicitly chooses the operation.
-- Feedback upload must not contain raw SMS, screenshots, local files, tokens, or account data.
+- Feedback upload must not contain raw SMS, screenshots, local files, tokens, or account data.\n- Feedback files are written only to `feedback/inbox/` on `work/finance-tools-2026-12-28`, never to `finance-tools`.
 
 ### 7. Safety and audit
 - Immutable protected-ref allowlist in app code.
