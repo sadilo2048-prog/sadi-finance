@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_console.dart';
 
 const _repo = 'sadilo2048-prog/sadi-finance';
-const _branch = 'finance-tools';
+const _branch = 'work/finance-tools-2026-12-28';
 const _gold = Color(0xFFD4AF37);
 const _bg = Color(0xFF090A0D);
 const _card = Color(0xFF17191F);
@@ -314,9 +314,9 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           _actionTile(Icons.edit_location_alt_outlined, 'ثبت اصلاح در Sadi Finance', 'ثبت ایراد، تغییر ظاهر یا پیشنهاد قابلیت', () => setState(() => _tab = 2)),
           _actionTile(Icons.cloud_upload_outlined, 'تنظیم ارسال بازخورد', _hasToken ? 'توکن ذخیره شده؛ آماده ارسال پس از ثبت بازخورد' : 'برای ارسال بازخورد، توکن GitHub را ذخیره کن', () => setState(() => _tab = 3)),
           const SizedBox(height: 18),
-          _notice('حفاظت نسخه مرجع', 'این نسخه ابزار فقط به شاخه آزمایشی `$_branch` گزارش می‌فرستد. ادغام یا انتشار نسخه مرجع خودکار نیست.'),
+          _notice('حفاظت نسخه مرجع', 'این ابزار فقط به شاخه کاری `$_branch` می‌نویسد. شاخه‌های main و finance-tools مقصد نوشتن نیستند.'),
           const SizedBox(height: 12),
-          _notice('ارسال محدود به بازخورد', 'این ابزار فقط فایل بازخورد را در پوشه feedback/inbox شاخه finance-tools ذخیره می‌کند؛ Issue نمی‌سازد و کد برنامه را تغییر نمی‌دهد.'),
+          _notice('ارسال محدود به بازخورد', 'این ابزار فقط فایل بازخورد را در پوشه feedback/inbox شاخه کاری ذخیره می‌کند؛ به main یا finance-tools نمی‌نویسد.'),
         ],
       );
 
@@ -406,7 +406,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
             ),
           ),
           const SizedBox(height: 10),
-          _notice('مقصد بازخوردها', 'feedback/inbox در شاخه finance-tools'),
+          _notice('مقصد بازخوردها', 'feedback/inbox در شاخه work/finance-tools-2026-12-28'),
           _notice('محدودیت عملکرد', 'این برنامه فقط بازخورد ارسال می‌کند؛ هیچ Issue، Pull Request، تغییر کد، اجرای workflow یا دست‌کاری داده‌های برنامه انجام نمی‌دهد.'),
         ],
       );
