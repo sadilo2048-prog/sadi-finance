@@ -70,7 +70,6 @@ class _AdminConsolePageState extends State<AdminConsolePage> {
   String? _headSha;
   String? _permissionNote;
   Map<String, String> _referenceStatus = {};
-  List<Map<String, dynamic>> _runs = [];
 
   Future<_GitHubApi?> _api() async {
     final token = await _secure.read(key: 'github_fine_grained_token');
@@ -104,18 +103,10 @@ class _AdminConsolePageState extends State<AdminConsolePage> {
           refs[name] = 'قابل بررسی نیست (HTTP ${response.statusCode})';
         }
       }
-      final runsResponse = await api.get('actions/runs', {'branch': _workBranch, 'per_page': '5'});
-      var runs = <Map<String, dynamic>>[];
-      if (runsResponse.statusCode == 200) {
-        final data = jsonDecode(runsResponse.body) as Map<String, dynamic>;
-        runs = (data['workflow_runs'] as List? ?? [])
-            .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      }
       if (!mounted) return;
       setState(() {
         _headSha = sha;
         _referenceStatus = refs;
-        _runs = runs;
         _permissionNote = 'خواندن مخزن و شاخه کاری موفق بود. امکان نوشتن فایل با مجوز Contents و اجرای ساخت با مجوز Actions بررسی می‌شود.';
         _status = 'اتصال برقرار است؛ شاخه کاری قابل خواندن است.';
       });
