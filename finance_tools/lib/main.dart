@@ -114,7 +114,6 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   Future<void> _saveToken(String token) async {
     await _secure.write(key: 'github_fine_grained_token', value: token.trim());
     if (!mounted) return;
-    if (!mounted) return;
     setState(() => _hasToken = token.trim().isNotEmpty);
   }
 
@@ -154,7 +153,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         '',
         '## گردش کار',
         'این فایل برای بررسی توسط دستیار ذخیره شده است. برنامه هیچ Issue ایجاد نمی‌کند و هیچ کدی را تغییر نمی‌دهد.'
-      ].join('\\n');
+      ].join('\n');
 
       setState(() {
         _progress = .3;
@@ -218,7 +217,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         });
         _message('$message بازخورد در گوشی باقی ماند.', warning: true);
       }
-    } catch (error) {
+    } catch (_) {
       const message = 'ارتباط با GitHub برقرار نشد. بازخورد در گوشی باقی ماند؛ اینترنت را بررسی و دوباره تلاش کن.';
       setState(() {
         _stage = 'خطا در ارتباط';
