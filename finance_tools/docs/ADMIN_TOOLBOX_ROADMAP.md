@@ -83,3 +83,14 @@ Potential additional fine-grained permissions, only if/when those modules are im
 - Version badge says 0.1.2 while pubspec says 0.1.1+2.
 - No source browser, branch protection UI, CI dashboard, data diagnostics, or feature controls exist.
 - `image_picker` is declared but screenshot attachment is not implemented; do not infer that it is.
+
+
+## Version 0.3.0 implementation status
+- Repository browser: implemented for the isolated work branch.
+- Text editor: implemented with a confirmation before commit.
+- File safeguards: secret-like paths, private keys, keystores and binary files are blocked.
+- Backup refs: create a new backup branch from the current work-branch head.
+- Branch audit: list branches and compare main/finance-tools heads with the recorded baseline SHAs.
+- CI center: inspect recent workflow runs and dispatch the dedicated Finance Tools APK workflow.
+- Remaining: GitHub-side branch protection; the current integration returned 403 for protection endpoints.
+- Not available without main-app integration: private SMS inbox, local finance database, live account records, production Supabase mutations, and device-local app settings.
