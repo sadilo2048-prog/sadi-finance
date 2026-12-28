@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'admin_console.dart';
 
 const _repo = 'sadilo2048-prog/sadi-finance';
 const _branch = 'finance-tools';
@@ -249,6 +250,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   Widget build(BuildContext context) {
     final pages = [
       _dashboard(),
+      const AdminConsolePage(),
       _feedbackPage(),
       _githubPage(),
     ];
@@ -288,6 +290,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           indicatorColor: _gold.withOpacity(.16),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'خانه'),
+            NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'مدیریت'),
             NavigationDestination(icon: Icon(Icons.edit_note), label: 'بازخورد'),
             NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'تنظیمات'),
           ],
