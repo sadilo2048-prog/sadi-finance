@@ -116,13 +116,22 @@ jobs:
           target.write_bytes(data)
           print("Decoded the private signing keystore for this isolated build.")
           PY
-          if ! keytool_output="$(keytool -list -storetype JKS -keystore android/app/upload-keystore.jks -storepass "$TOOLS_ANDROID_KEYSTORE_PASSWORD" -alias "$TOOLS_ANDROID_KEY_ALIAS" 2>&1)"; then
+          # Discover the private-key alias from this dedicated keystore.
+          # This avoids failures caused by whitespace or stale/mis-copied alias secrets.
+          if ! keytool_output="$(keytool -list -storetype JKS -keystore android/app/upload-keystore.jks -storepass "$TOOLS_ANDROID_KEYSTORE_PASSWORD" 2>&1)"; then
             echo "Android signing keystore verification failed:"
             echo "$keytool_output"
-            echo "Check TOOLS_ANDROID_KEYSTORE_PASSWORD and TOOLS_ANDROID_KEY_ALIAS against the generated signing files."
+            echo "Check TOOLS_ANDROID_KEYSTORE_PASSWORD."
             exit 1
           fi
-          echo "Verified the isolated JKS keystore and alias."
+          detected_alias="$(printf '%s\\n' "$keytool_output" | awk -F', ' '/PrivateKeyEntry/ {print $1; exit}')"
+          if [ -z "$detected_alias" ]; then
+            echo "No PrivateKeyEntry alias was found in the dedicated JKS keystore."
+            exit 1
+          fi
+          TOOLS_ANDROID_KEY_ALIAS="$detected_alias"
+          export TOOLS_ANDROID_KEY_ALIAS
+          echo "Verified the isolated JKS keystore and discovered its private-key alias."
           python3 - <<'PY'
           from pathlib import Path
           import re
