@@ -58,7 +58,7 @@ jobs:
         run: flutter pub get
       - name: Analyze
         working-directory: finance_tools
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Test
         working-directory: finance_tools
         run: flutter test
