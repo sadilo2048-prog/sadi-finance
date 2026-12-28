@@ -328,6 +328,28 @@ class _RepositoryBrowserPageState extends State<RepositoryBrowserPage> {
       p.endsWith('.lock') || p.endsWith('.png') || p.endsWith('.jpg') || p.endsWith('.webp') || p.endsWith('.apk') || p.endsWith('.zip');
   }
 
+  Future<void> _newFile() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('ساخت فایل جدید'),
+      content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'نام فایل', hintText: 'example.dart')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('ادامه')),
+      ],
+    ));
+    controller.dispose();
+    if (name == null || name.isEmpty) return;
+    if (name.contains('/') || name == '.' || name == '..' || _blocked('$_path/$name')) {
+      _fail('نام فایل نامعتبر یا از نوع مسدودشده است.');
+      return;
+    }
+    final path = _path.isEmpty ? name : '$_path/$name';
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RepositoryEditorPage(path: path, isNew: true)));
+    _load();
+  }
+
   void _open(Map<String, dynamic> item) {
     final name = item['name']?.toString() ?? '';
     final path = _path.isEmpty ? name : '$_path/$name';
@@ -347,6 +369,7 @@ class _RepositoryBrowserPageState extends State<RepositoryBrowserPage> {
         IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         if (_path.isNotEmpty) IconButton(onPressed: () { setState(() { final parts=_path.split('/'); parts.removeLast(); _path=parts.join('/'); }); _load(); }, icon: const Icon(Icons.arrow_upward)),
       ]),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _newFile, icon: const Icon(Icons.note_add_outlined), label: const Text('فایل جدید')),
       body: Column(children: [
         Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('شاخه ثابت: $_workBranch', style: const TextStyle(color: _gold, fontSize: 11)),
@@ -377,8 +400,9 @@ class _RepositoryBrowserPageState extends State<RepositoryBrowserPage> {
 }
 
 class RepositoryEditorPage extends StatefulWidget {
-  const RepositoryEditorPage({super.key, required this.path});
+  const RepositoryEditorPage({super.key, required this.path, this.isNew = false});
   final String path;
+  final bool isNew;
   @override
   State<RepositoryEditorPage> createState() => _RepositoryEditorPageState();
 }
@@ -410,6 +434,12 @@ class _RepositoryEditorPageState extends State<RepositoryEditorPage> {
   }
 
   Future<void> _load() async {
+    if (widget.isNew) {
+      _original = '';
+      _editor.text = '';
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     if (_blockedPath(widget.path)) { setState(() { _error='این نوع فایل برای جلوگیری از افشای کلید یا داده باینری مسدود است.'; _loading=false; }); return; }
     try {
       final api=await _api(); if(api==null)return;
@@ -427,10 +457,10 @@ class _RepositoryEditorPageState extends State<RepositoryEditorPage> {
   }
 
   Future<void> _save() async {
-    if(_saving||_sha==null||_editor.text==_original)return;
+    if(_saving||(!widget.isNew&&_sha==null)||_editor.text==_original)return;
     final oldLines=_original.split('\n').length, newLines=_editor.text.split('\n').length;
     final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('تأیید ثبت تغییر'),
+      title:Text(widget.isNew && _sha == null ? 'تأیید ساخت فایل' : 'تأیید ثبت تغییر'),
       content:Text('فایل: ${widget.path}\nشاخه مقصد: $_workBranch\nتعداد خطوط: $oldLines ← $newLines\n\nاین تغییر فقط در شاخه کاری ثبت می‌شود. نسخه مرجع تغییر نمی‌کند.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('بازگشت')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('ثبت commit'))],
     ));
@@ -440,12 +470,12 @@ class _RepositoryEditorPageState extends State<RepositoryEditorPage> {
       final api=await _api();if(api==null)return;
       final path=widget.path.split('/').map(Uri.encodeComponent).join('/');
       final response=await api.send('PUT','contents/$path',{
-        'message':'admin: update ${widget.path}',
+        'message':'admin: ${_sha == null ? 'create' : 'update'} ${widget.path}',
         'content':base64Encode(utf8.encode(_editor.text)),
-        'sha':_sha,
+        if (_sha != null) 'sha':_sha,
         'branch':_workBranch,
       });
-      if(response.statusCode!=200)throw Exception(api.message(response,'ثبت تغییر فایل'));
+      if(response.statusCode!=200 && response.statusCode!=201)throw Exception(api.message(response,'ثبت تغییر فایل'));
       final data=jsonDecode(response.body) as Map<String,dynamic>;
       final content=data['content'] as Map<String,dynamic>?;
       if(mounted){
