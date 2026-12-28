@@ -3,7 +3,7 @@ name: Build Sadi Finance Tools APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "finance-tools" ]
+    branches: [ "finance-tools", "fix/finance-tools-github-diagnostics-2026-12-28" ]
     paths:
       - "finance_tools/**"
       - ".github/workflows/finance-tools-apk.yml"
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout experimental branch only
         uses: actions/checkout@v4
         with:
-          ref: finance-tools
+          ref: ${{ github.ref_name }}
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -52,6 +52,29 @@ jobs:
           s = p.read_text()
           s = s.replace('android:label="sadi_finance_tools"', 'android:label="Sadi Finance Tools 🔧"')
           p.write_text(s)
+          PY
+      - name: Ensure release INTERNET permission
+        working-directory: finance_tools
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          source = manifest.read_text()
+          permission = 'android.permission.INTERNET'
+          if permission not in source:
+              source, count = re.subn(
+                  r'(<manifest\\b[^>]*>)',
+                  r'\\1\\n    <uses-permission android:name="android.permission.INTERNET" />',
+                  source,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit('Could not safely insert INTERNET permission into main manifest')
+              manifest.write_text(source)
+          if permission not in manifest.read_text():
+              raise SystemExit('INTERNET permission missing from release manifest')
+          print('Verified INTERNET permission in main AndroidManifest.xml')
           PY
       - name: Install dependencies
         working-directory: finance_tools
