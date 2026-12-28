@@ -1,6 +1,8 @@
 # Sadi Finance Tools
 
-A minimal Android companion app whose only remote action is submitting user feedback.
+Android administration companion for Sadi Finance. Version 0.2.0 introduces the protected admin-console foundation alongside the existing local feedback workflow.
+
+See [ADMIN_TOOLBOX_ROADMAP.md](docs/ADMIN_TOOLBOX_ROADMAP.md) for the staged capability plan and mandatory reference-branch safeguards.
 
 ## Purpose and strict limits
 - Collect a user-written bug report, UI suggestion, or feature request.
