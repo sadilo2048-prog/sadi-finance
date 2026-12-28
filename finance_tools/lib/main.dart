@@ -166,7 +166,6 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         body: jsonEncode({
           'title': '[Finance Tools] ${item['title']}',
           'body': safeBody,
-          'labels': ['finance-tools-feedback'],
         }),
       );
 
