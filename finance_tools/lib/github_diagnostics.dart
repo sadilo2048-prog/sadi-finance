@@ -107,7 +107,7 @@ class GitHubDiagnostics {
       return GitHubDiagnosticResult(
         status: GitHubDiagnosticStatus.connected,
         username: username,
-        message: 'اتصال GitHub تأیید شد. حساب: $username. دسترسی خواندن مخزن و فهرست Issue تأیید شد؛ مجوز ایجاد Issue فقط هنگام ارسال واقعی بازخورد بررسی می‌شود.',
+        message: 'توکن توسط GitHub پذیرفته شد. حساب: $username. پاسخ API مخزن و فهرست Issue دریافت شد؛ چون مخزن عمومی است، این آزمایش مجوز Issues write را ثابت نمی‌کند و آن مجوز فقط هنگام ارسال واقعی بازخورد بررسی می‌شود.',
       );
     } on TimeoutException catch (error) {
       return GitHubDiagnosticResult(
