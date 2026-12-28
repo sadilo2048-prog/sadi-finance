@@ -79,19 +79,28 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   }
 
   Future<void> _loadLocal() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('feedback_queue_v1');
-    final token = await _secure.read(key: 'github_fine_grained_token');
-    if (!mounted) return;
-    setState(() {
-      _hasToken = token != null && token.isNotEmpty;
-      if (raw != null) {
-        _feedback = (jsonDecode(raw) as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('feedback_queue_v1');
+      String? token;
+      try {
+        token = await _secure.read(key: 'github_fine_grained_token');
+      } catch (_) {
+        // Secure storage may be unavailable in widget tests or restricted devices.
       }
-    });
+      if (!mounted) return;
+      setState(() {
+        _hasToken = token != null && token.isNotEmpty;
+        if (raw != null) {
+          _feedback = (jsonDecode(raw) as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      });
+    } catch (_) {
+      // Keep the dashboard usable if local storage is unavailable.
+    }
   }
 
   Future<void> _saveFeedback(Map<String, dynamic> item) async {
@@ -195,7 +204,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         });
         _message(message, warning: true);
       }
-    } catch (e) {
+    } catch (_) {
       setState(() {
         _stage = 'خطا در ارتباط';
         _lastResult = 'ارتباط برقرار نشد؛ اینترنت را بررسی و دوباره تلاش کن.';
