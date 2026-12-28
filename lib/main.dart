@@ -141,16 +141,41 @@ Future<void> _showSadiContextFeedback(String environment) async {
       const SizedBox(height: 8),
       const Text('فقط متن و نام محیط ثبت می‌شود؛ پیامک‌ها، مبالغ، شماره حساب و تصاویر جمع‌آوری نمی‌شوند.', style: TextStyle(color: muted, fontSize: 10, height: 1.6)),
     ])),
-    actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ذخیره گزارش'))],
+    actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ارسال به Tools'))],
   ));
   if (save == true && title.text.trim().isNotEmpty && details.text.trim().isNotEmpty) {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_sadiAdminQueueKey);
     final queue = raw == null ? <dynamic>[] : (jsonDecode(raw) as List).toList();
-    queue.insert(0, <String, dynamic>{'id': DateTime.now().microsecondsSinceEpoch.toString(), 'title': title.text.trim(), 'description': details.text.trim(), 'screen': environment, 'category': 'بازخورد محیطی', 'createdAt': DateTime.now().toUtc().toIso8601String(), 'status': 'local'});
+    final item = <String, dynamic>{
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'title': title.text.trim(),
+      'description': details.text.trim(),
+      'screen': environment,
+      'category': 'بازخورد محیطی',
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'appVersion': appReleaseVersion,
+      'status': 'local',
+    };
+    queue.insert(0, item);
     await prefs.setString(_sadiAdminQueueKey, jsonEncode(queue.take(100).toList()));
+    final handoff = Uri(
+      scheme: 'sadifinancetools',
+      host: 'feedback',
+      queryParameters: <String, String>{
+        'payload': base64Url.encode(utf8.encode(jsonEncode(item))),
+      },
+    );
+    final openedTools = await launchUrl(handoff, mode: LaunchMode.externalApplication);
     final messengerContext = _sadiFinanceNavigatorKey.currentContext;
-    if (messengerContext != null) ScaffoldMessenger.of(messengerContext).showSnackBar(const SnackBar(content: Text('گزارش در صف محلی ذخیره شد.')));
+    if (messengerContext != null) {
+      ScaffoldMessenger.of(messengerContext).showSnackBar(SnackBar(
+        content: Text(openedTools
+          ? 'گزارش ذخیره و به Sadi Finance Tools تحویل شد.'
+          : 'گزارش در صف محلی ماند؛ Sadi Finance Tools نصب یا قابل‌دسترسی نیست.'),
+        duration: const Duration(seconds: 5),
+      ));
+    }
   }
   title.dispose(); details.dispose();
 }
@@ -164,7 +189,7 @@ void _showSadiEnvironmentInfo(String environment) {
 void _showSadiToolsHandoffInfo(String environment) {
   final context = _sadiFinanceNavigatorKey.currentContext;
   if (context == null) return;
-  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('Sadi Finance Tools'), content: Text('گزارش‌های $environment فعلاً به‌صورت امن در صف محلی نگهداری می‌شوند. اتصال مستقیم و خودکار این صف به ابزار همراه باید در مرحله بعد با دریافت‌کننده امن بین دو برنامه تکمیل و آزمایش شود.'), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('متوجه شدم'))]));
+  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('Sadi Finance Tools'), content: Text('با ثبت بازخورد، Sadi Finance Tools با یک پیوند امن باز می‌شود و متن گزارش را دریافت می‌کند. اگر توکن GitHub در Tools ذخیره شده باشد، فایل گزارش به feedback/inbox/ در شاخه finance-tools ارسال می‌شود؛ در غیر این صورت در صف محلی Tools باقی می‌ماند.'), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('متوجه شدم'))]));
 }
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
