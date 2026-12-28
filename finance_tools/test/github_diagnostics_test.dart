@@ -79,6 +79,8 @@ void main() {
           contains('DNS'));
       expect(GitHubDiagnostics.describeException(HandshakeException('certificate failure')),
           contains('TLS'));
+      expect(GitHubDiagnostics.describeException(http.ClientException('Failed host lookup: api.github.com')), contains('DNS'));
+      expect(GitHubDiagnostics.describeException(http.ClientException('TLS handshake certificate failure')), contains('TLS'));
       expect(GitHubDiagnostics.describeException(TimeoutException('timed out')),
           contains('زمان'));
     });
