@@ -10,6 +10,7 @@ enum GitHubDiagnosticStatus {
   invalidToken,
   forbidden,
   rateLimited,
+  unprocessable,
   repositoryNotFound,
   serverUnavailable,
   networkError,
@@ -157,6 +158,20 @@ class GitHubDiagnostics {
         message: rateLimited
             ? 'محدودیت درخواست GitHub فعال شده است (HTTP 403). کمی صبر کن و دوباره آزمایش کن.'
             : 'توکن پذیرفته شد، اما مجوز کافی برای این بخش از مخزن ندارد (HTTP 403). دسترسی Metadata و Issues را بررسی کن.',
+      );
+    }
+    if (status == 429) {
+      return const GitHubDiagnosticResult(
+        status: GitHubDiagnosticStatus.rateLimited,
+        httpStatus: 429,
+        message: 'محدودیت درخواست GitHub فعال شده است (HTTP 429). کمی صبر کن و دوباره تلاش کن.',
+      );
+    }
+    if (status == 422) {
+      return const GitHubDiagnosticResult(
+        status: GitHubDiagnosticStatus.unprocessable,
+        httpStatus: 422,
+        message: 'GitHub درخواست را از نظر اعتبارسنجی نپذیرفت (HTTP 422). عنوان تکراری یا محتوای گزارش را بررسی کن.',
       );
     }
     if (status == 404) {
