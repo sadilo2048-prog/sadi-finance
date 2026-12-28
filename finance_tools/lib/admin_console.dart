@@ -89,7 +89,7 @@ class _AdminConsolePageState extends State<AdminConsolePage> {
       if (api == null) return;
       final repo = await api.get('');
       if (repo.statusCode != 200) throw Exception(api.message(repo, 'خواندن مخزن'));
-      final ref = await api.get('git/ref/heads/${Uri.encodeComponent(_workBranch)}');
+      final ref = await api.get('git/ref/heads/$_workBranch');
       if (ref.statusCode != 200) throw Exception(api.message(ref, 'خواندن شاخه کاری'));
       final refJson = jsonDecode(ref.body) as Map<String, dynamic>;
       final sha = (refJson['object'] as Map?)?['sha']?.toString();
@@ -462,7 +462,7 @@ class _RepositoryEditorPageState extends State<RepositoryEditorPage> {
     appBar:AppBar(title:const Text('ویرایشگر فایل'),actions:[IconButton(onPressed:_loading?null:_load,icon:const Icon(Icons.refresh)),IconButton(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_outlined))]),
     body:_loading?const Center(child:CircularProgressIndicator()):_error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(_error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.orangeAccent)))):Column(children:[
       Container(width:double.infinity,padding:const EdgeInsets.all(10),color:_panel,child:Text('${widget.path}\n$_workBranch',style:const TextStyle(fontSize:11,color:_gold))),
-      Expanded(child:TextField(controller:_editor, expands:true,minLines:null,maxLines:null,keyboardType:TextInputType.multiline, textAlignVertical:TextAlignVertical.top,style:const TextStyle(fontFamily:'monospace',fontSize:12,height:1.35),decoration:const InputDecoration(contentPadding:EdgeInsets.all(12),border:InputBorder.none, hintText:'کد یا متن فایل'))),
+      Expanded(child:TextField(controller:_editor, onChanged:(_) => setState(() {}), expands:true,minLines:null,maxLines:null,keyboardType:TextInputType.multiline, textAlignVertical:TextAlignVertical.top,style:const TextStyle(fontFamily:'monospace',fontSize:12,height:1.35),decoration:const InputDecoration(contentPadding:EdgeInsets.all(12),border:InputBorder.none, hintText:'کد یا متن فایل'))),
       SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(8),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_saving||_editor.text==_original?null:_save,icon:const Icon(Icons.save),label:Text(_saving?'در حال ثبت…':'پیش‌نمایش و ثبت تغییر'))))),
     ]),
   );
