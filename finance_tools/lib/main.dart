@@ -197,7 +197,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         '**صفحه/بخش:** ${item['screen']}',
         '**محل دقیق:** ${item['location']}',
         '**شاخه مقصد:** `$_branch`',
-        '**نسخه ابزار:** 0.1.0+1',
+        '**نسخه ابزار:** 0.1.1+2',
         '',
         '## شرح درخواست',
         item['description'],
@@ -254,6 +254,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
       } else {
         final message = GitHubDiagnostics.describeResponse(response);
         setState(() {
+          _githubVerified = false;
           _stage = 'ارسال ناموفق';
           _lastResult = message;
         });
@@ -262,6 +263,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
     } catch (error) {
       final message = GitHubDiagnostics.describeException(error);
       setState(() {
+        _githubVerified = false;
         _stage = 'خطا در ارتباط';
         _lastResult = message;
       });
@@ -318,7 +320,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
                     border: Border.all(color: _gold.withOpacity(.5)),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text('0.1.0', style: TextStyle(color: _gold, fontSize: 11)),
+                  child: const Text('0.1.1', style: TextStyle(color: _gold, fontSize: 11)),
                 ),
               ),
             )
