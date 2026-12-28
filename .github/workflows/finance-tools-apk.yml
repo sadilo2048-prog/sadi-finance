@@ -53,6 +53,23 @@ jobs:
           s = s.replace('android:label="sadi_finance_tools"', 'android:label="Sadi Finance Tools 🔧"')
           p.write_text(s)
           PY
+      - name: Register Sadi Finance feedback deep link
+        working-directory: finance_tools
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          intent = '''<intent-filter>
+              <action android:name="android.intent.action.VIEW" />
+              <category android:name="android.intent.category.DEFAULT" />
+              <category android:name="android.intent.category.BROWSABLE" />
+              <data android:scheme="sadifinancetools" android:host="feedback" />
+          </intent-filter>'''
+          if 'android:scheme="sadifinancetools"' not in s:
+              s = s.replace('</activity>', intent + '\\n        </activity>', 1)
+              p.write_text(s)
+          PY
       - name: Install dependencies
         working-directory: finance_tools
         run: flutter pub get
