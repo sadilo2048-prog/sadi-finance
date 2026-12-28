@@ -66,6 +66,8 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   int _tab = 0;
   final _secure = const FlutterSecureStorage();
   bool _hasToken = false;
+  bool _githubVerified = false;
+  String? _connectionResult;
   bool _busy = false;
   double _progress = 0;
   String _stage = 'آماده';
@@ -113,7 +115,58 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   Future<void> _saveToken(String token) async {
     await _secure.write(key: 'github_fine_grained_token', value: token.trim());
     if (!mounted) return;
-    setState(() => _hasToken = token.trim().isNotEmpty);
+    setState(() {
+      _hasToken = token.trim().isNotEmpty;
+      _githubVerified = false;
+      _connectionResult = null;
+    });
+  }
+
+  Future<void> _checkGitHubConnection() async {
+    if (_busy) return;
+    final token = await _secure.read(key: 'github_fine_grained_token');
+    if (token == null || token.trim().isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _githubVerified = false;
+        _connectionResult = 'ابتدا توکن را در همین صفحه ذخیره کن.';
+      });
+      _message('توکنی برای آزمایش وجود ندارد.', warning: true);
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _progress = .12;
+      _stage = 'آماده‌سازی آزمایش امن';
+      _connectionResult = null;
+    });
+    try {
+      setState(() {
+        _progress = .3;
+        _stage = 'بررسی اعتبار توکن و حساب GitHub';
+      });
+      final result = await GitHubDiagnostics().check(token: token);
+      if (!mounted) return;
+      setState(() {
+        _githubVerified = result.isConnected;
+        _progress = 1;
+        _stage = result.isConnected ? 'آزمایش اتصال موفق بود' : 'آزمایش اتصال ناموفق بود';
+        _connectionResult = result.message;
+      });
+      _message(result.message, warning: !result.isConnected);
+    } catch (error) {
+      if (!mounted) return;
+      final message = GitHubDiagnostics.describeException(error);
+      setState(() {
+        _githubVerified = false;
+        _stage = 'خطا در آزمایش اتصال';
+        _connectionResult = message;
+      });
+      _message(message, warning: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _sendFeedback(Map<String, dynamic> item) async {
@@ -176,7 +229,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           'title': '[Finance Tools] ${item['title']}',
           'body': safeBody,
         }),
-      );
+      ).timeout(const Duration(seconds: 25));
 
       setState(() {
         _progress = .82;
@@ -197,32 +250,25 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         });
         _message('بازخورد با موفقیت در GitHub ثبت شد.');
       } else {
-        final message = _githubError(response.statusCode, response.body);
+        final message = GitHubDiagnostics.describeResponse(response);
         setState(() {
           _stage = 'ارسال ناموفق';
           _lastResult = message;
         });
         _message(message, warning: true);
       }
-    } catch (_) {
+    } catch (error) {
+      final message = GitHubDiagnostics.describeException(error);
       setState(() {
         _stage = 'خطا در ارتباط';
-        _lastResult = 'ارتباط برقرار نشد؛ اینترنت را بررسی و دوباره تلاش کن.';
+        _lastResult = message;
       });
-      _message('ارتباط با GitHub برقرار نشد. گزارش در گوشی باقی ماند.', warning: true);
+      _message('$message گزارش در گوشی باقی ماند.', warning: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  String _githubError(int code, String body) {
-    if (code == 401) return 'توکن GitHub نامعتبر یا منقضی شده است (401).';
-    if (code == 403) return 'مجوز کافی نیست یا محدودیت درخواست GitHub فعال شده است (403).';
-    if (code == 404) return 'مخزن یا دسترسی به آن پیدا نشد (404).';
-    if (code == 422) return 'GitHub گزارش را نپذیرفت؛ برچسب یا محتوای تکراری را بررسی کن (422).';
-    if (code >= 500) return 'اختلال موقت در GitHub ($code). بعداً دوباره تلاش کن.';
-    return 'ارسال ناموفق بود (HTTP $code). ${body.length > 180 ? body.substring(0, 180) : body}';
-  }
 
   Future<void> _persistQueue() async {
     final prefs = await SharedPreferences.getInstance();
@@ -307,7 +353,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           _sectionTitle('ابزارهای اصلی'),
           _actionTile(Icons.edit_location_alt_outlined, 'ثبت اصلاح در Sadi Finance', 'ثبت ایراد، تغییر ظاهر یا پیشنهاد قابلیت', () => setState(() => _tab = 1)),
           _actionTile(Icons.sms_failed_outlined, 'آزمایش و اصلاح Parser پیامک', 'بررسی تفسیر پیامک بدون تغییر متن اصلی', () => setState(() => _tab = 2)),
-          _actionTile(Icons.cloud_upload_outlined, 'اتصال امن به GitHub', _hasToken ? 'اتصال محلی ذخیره شده' : 'برای ارسال بازخورد نیاز به اتصال دارد', () => setState(() => _tab = 3)),
+          _actionTile(Icons.cloud_upload_outlined, 'اتصال امن به GitHub', _githubVerified ? 'اتصال آزمایش و تأیید شده' : _hasToken ? 'توکن ذخیره شده؛ نیازمند آزمایش' : 'برای ارسال بازخورد نیاز به اتصال دارد', () => setState(() => _tab = 3)),
           const SizedBox(height: 18),
           _notice('حفاظت نسخه مرجع', 'این نسخه ابزار فقط به شاخه آزمایشی `$_branch` گزارش می‌فرستد. ادغام یا انتشار نسخه مرجع خودکار نیست.'),
           const SizedBox(height: 12),
@@ -398,7 +444,50 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
           _sectionTitle('اتصال امن GitHub'),
           _notice('مجوز محدود لازم است', 'یک Fine-grained Personal Access Token فقط برای مخزن $_repo بساز؛ دسترسی Contents لازم نیست. فقط Metadata: Read و Issues: Read and write را فعال کن.'),
           const SizedBox(height: 16),
-          TokenEditor(onSave: _saveToken, connected: _hasToken),
+          TokenEditor(
+            onSave: _saveToken,
+            connected: _githubVerified,
+            hasToken: _hasToken,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _checkGitHubConnection,
+              icon: const Icon(Icons.network_check),
+              label: const Text('آزمایش اتصال و مجوزهای GitHub'),
+            ),
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            Text(_stage, style: const TextStyle(color: _gold)),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: _progress, minHeight: 8),
+            const SizedBox(height: 4),
+            Text('${(_progress * 100).round()}٪',
+                textAlign: TextAlign.left,
+                style: const TextStyle(color: Colors.white60)),
+          ],
+          if (_connectionResult != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _githubVerified
+                    ? const Color(0xFF173B2D)
+                    : const Color(0xFF3B2A1D),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _githubVerified ? Colors.greenAccent : _gold,
+                ),
+              ),
+              child: SelectableText(
+                _connectionResult!,
+                style: const TextStyle(height: 1.6),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           _actionTile(Icons.open_in_new, 'بازکردن تنظیمات توکن GitHub', 'ساخت توکن محدود برای همین مخزن', () => launchUrl(Uri.parse('https://github.com/settings/personal-access-tokens/new'), mode: LaunchMode.externalApplication)),
           _actionTile(Icons.open_in_new, 'مشاهده شاخه آزمایشی', _branch, () => launchUrl(Uri.parse('https://github.com/$_repo/tree/$_branch'), mode: LaunchMode.externalApplication)),
@@ -520,9 +609,10 @@ class _FeedbackFormState extends State<FeedbackForm> {
 }
 
 class TokenEditor extends StatefulWidget {
-  const TokenEditor({super.key, required this.onSave, required this.connected});
+  const TokenEditor({super.key, required this.onSave, required this.connected, required this.hasToken});
   final Future<void> Function(String) onSave;
   final bool connected;
+  final bool hasToken;
 
   @override
   State<TokenEditor> createState() => _TokenEditorState();
@@ -546,7 +636,14 @@ class _TokenEditorState extends State<TokenEditor> {
           Row(children: [
             Icon(widget.connected ? Icons.verified_user : Icons.lock_outline, color: widget.connected ? Colors.greenAccent : _gold),
             const SizedBox(width: 8),
-            Text(widget.connected ? 'توکن به‌صورت امن ذخیره شده' : 'توکن هنوز تنظیم نشده', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Expanded(child: Text(
+              widget.connected
+                  ? 'اتصال GitHub آزمایش و تأیید شده'
+                  : widget.hasToken
+                      ? 'توکن ذخیره شده؛ اتصال هنوز آزمایش نشده'
+                      : 'توکن هنوز تنظیم نشده',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            )),
           ]),
           const SizedBox(height: 12),
           TextField(
