@@ -1,0 +1,3 @@
+Sadi Finance Tools write-access verification.
+Temporary test file; safe to delete.
+Date: 2026-12-28
