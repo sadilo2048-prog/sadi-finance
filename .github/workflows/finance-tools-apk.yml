@@ -67,7 +67,7 @@ jobs:
               <data android:scheme="sadifinancetools" android:host="feedback" />
           </intent-filter>'''
           if 'android:scheme="sadifinancetools"' not in s:
-              s = s.replace('</activity>', intent + '\\n        </activity>', 1)
+              s = s.replace('</activity>', intent + '\n        </activity>', 1)
               p.write_text(s)
           PY
       - name: Install dependencies
