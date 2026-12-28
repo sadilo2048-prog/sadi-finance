@@ -21,8 +21,16 @@ void main() {
     expect(find.textContaining('main — خارج از محدوده ویرایش ابزار'), findsOneWidget);
     expect(find.textContaining('finance-tools — خارج از محدوده ویرایش ابزار'), findsOneWidget);
     expect(find.text('بررسی اتصال، شاخه‌ها و ساخت‌های اخیر'), findsOneWidget);
-    expect(find.text('باز کردن مرورگر فایل و ویرایشگر'), findsOneWidget);
-    expect(find.text('مرکز ساخت و آزمایش APK'), findsOneWidget);
+
+    // These actions are lower in the admin ListView and may not be built
+    // until the test scrolls them into the viewport.
+    final repositoryBrowser = find.text('باز کردن مرورگر فایل و ویرایشگر');
+    await tester.scrollUntilVisible(repositoryBrowser, 240);
+    expect(repositoryBrowser, findsOneWidget);
+
+    final workflowCenter = find.text('مرکز ساخت و آزمایش APK');
+    await tester.scrollUntilVisible(workflowCenter, 240);
+    expect(workflowCenter, findsOneWidget);
   });
 
   testWidgets('Settings retain secure token configuration', (tester) async {
