@@ -1,36 +1,37 @@
 # Sadi Finance Tools
 
-Android administration companion for Sadi Finance. Version 0.2.0 introduces the admin-console foundation alongside the existing local feedback workflow.
+Android-first administration companion for Sadi Finance. Version 0.3.0 adds a repository browser/editor, isolated commits, backup branch creation, branch audit, and a GitHub Actions build center.
 
-See [ADMIN_TOOLBOX_ROADMAP.md](docs/ADMIN_TOOLBOX_ROADMAP.md) for the staged capability plan and mandatory reference-branch safeguards.
+## Administration modules
+- Browse repository folders and text files on the isolated work branch.
+- Search file names, inspect source, edit code/config/docs/tests, preview the destination and commit directly to the work branch.
+- Create immutable-by-convention backup refs before major changes.
+- Inspect branches and compare protected reference heads against their recorded baseline SHAs.
+- View recent GitHub Actions runs and dispatch the dedicated Finance Tools APK workflow.
+- Submit feedback to `feedback/inbox/` on the isolated work branch.
 
-## Purpose and strict limits
-- Collect a user-written bug report, UI suggestion, or feature request.
-- Keep unsent feedback in a local queue on the device.
-- When the user explicitly taps Send, create one Markdown file under `feedback/inbox/` on the `work/finance-tools-2026-12-28` branch.
-- The assistant reviews those files and makes approved fixes on the same isolated working branch.
-- The app never writes to `main` or `finance-tools`, and never creates GitHub Issues or Pull Requests.
-- The app never edits source code, runs workflows, changes secrets, modifies production data, or merges/releases anything.
-- No SMS inbox reading, parser editing, or diagnostic tools are included.
-- Raw SMS, OTPs, screenshots, local files, credentials, and account data are never uploaded.
+## Safety boundaries
+- All app-originated writes are pinned to `work/finance-tools-2026-12-28`.
+- `main` and `finance-tools` are never write targets.
+- No merge, release, branch deletion, file deletion, production database mutation, or secret management is exposed.
+- Files that look like credentials, private keys, keystores, binary artifacts, or environment secrets are blocked from the editor.
+- Every source edit requires an explicit in-app confirmation before commit.
+- Backup branches are created from the current work-branch commit and are not overwritten.
+- The branch protections on GitHub are not yet formally enabled; the app guard is not a substitute for server-side protection.
 
-## GitHub token
+## Token permissions
 Create a fine-grained personal access token limited to this repository:
 - Metadata: Read-only
 - Contents: Read and write
+- Actions: Read and write (needed only to run and inspect the dedicated build workflow)
 
-Issues, Actions, and Secrets permissions are not required. The token is stored only in Android secure storage and is not embedded in source code or the APK.
+Do not grant Secrets, Administration, or unrelated repository permissions. The token is stored in Android secure storage and is never embedded in source code or APK assets.
 
-## Feedback flow
-1. The user writes a feedback item in the app.
-2. It is saved locally until the user taps Send.
-3. The app creates `feedback/inbox/<feedback-id>.md` on `work/finance-tools-2026-12-28`.
-4. The app stores the resulting file link in the local queue.
-5. The assistant reads the feedback folder and investigates it. Any code fix is separate from the feedback submission and requires the normal project approval workflow.
+## Important limits
+This companion app can manage repository code and CI, but it cannot directly inspect or mutate private data inside the separately installed Sadi Finance app. Live SMS inboxes, account balances, transaction records, and Supabase production data require an explicit authenticated integration inside the main app. No raw SMS, OTP, full account number, or secret is uploaded by this companion.
+
+The installment UI/logic and all reference builds remain protected by project policy. Editing an installment-related file on the work branch is possible only as an experimental code change, and must not be merged or installed as a production change without separate review and approval.
 
 ## Build
-The dedicated GitHub Actions workflow generates Android platform files in this directory and builds:
+The dedicated workflow generates Android platform files in this directory and builds:
 `finance_tools/build/app/outputs/flutter-apk/app-release.apk`
-
-## Governance
-Never merge, release, overwrite or modify Sadi Finance reference branches without explicit user approval. Back up and verify the experimental branch before each code change.
