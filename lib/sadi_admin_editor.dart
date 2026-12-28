@@ -19,7 +19,7 @@ class SadiAdminEditor {
   static final ValueNotifier<double> textScale = ValueNotifier<double>(1.0);
   static final ValueNotifier<bool> compactDensity = ValueNotifier<bool>(false);
 
-  static Color get accent => accents[themePreset.value.clamp(0, accents.length - 1)];
+  static Color get accent => accents[themePreset.value.clamp(0, accents.length - 1).toInt()];
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
