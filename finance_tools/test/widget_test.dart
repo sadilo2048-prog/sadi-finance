@@ -18,8 +18,8 @@ void main() {
 
     expect(find.text('جعبه‌ابزار مدیریتی'), findsOneWidget);
     expect(find.textContaining('work/finance-tools-2026-12-28'), findsOneWidget);
-    expect(find.textContaining('main — قفل‌شده'), findsOneWidget);
-    expect(find.textContaining('finance-tools — قفل‌شده'), findsOneWidget);
+    expect(find.textContaining('main — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
+    expect(find.textContaining('finance-tools — در ابزار، مقصد نوشتن نیست'), findsOneWidget);
     expect(find.text('بررسی دسترسی مخزن و شاخه کاری'), findsOneWidget);
   });
 
