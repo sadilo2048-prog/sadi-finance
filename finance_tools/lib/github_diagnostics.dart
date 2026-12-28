@@ -67,6 +67,7 @@ class GitHubDiagnostics {
 
     final headers = <String, String>{
       'Accept': 'application/vnd.github+json',
+      'User-Agent': 'Sadi-Finance-Tools/0.1.1',
       'Authorization': 'Bearer $cleanToken',
       'X-GitHub-Api-Version': '2022-11-28',
     };
