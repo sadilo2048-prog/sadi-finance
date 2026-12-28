@@ -20,7 +20,9 @@ void main() {
     expect(find.textContaining('work/finance-tools-2026-12-28'), findsOneWidget);
     expect(find.textContaining('main — خارج از محدوده ویرایش ابزار'), findsOneWidget);
     expect(find.textContaining('finance-tools — خارج از محدوده ویرایش ابزار'), findsOneWidget);
-    expect(find.text('بررسی اتصال، شاخه‌ها و ساخت‌های اخیر'), findsOneWidget);\n    expect(find.text('باز کردن مرورگر فایل و ویرایشگر'), findsOneWidget);\n    expect(find.text('مرکز ساخت و آزمایش APK'), findsOneWidget);
+    expect(find.text('بررسی اتصال، شاخه‌ها و ساخت‌های اخیر'), findsOneWidget);
+    expect(find.text('باز کردن مرورگر فایل و ویرایشگر'), findsOneWidget);
+    expect(find.text('مرکز ساخت و آزمایش APK'), findsOneWidget);
   });
 
   testWidgets('Settings retain secure token configuration', (tester) async {
@@ -29,7 +31,7 @@ void main() {
     await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('تنظیم ارسال بازخورد'), findsOneWidget);
+    expect(find.text('اتصال GitHub'), findsOneWidget);
     expect(find.textContaining('Contents: Read and write'), findsOneWidget);
     expect(find.text('توکن هنوز تنظیم نشده'), findsOneWidget);
   });
