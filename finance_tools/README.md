@@ -23,6 +23,14 @@ Create a fine-grained personal access token limited to this repository with:
 
 No token is embedded in source code or APK. Revoke the token from GitHub settings if the device is lost.
 
+## GitHub connection diagnostics (0.1.1)
+- Saving a token is a local storage action only; it is not shown as a verified connection.
+- Use the **آزمایش اتصال و مجوزهای GitHub** action to check token identity, repository metadata access, and issue-list read access using read-only requests.
+- A successful read-only check does not prove issue creation permission. The app checks that permission only when the user explicitly sends a feedback item.
+- HTTP 401, permission-denied 403, rate-limit 403/429, 404, GitHub 5xx, timeout, DNS/network, and TLS errors are reported separately.
+- The release build workflow ensures `android.permission.INTERNET` exists in the generated main Android manifest.
+- Failed feedback remains in the local queue for retry. The token is never included in diagnostic messages.
+
 ## Build
 The dedicated GitHub Actions workflow generates Android platform files in this directory and builds:
 `finance_tools/build/app/outputs/flutter-apk/app-release.apk`
