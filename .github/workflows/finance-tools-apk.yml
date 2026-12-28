@@ -58,19 +58,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          from pathlib import Path
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           source = manifest.read_text()
           permission = 'android.permission.INTERNET'
           if permission not in source:
-              source, count = re.subn(
-                  r'(<manifest\\b[^>]*>)',
-                  r'\\1\\n    <uses-permission android:name="android.permission.INTERNET" />',
-                  source,
-                  count=1,
-              )
-              if count != 1:
-                  raise SystemExit('Could not safely insert INTERNET permission into main manifest')
+              start = source.find('<manifest')
+              end = source.find('>', start)
+              if start < 0 or end < 0:
+                  raise SystemExit('Could not locate manifest root element')
+              source = source[:end + 1] + '\n    <uses-permission android:name="android.permission.INTERNET" />' + source[end + 1:]
               manifest.write_text(source)
           if permission not in manifest.read_text():
               raise SystemExit('INTERNET permission missing from release manifest')
