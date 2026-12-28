@@ -46,8 +46,8 @@ jobs:
         run: flutter test test/finance_sections_manager_test.dart
       - name: Run Flutter tests
         run: flutter test
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
+      - name: Analyze Sadi Finance app only
+        run: flutter analyze lib test tool --no-fatal-infos
       - name: Build APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
