@@ -81,9 +81,122 @@ jobs:
       - name: Test
         working-directory: finance_tools
         run: flutter test
+      - name: Prepare isolated Android release signing
+        working-directory: finance_tools
+        env:
+          TOOLS_ANDROID_KEYSTORE_BASE64: ${{ secrets.TOOLS_ANDROID_KEYSTORE_BASE64 }}
+          TOOLS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEYSTORE_PASSWORD }}
+          TOOLS_ANDROID_KEY_ALIAS: ${{ secrets.TOOLS_ANDROID_KEY_ALIAS }}
+          TOOLS_ANDROID_KEY_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          names = (
+              "TOOLS_ANDROID_KEYSTORE_BASE64",
+              "TOOLS_ANDROID_KEYSTORE_PASSWORD",
+              "TOOLS_ANDROID_KEY_ALIAS",
+              "TOOLS_ANDROID_KEY_PASSWORD",
+          )
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing required repository secrets: " + ", ".join(missing))
+
+          encoded = "".join(os.environ["TOOLS_ANDROID_KEYSTORE_BASE64"].split())
+          try:
+              data = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit("TOOLS_ANDROID_KEYSTORE_BASE64 is not valid Base64") from exc
+          if not data:
+              raise SystemExit("Decoded Android keystore is empty")
+
+          target = Path("android/app/upload-keystore.jks")
+          target.write_bytes(data)
+          print("Decoded the private signing keystore for this isolated build.")
+          PY
+          keytool -list -keystore android/app/upload-keystore.jks -storepass "$TOOLS_ANDROID_KEYSTORE_PASSWORD" -alias "$TOOLS_ANDROID_KEY_ALIAS" >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+
+          if kts.exists():
+              path = kts
+              source = path.read_text()
+              if 'create("release")' not in source:
+                  marker = re.search(r'(?m)^\s*buildTypes\s*\{', source)
+                  if not marker:
+                      raise SystemExit("Could not locate Android buildTypes block in build.gradle.kts")
+                  signing = '''
+              signingConfigs {
+                  create("release") {
+                      keyAlias = System.getenv("TOOLS_ANDROID_KEY_ALIAS") ?: error("Missing TOOLS_ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("TOOLS_ANDROID_KEY_PASSWORD") ?: error("Missing TOOLS_ANDROID_KEY_PASSWORD")
+                      storeFile = file("upload-keystore.jks")
+                      storePassword = System.getenv("TOOLS_ANDROID_KEYSTORE_PASSWORD") ?: error("Missing TOOLS_ANDROID_KEYSTORE_PASSWORD")
+                  }
+              }
+          '''
+                  source = source[:marker.start()] + signing + source[marker.start():]
+              source, count = re.subn(
+                  r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                  'signingConfig = signingConfigs.getByName("release")',
+                  source,
+                  count=1,
+              )
+              if count != 1 and 'signingConfig = signingConfigs.getByName("release")' not in source:
+                  raise SystemExit("Could not switch release build to the dedicated signing config")
+              path.write_text(source)
+          elif groovy.exists():
+              path = groovy
+              source = path.read_text()
+              if "signingConfigs {" not in source:
+                  marker = re.search(r'(?m)^\s*buildTypes\s*\{', source)
+                  if not marker:
+                      raise SystemExit("Could not locate Android buildTypes block in build.gradle")
+                  signing = '''
+              signingConfigs {
+                  release {
+                      keyAlias System.getenv("TOOLS_ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("TOOLS_ANDROID_KEY_PASSWORD")
+                      storeFile file("upload-keystore.jks")
+                      storePassword System.getenv("TOOLS_ANDROID_KEYSTORE_PASSWORD")
+                  }
+              }
+          '''
+                  source = source[:marker.start()] + signing + source[marker.start():]
+              source, count = re.subn(
+                  r'signingConfig\s+signingConfigs\.debug',
+                  'signingConfig signingConfigs.release',
+                  source,
+                  count=1,
+              )
+              if count != 1 and "signingConfig signingConfigs.release" not in source:
+                  raise SystemExit("Could not switch release build to the dedicated signing config")
+              path.write_text(source)
+          else:
+              raise SystemExit("Flutter Android Gradle build file was not generated")
+          print("Configured release signing with the Finance Tools-only keystore.")
+          PY
       - name: Build APK
         working-directory: finance_tools
-        run: flutter build apk --release
+        env:
+          TOOLS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEYSTORE_PASSWORD }}
+          TOOLS_ANDROID_KEY_ALIAS: ${{ secrets.TOOLS_ANDROID_KEY_ALIAS }}
+          TOOLS_ANDROID_KEY_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEY_PASSWORD }}
+        run: |
+          flutter build apk --release
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner was not found in the Android SDK build-tools directory"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
       - name: Upload Sadi Finance Tools APK
         uses: actions/upload-artifact@v4
         with:
