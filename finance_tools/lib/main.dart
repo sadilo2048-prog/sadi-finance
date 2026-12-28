@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:app_links/app_links.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,11 +73,14 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   String _stage = 'آماده';
   String? _lastResult;
   List<Map<String, dynamic>> _feedback = [];
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadLocal();
+    _listenForFinanceFeedback();
   }
 
   Future<void> _loadLocal() async {
@@ -240,6 +245,12 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
   }
 
   @override
