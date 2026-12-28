@@ -10,13 +10,15 @@ void main() {
     expect(find.text('مرکز کنترل توسعه'), findsOneWidget);
   });
 
-  testWidgets('GitHub tab offers a manual connection diagnostic', (tester) async {
+  testWidgets('Settings explain feedback-only GitHub permissions', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const SadiFinanceToolsApp());
-    await tester.tap(find.text('GitHub'));
+    await tester.tap(find.text('تنظیمات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('آزمایش اتصال و مجوزهای GitHub'), findsOneWidget);
+    expect(find.text('تنظیم ارسال بازخورد'), findsOneWidget);
+    expect(find.textContaining('Contents: Read and write'), findsOneWidget);
+    expect(find.textContaining('Issues، Actions و Secrets لازم نیست'), findsOneWidget);
     expect(find.text('توکن هنوز تنظیم نشده'), findsOneWidget);
   });
 }
