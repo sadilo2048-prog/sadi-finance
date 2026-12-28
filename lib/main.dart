@@ -46,6 +46,15 @@ final GlobalKey<NavigatorState> _sadiFinanceNavigatorKey = GlobalKey<NavigatorSt
 final ValueNotifier<String> _sadiFinanceEnvironment = ValueNotifier<String>('خانه');
 final ValueNotifier<String> _sadiFinanceTabLabel = ValueNotifier<String>('خانه');
 final ValueNotifier<bool> _sadiAdminButtonVisible = ValueNotifier<bool>(true);
+final ValueNotifier<bool> _sadiAdminOnLeft = ValueNotifier<bool>(false);
+const List<Color> _sadiAdminColors = <Color>[gold, Color(0xFF64B5F6), Color(0xFF4DB6AC), Color(0xFFBA68C8)];
+final ValueNotifier<int> _sadiAdminColorIndex = ValueNotifier<int>(0);
+
+Future<void> _loadSadiAdminPreferences() async {
+  final prefs = await SharedPreferences.getInstance();
+  _sadiAdminOnLeft.value = prefs.getBool('sf_admin_button_left') ?? false;
+  _sadiAdminColorIndex.value = (prefs.getInt('sf_admin_button_color') ?? 0).clamp(0, _sadiAdminColors.length - 1);
+}
 
 class _SadiFinanceRouteObserver extends NavigatorObserver {
   final List<Route<dynamic>> _pageStack = <Route<dynamic>>[];
@@ -114,6 +123,8 @@ Future<void> _openSadiContextAdmin() async {
           const SizedBox(height: 14),
           _sadiAdminTile(Icons.bug_report_outlined, 'ثبت بازخورد برای همین محیط', 'ثبت ایراد یا پیشنهاد همراه نام محیط فعلی', () { Navigator.pop(sheetContext); _showSadiContextFeedback(environment); }),
           _sadiAdminTile(Icons.info_outline, 'اطلاعات محیط فعلی', environment, () { Navigator.pop(sheetContext); _showSadiEnvironmentInfo(environment); }),
+          ValueListenableBuilder<bool>(valueListenable: _sadiAdminOnLeft, builder: (context, onLeft, _) => SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: onLeft, activeColor: gold, title: const Text('موقعیت دکمه شناور'), subtitle: Text(onLeft ? 'پایین صفحه، سمت چپ' : 'پایین صفحه، سمت راست'), onChanged: (value) async { _sadiAdminOnLeft.value = value; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('sf_admin_button_left', value); })),
+          ValueListenableBuilder<int>(valueListenable: _sadiAdminColorIndex, builder: (context, colorIndex, _) => _sadiAdminTile(Icons.palette_outlined, 'تغییر رنگ دکمه', const ['طلایی', 'آبی', 'فیروزه‌ای', 'بنفش'][colorIndex], () async { final next = (colorIndex + 1) % _sadiAdminColors.length; _sadiAdminColorIndex.value = next; final prefs = await SharedPreferences.getInstance(); await prefs.setInt('sf_admin_button_color', next); })),
           const SizedBox(height: 8),
           _sadiAdminTile(Icons.build_circle_outlined, 'مرکز ابزارهای Sadi Finance Tools', 'گزارش‌ها پس از اتصال به ابزارها به GitHub منتقل می‌شوند.', () { Navigator.pop(sheetContext); _showSadiToolsHandoffInfo(environment); }),
         ]),
@@ -166,7 +177,8 @@ Future<void> _showSadiContextFeedback(String environment) async {
         'payload': base64Url.encode(utf8.encode(jsonEncode(item))),
       },
     );
-    final openedTools = await launchUrl(handoff, mode: LaunchMode.externalApplication);
+    var openedTools = false;
+    try { openedTools = await launchUrl(handoff, mode: LaunchMode.externalApplication); } catch (_) { openedTools = false; }
     final messengerContext = _sadiFinanceNavigatorKey.currentContext;
     if (messengerContext != null) {
       ScaffoldMessenger.of(messengerContext).showSnackBar(SnackBar(
@@ -508,6 +520,7 @@ Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero})
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _loadSadiAdminPreferences();
   await SadiDiagnostics.initialize();
   if (supabaseConfigured) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabasePublishableKey);
@@ -723,7 +736,7 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
   navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
   builder:(context,child)=>CometGlowScope(animation:_cometController,child:Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
-   ValueListenableBuilder<bool>(valueListenable:_sadiAdminButtonVisible,builder:(context,visible,_)=>visible?Positioned(right:14,bottom:18,child:SafeArea(child:FloatingActionButton.small(heroTag:'sadi-context-admin',backgroundColor:gold,foregroundColor:bg,tooltip:'مدیریت هوشمند این محیط',onPressed:_openSadiContextAdmin,child:const Icon(Icons.tune_rounded)))):const SizedBox.shrink()),
+   ValueListenableBuilder<bool>(valueListenable:_sadiAdminButtonVisible,builder:(context,visible,_)=>visible?ValueListenableBuilder<bool>(valueListenable:_sadiAdminOnLeft,builder:(context,onLeft,__)=>ValueListenableBuilder<int>(valueListenable:_sadiAdminColorIndex,builder:(context,colorIndex,___)=>Positioned(left:onLeft?14:null,right:onLeft?null:14,bottom:18,child:SafeArea(child:FloatingActionButton.small(heroTag:'sadi-context-admin',backgroundColor:_sadiAdminColors[colorIndex],foregroundColor:bg,tooltip:'مدیریت هوشمند این محیط',onPressed:_openSadiContextAdmin,child:const Icon(Icons.tune_rounded)))))):const SizedBox.shrink()),
   ])),
   title: 'Sadi Finance',
   debugShowCheckedModeBanner: false,
