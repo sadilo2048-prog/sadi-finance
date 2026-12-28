@@ -3,7 +3,7 @@ name: Build Sadi Finance Tools APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "finance-tools", "fix/finance-tools-github-diagnostics-2026-12-28", "work/finance-tools-2026-12-28" ]
+    branches: [ "work/finance-tools-2026-12-28" ]
     paths:
       - "finance_tools/**"
       - ".github/workflows/finance-tools-apk.yml"
