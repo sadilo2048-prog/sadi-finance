@@ -130,8 +130,8 @@ jobs:
             exit 1
           fi
           TOOLS_ANDROID_KEY_ALIAS="$detected_alias"
-          export TOOLS_ANDROID_KEY_ALIAS
-          echo "Verified the isolated JKS keystore and discovered its private-key alias."
+          echo "TOOLS_ANDROID_KEY_ALIAS=$detected_alias" >> "$GITHUB_ENV"
+          echo "Verified the isolated JKS keystore and persisted its private-key alias for the build step."
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -201,7 +201,6 @@ jobs:
         working-directory: finance_tools
         env:
           TOOLS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEYSTORE_PASSWORD }}
-          TOOLS_ANDROID_KEY_ALIAS: ${{ secrets.TOOLS_ANDROID_KEY_ALIAS }}
           TOOLS_ANDROID_KEY_PASSWORD: ${{ secrets.TOOLS_ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release
