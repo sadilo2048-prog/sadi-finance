@@ -79,8 +79,7 @@ class _ToolsHomePageState extends State<ToolsHomePage> {
   @override
   void initState() {
     super.initState();
-    _loadLocal();
-    _listenForFinanceFeedback();
+    _loadLocal().then((_) => _listenForFinanceFeedback());
   }
 
   Future<void> _loadLocal() async {
