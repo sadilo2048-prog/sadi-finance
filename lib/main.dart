@@ -125,6 +125,19 @@ Future<void> _openSadiContextAdmin() async {
         },
         onOpenFeedback: () => _showSadiContextFeedback(environment),
         onOpenTools: () => _showSadiToolsHandoffInfo(environment),
+        buttonOnLeft: _sadiAdminOnLeft.value,
+        buttonColorIndex: _sadiAdminColorIndex.value,
+        onButtonSideChanged: (value) async {
+          _sadiAdminOnLeft.value = value;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('sf_admin_button_left', value);
+        },
+        onButtonColorChanged: (value) async {
+          final index = value.clamp(0, _sadiAdminColors.length - 1).toInt();
+          _sadiAdminColorIndex.value = index;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setInt('sf_admin_button_color', index);
+        },
         onOpenDeveloper: () {
           launchUrl(
             Uri.parse('https://github.com/sadilo2048-prog/sadi-finance/tree/feature/sadi-finance-global-admin-2026-12-29'),
