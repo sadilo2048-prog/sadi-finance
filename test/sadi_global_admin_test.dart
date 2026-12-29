@@ -17,8 +17,8 @@ void main() {
     });
 
     test('developer-only modules appear only in developer mode', () {
-      final observe = SadiAdminRegistry.search('GitHub', level: SadiAdminAccessLevel.observe);
-      final developer = SadiAdminRegistry.search('GitHub', level: SadiAdminAccessLevel.developer);
+      final observe = SadiAdminRegistry.search('مرکز توسعه', level: SadiAdminAccessLevel.observe);
+      final developer = SadiAdminRegistry.search('مرکز توسعه', level: SadiAdminAccessLevel.developer);
       expect(observe, isEmpty);
       expect(developer.map((module) => module.id), contains('developer'));
     });
