@@ -36,7 +36,7 @@ class SadiAdminRegistry {
     return modules.where((module) {
       if (module.developerOnly && level != SadiAdminAccessLevel.developer) return false;
       if (normalized.isEmpty) return true;
-      return '\${module.title} \${module.description} \${module.group} \${module.id}'.toLowerCase().contains(normalized);
+      return '${module.title} ${module.description} ${module.group} ${module.id}'.toLowerCase().contains(normalized);
     }).toList(growable: false);
   }
 }
@@ -66,7 +66,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getInt(_levelKey) ?? 0;
     if (!mounted) return;
-    setState(() => _level = SadiAdminAccessLevel.values[saved.clamp(0, 2)]);
+    setState(() => _level = SadiAdminAccessLevel.values[saved.clamp(0, 2).toInt()]);
   }
 
   Future<void> _setLevel(SadiAdminAccessLevel value) async {
@@ -114,7 +114,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
         content: Text(
           module.status == SadiAdminModuleStatus.protected
               ? 'این بخش در پنل مدیریت فقط برای مشاهده باز می‌شود. منطق و چیدمان اقساط بدون اجازه جداگانه تغییر نخواهد کرد.'
-              : 'این قابلیت در نقشه راه پنل مدیریت ثبت شده، اما هنوز به‌صورت عملیاتی فعال نشده است. تا زمان پیاده‌سازی و آزمون، هیچ تغییری در این بخش انجام نمی‌شود.\n\n\${module.description}',
+              : 'این قابلیت در نقشه راه پنل مدیریت ثبت شده، اما هنوز به‌صورت عملیاتی فعال نشده است. تا زمان پیاده‌سازی و آزمون، هیچ تغییری در این بخش انجام نمی‌شود.\n\n${module.description}',
           style: const TextStyle(height: 1.7),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('متوجه شدم'))],
@@ -147,7 +147,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
                     const Expanded(child: Text('مرکز مدیریت Sadi Finance', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
                   ]),
-                  Text('محیط شناسایی‌شده: \${widget.environment}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                  Text('محیط شناسایی‌شده: ${widget.environment}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                   const SizedBox(height: 12),
                   SegmentedButton<SadiAdminAccessLevel>(
                     segments: const [
@@ -227,7 +227,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
         onTap: () => _openModule(module),
         leading: Icon(icon, color: protected ? Colors.orangeAccent : const Color(0xFFD6AD55)),
         title: Text(module.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        subtitle: Text('\${module.description}\n$status', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 10, height: 1.5)),
+        subtitle: Text('${module.description}\n$status', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 10, height: 1.5)),
         isThreeLine: true,
         trailing: Icon(planned ? Icons.lock_outline : Icons.chevron_left, color: Colors.white38, size: 19),
       ),
