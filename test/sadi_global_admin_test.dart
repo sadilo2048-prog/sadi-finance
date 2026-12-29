@@ -6,7 +6,7 @@ void main() {
     test('exposes main application modules to observe mode', () {
       final modules = SadiAdminRegistry.search('', level: SadiAdminAccessLevel.observe);
       final ids = modules.map((module) => module.id).toSet();
-      expect(ids, containsAll(['dashboard', 'installments', 'debts', 'reports', 'sadi-ai']));
+      expect(ids, containsAll(['dashboard', 'installments', 'debts', 'reports', 'sadi-ai', 'floating-control']));
       expect(ids, isNot(contains('developer')));
       expect(ids, isNot(contains('diagnostics')));
     });
