@@ -124,7 +124,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
 
   void _showFloatingControlSettings() {
     var onLeft = widget.buttonOnLeft;
-    var colorIndex = widget.buttonColorIndex.clamp(0, 3);
+    var colorIndex = widget.buttonColorIndex.clamp(0, 3).toInt();
     const colorNames = ['طلایی', 'آبی', 'فیروزه‌ای', 'بنفش'];
     showDialog<void>(
       context: context,
