@@ -36,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/banks/
+    - assets/brand/android/sadi_launcher_exact.jpg
     - assets/audio/_- Instrumental 7 (320).mp3
 
 # Myket medium release target: 0.5.0+39 (Android versionCode 39)
