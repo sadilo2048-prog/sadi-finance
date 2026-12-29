@@ -16,7 +16,7 @@ class SadiAdminEditor {
   ];
 
   static final ValueNotifier<int> themePreset = ValueNotifier<int>(0);
-  static final ValueNotifier<double> textScale = ValueNotifier<double>(1.0);
+  static final ValueNotifier<double> textScale = ValueNotifier<double>(1.08);
   static final ValueNotifier<bool> compactDensity = ValueNotifier<bool>(false);
 
   static Color get accent => accents[themePreset.value.clamp(0, accents.length - 1).toInt()];
@@ -26,15 +26,15 @@ class SadiAdminEditor {
     themePreset.value = (prefs.getInt('sf_admin_theme_preset') ?? 0)
         .clamp(0, accents.length - 1)
         .toInt();
-    textScale.value = (prefs.getDouble('sf_admin_text_scale') ?? 1.0)
-        .clamp(0.85, 1.25)
+    textScale.value = (prefs.getDouble('sf_admin_text_scale') ?? 1.08)
+        .clamp(1.0, 1.30)
         .toDouble();
     compactDensity.value = prefs.getBool('sf_admin_compact_density') ?? false;
   }
 
   static Future<void> reset() async {
     themePreset.value = 0;
-    textScale.value = 1.0;
+    textScale.value = 1.08;
     compactDensity.value = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('sf_admin_theme_preset');
@@ -132,9 +132,9 @@ class SadiAdminEditor {
                   ),
                   Slider(
                     value: textScale.value,
-                    min: 0.85,
-                    max: 1.25,
-                    divisions: 8,
+                    min: 1.0,
+                    max: 1.30,
+                    divisions: 6,
                     activeColor: accent,
                     onChanged: (value) {
                       textScale.value = value;
