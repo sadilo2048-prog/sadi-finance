@@ -3,7 +3,7 @@ import 'finance_dashboard_metrics.dart';
 
 const _dashboardGold = Color(0xFFD6AD55);
 const _dashboardPanel = Color(0xFF1B1B1B);
-const _dashboardMuted = Color(0xFF9B9B9B);
+const _dashboardMuted = Color(0xFFB8B8B8);
 
 class FinanceDashboardSummary extends StatelessWidget {
   const FinanceDashboardSummary({
@@ -71,7 +71,7 @@ class FinanceDashboardSummary extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('بزرگ‌ترین تعهد باز', style: TextStyle(color: _dashboardMuted, fontSize: 10)),
+                      const Text('بزرگ‌ترین تعهد باز', style: TextStyle(color: _dashboardMuted, fontSize: 11)),
                       const SizedBox(height: 5),
                       Text(
                         largestTitle ?? 'هنوز تعهد بازی وجود ندارد',
@@ -123,9 +123,9 @@ class FinanceDashboardSummary extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 9),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.bold)),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
-          Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: warning ? Colors.redAccent : _dashboardMuted, fontSize: 9)),
+          Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: warning ? Colors.redAccent : _dashboardMuted, fontSize: 10)),
         ],
       ),
     );
