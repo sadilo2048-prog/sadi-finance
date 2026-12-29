@@ -112,7 +112,8 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
     if (module.id == 'floating-control') {
       _showFloatingControlSettings();
       return;
-    }\n    if (module.id == 'tools') {
+    }
+    if (module.id == 'tools') {
       Navigator.of(context).pop();
       widget.onOpenTools();
       return;
