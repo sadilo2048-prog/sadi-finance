@@ -3127,10 +3127,10 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
   Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.end,children:[
    Text(greeting+'، خوش آمدی',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
    Row(mainAxisSize:MainAxisSize.min,children:[
-    IconButton(onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),
-    IconButton(onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),
-    IconButton(tooltip:'مرکز اعلان‌ها',onPressed:openNotificationCenter,icon:const Icon(Icons.notifications_none_rounded,color:gold)),
-    IconButton(tooltip:'تنظیمات برنامه',onPressed:openAppSettings,icon:const Icon(Icons.settings_rounded,color:gold)),
+    IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:38,height:38),padding:EdgeInsets.zero,onPressed:authBusy?null:()=>signedInUser==null?signInWithGoogle():signOutGoogle(),icon:authBusy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:gold)):Icon(signedInUser==null?Icons.account_circle_outlined:Icons.verified_user_rounded,color:gold)),
+    IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:38,height:38),padding:EdgeInsets.zero,onPressed:backupRestoreMenu,icon:const Icon(Icons.cloud_upload_outlined,color:gold)),
+    IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:38,height:38),padding:EdgeInsets.zero,tooltip:'مرکز اعلان‌ها',onPressed:openNotificationCenter,icon:const Icon(Icons.notifications_none_rounded,color:gold)),
+    IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:38,height:38),padding:EdgeInsets.zero,tooltip:'تنظیمات برنامه',onPressed:openAppSettings,icon:const Icon(Icons.settings_rounded,color:gold)),
     if(SadiDiagnostics.enabled)IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DiagnosticsPage())),icon:const Icon(Icons.bug_report_outlined,color:gold)),
    ]),
   ]),
