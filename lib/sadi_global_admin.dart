@@ -56,7 +56,8 @@ class SadiGlobalAdmin extends StatefulWidget {
   const SadiGlobalAdmin({super.key, required this.environment, required this.onNavigateToTab, required this.onOpenAppearance, required this.onOpenFeedback, required this.onOpenTools, required this.onOpenDeveloper, required this.buttonOnLeft, required this.buttonColorIndex, required this.onButtonSideChanged, required this.onButtonColorChanged});
   final String environment;
   final ValueChanged<int> onNavigateToTab;
-  final VoidCallback onOpenAppearance, onOpenFeedback, onOpenTools, onOpenDeveloper;\n  final bool buttonOnLeft;\n  final int buttonColorIndex;\n  final ValueChanged<bool> onButtonSideChanged;\n  final ValueChanged<int> onButtonColorChanged;
+  final VoidCallback onOpenAppearance, onOpenFeedback, onOpenTools, onOpenDeveloper;
+  final bool buttonOnLeft;\n  final int buttonColorIndex;\n  final ValueChanged<bool> onButtonSideChanged;\n  final ValueChanged<int> onButtonColorChanged;
 
   @override
   State<SadiGlobalAdmin> createState() => _SadiGlobalAdminState();
@@ -105,7 +106,10 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
       widget.onOpenAppearance();
       return;
     }
-    if (module.id == 'floating-control') {\n      _showFloatingControlSettings();\n      return;\n    }\n    if (module.id == 'tools') {
+    if (module.id == 'floating-control') {
+      _showFloatingControlSettings();
+      return;
+    }\n    if (module.id == 'tools') {
       Navigator.of(context).pop();
       widget.onOpenTools();
       return;
@@ -307,7 +311,8 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
       'bank-sms' => Icons.sms_outlined,
       'sync-backup' => Icons.cloud_sync_outlined,
       'notifications' => Icons.notifications_outlined,
-      'appearance' => Icons.palette_outlined,\n      'floating-control' => Icons.control_camera_outlined,
+      'appearance' => Icons.palette_outlined,
+      'floating-control' => Icons.control_camera_outlined,
       'diagnostics' => Icons.health_and_safety_outlined,
       'tools' => Icons.build_circle_outlined,
       _ => Icons.code,
