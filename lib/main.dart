@@ -742,7 +742,7 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
   builder: (context, _) => MaterialApp(
   navigatorKey: _sadiFinanceNavigatorKey,
   navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
-  builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(SadiAdminEditor.textScale.value)),child:CometGlowScope(animation:_cometController,child:Stack(fit:StackFit.expand,children:[
+  builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(SadiAdminEditor.textScale.value * MediaQuery.textScalerOf(context).scale(1.0))),child:CometGlowScope(animation:_cometController,child:Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
    ValueListenableBuilder<bool>(valueListenable:_sadiAdminButtonVisible,builder:(context,visible,_)=>visible?ValueListenableBuilder<bool>(valueListenable:_sadiAdminOnLeft,builder:(context,onLeft,__)=>ValueListenableBuilder<int>(valueListenable:_sadiAdminColorIndex,builder:(context,colorIndex,___)=>Positioned(left:onLeft?14:null,right:onLeft?null:14,bottom:18,child:SafeArea(child:FloatingActionButton.small(heroTag:'sadi-context-admin',backgroundColor:_sadiAdminColors[colorIndex],foregroundColor:bg,tooltip:'مدیریت هوشمند این محیط',onPressed:_openSadiContextAdmin,child:const Icon(Icons.tune_rounded)))))):const SizedBox.shrink()),
   ]))),
