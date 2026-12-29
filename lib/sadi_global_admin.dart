@@ -31,6 +31,16 @@ class SadiAdminRegistry {
     SadiAdminModule(id: 'developer', title: 'مرکز توسعه GitHub', description: 'شاخه آزمایشی، بکاپ، تست، CI و گردش‌کار ساخت APK؛ بدون ویرایش کد درون APK', group: 'توسعه‌دهنده', status: SadiAdminModuleStatus.planned, developerOnly: true),
   ];
 
+  static String? contextModuleId(String environment) {
+    final value = environment.toLowerCase();
+    if (value.contains('قسط') || value.contains('اقساط')) return 'installments';
+    if (value.contains('بدهی') || value.contains('طلب')) return 'debts';
+    if (value.contains('گزارش')) return 'reports';
+    if (value.contains('sadi ai') || value.contains('هوش مصنوعی')) return 'sadi-ai';
+    if (value.contains('خانه') || value.contains('داشبورد')) return 'dashboard';
+    return null;
+  }
+
   static List<SadiAdminModule> search(String query, {required SadiAdminAccessLevel level}) {
     final normalized = query.trim().toLowerCase();
     return modules.where((module) {
@@ -55,10 +65,12 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
   static const _levelKey = 'sf_global_admin_access_level';
   final _search = TextEditingController();
   SadiAdminAccessLevel _level = SadiAdminAccessLevel.observe;
+  String? _selectedContextModuleId;
 
   @override
   void initState() {
     super.initState();
+    _selectedContextModuleId = SadiAdminRegistry.contextModuleId(widget.environment);
     _loadLevel();
   }
 
@@ -150,6 +162,40 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
                   ]),
                   Text('محیط شناسایی‌شده: ${widget.environment}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: _selectedContextModuleId,
+                          hint: const Text('انتخاب دستی ماژول'),
+                          dropdownColor: const Color(0xFF252525),
+                          items: SadiAdminRegistry.modules
+                              .where((module) => module.tabIndex != null)
+                              .map((module) => DropdownMenuItem<String>(
+                                    value: module.id,
+                                    child: Text(module.title, overflow: TextOverflow.ellipsis),
+                                  ))
+                              .toList(growable: false),
+                          onChanged: (value) => setState(() => _selectedContextModuleId = value),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _selectedContextModuleId == null
+                            ? null
+                            : () {
+                                final module = SadiAdminRegistry.modules.firstWhere(
+                                  (item) => item.id == _selectedContextModuleId,
+                                );
+                                _openModule(module);
+                              },
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('ورود'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   SegmentedButton<SadiAdminAccessLevel>(
                     segments: const [
