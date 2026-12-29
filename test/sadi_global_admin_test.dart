@@ -23,6 +23,16 @@ void main() {
       expect(developer.map((module) => module.id), contains('developer'));
     });
 
+    test('detects the current module from Persian route labels', () {
+      expect(SadiAdminRegistry.contextModuleId('اقساط'), 'installments');
+      expect(SadiAdminRegistry.contextModuleId('بدهی‌ها'), 'debts');
+      expect(SadiAdminRegistry.contextModuleId('گزارش'), 'reports');
+      expect(SadiAdminRegistry.contextModuleId('Sadi AI'), 'sadi-ai');
+      expect(SadiAdminRegistry.contextModuleId('خانه'), 'dashboard');
+      expect(SadiAdminRegistry.contextModuleId('صفحه داخلی • خانه'), 'dashboard');
+      expect(SadiAdminRegistry.contextModuleId('صفحه ناشناخته'), isNull);
+    });
+
     test('installments module remains explicitly protected', () {
       final module = SadiAdminRegistry.modules.firstWhere((item) => item.id == 'installments');
       expect(module.status, SadiAdminModuleStatus.protected);
