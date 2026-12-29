@@ -7,7 +7,7 @@ void main() {
 
   setUp(() {
     SadiAdminEditor.themePreset.value = 0;
-    SadiAdminEditor.textScale.value = 1.0;
+    SadiAdminEditor.textScale.value = 1.08;
     SadiAdminEditor.compactDensity.value = false;
   });
 
@@ -21,7 +21,7 @@ void main() {
     await SadiAdminEditor.load();
 
     expect(SadiAdminEditor.themePreset.value, SadiAdminEditor.accents.length - 1);
-    expect(SadiAdminEditor.textScale.value, 1.25);
+    expect(SadiAdminEditor.textScale.value, 1.30);
     expect(SadiAdminEditor.compactDensity.value, isTrue);
   });
 
@@ -36,7 +36,7 @@ void main() {
     await SadiAdminEditor.reset();
 
     expect(SadiAdminEditor.themePreset.value, 0);
-    expect(SadiAdminEditor.textScale.value, 1.0);
+    expect(SadiAdminEditor.textScale.value, 1.08);
     expect(SadiAdminEditor.compactDensity.value, isFalse);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('sf_admin_theme_preset'), isFalse);
