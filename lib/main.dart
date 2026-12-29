@@ -190,12 +190,6 @@ Future<void> _showSadiContextFeedback(String environment) async {
   title.dispose(); details.dispose();
 }
 
-void _showSadiEnvironmentInfo(String environment) {
-  final context = _sadiFinanceNavigatorKey.currentContext;
-  if (context == null) return;
-  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('محیط شناسایی‌شده'), content: Text('بخش فعلی: $environment\\n\\nنسخه برنامه: $appReleaseVersion'), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن'))]));
-}
-
 void _showSadiToolsHandoffInfo(String environment) {
   final context = _sadiFinanceNavigatorKey.currentContext;
   if (context == null) return;
