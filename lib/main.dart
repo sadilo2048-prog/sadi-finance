@@ -23,6 +23,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:payv/payv.dart' as payv;
 import 'package:share_plus/share_plus.dart';
 import 'sadi_admin_editor.dart';
+import 'sadi_global_admin.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
 import 'finance_ledger.dart';
@@ -50,6 +51,7 @@ final ValueNotifier<bool> _sadiAdminButtonVisible = ValueNotifier<bool>(true);
 final ValueNotifier<bool> _sadiAdminOnLeft = ValueNotifier<bool>(false);
 const List<Color> _sadiAdminColors = <Color>[gold, Color(0xFF64B5F6), Color(0xFF4DB6AC), Color(0xFFBA68C8)];
 final ValueNotifier<int> _sadiAdminColorIndex = ValueNotifier<int>(0);
+void Function(int)? _sadiAdminNavigateToTab;
 
 Future<void> _loadSadiAdminPreferences() async {
   final prefs = await SharedPreferences.getInstance();
@@ -112,33 +114,27 @@ Future<void> _openSadiContextAdmin() async {
     isScrollControlled: true,
     backgroundColor: panel,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(9)))),
-          const SizedBox(height: 14),
-          Row(children: [const Icon(Icons.tune_rounded, color: gold), const SizedBox(width: 9), Expanded(child: Text('مدیریت هوشمند • $environment', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15))), IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
-          const SizedBox(height: 6),
-          Text('محیط فعلی به‌صورت خودکار تشخیص داده شده است. ابزارهای این منو فقط روی تنظیمات و گزارش‌ها اثر می‌گذارند؛ داده‌های مالی بدون تأیید تغییر نمی‌کنند.', style: const TextStyle(color: muted, fontSize: 11, height: 1.7)),
-          const SizedBox(height: 14),
-          _sadiAdminTile(Icons.bug_report_outlined, 'ثبت بازخورد برای همین محیط', 'ثبت ایراد یا پیشنهاد همراه نام محیط فعلی', () { Navigator.pop(sheetContext); _showSadiContextFeedback(environment); }),
-          _sadiAdminTile(Icons.info_outline, 'اطلاعات محیط فعلی', environment, () { Navigator.pop(sheetContext); _showSadiEnvironmentInfo(environment); }),
-          ValueListenableBuilder<bool>(valueListenable: _sadiAdminOnLeft, builder: (context, onLeft, _) => SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: onLeft, activeColor: gold, title: const Text('موقعیت دکمه شناور'), subtitle: Text(onLeft ? 'پایین صفحه، سمت چپ' : 'پایین صفحه، سمت راست'), onChanged: (value) async { _sadiAdminOnLeft.value = value; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('sf_admin_button_left', value); })),
-          ValueListenableBuilder<int>(valueListenable: _sadiAdminColorIndex, builder: (context, colorIndex, _) => _sadiAdminTile(Icons.palette_outlined, 'تغییر رنگ دکمه', const ['طلایی', 'آبی', 'فیروزه‌ای', 'بنفش'][colorIndex], () async { final next = (colorIndex + 1) % _sadiAdminColors.length; _sadiAdminColorIndex.value = next; final prefs = await SharedPreferences.getInstance(); await prefs.setInt('sf_admin_button_color', next); })),
-          _sadiAdminTile(Icons.palette_outlined, 'ویرایش گسترده ظاهر و چیدمان', 'رنگ تأکیدی، اندازه نوشته‌ها، تراکم و بازنشانی تنظیمات ظاهری', () { final rootContext = _sadiFinanceNavigatorKey.currentContext; Navigator.pop(sheetContext); if (rootContext != null) SadiAdminEditor.show(rootContext); }),
-          const SizedBox(height: 8),
-          _sadiAdminTile(Icons.build_circle_outlined, 'مرکز ابزارهای Sadi Finance Tools', 'گزارش‌ها پس از اتصال به ابزارها به GitHub منتقل می‌شوند.', () { Navigator.pop(sheetContext); _showSadiToolsHandoffInfo(environment); }),
-        ]),
+    builder: (_) => FractionallySizedBox(
+      heightFactor: .94,
+      child: SadiGlobalAdmin(
+        environment: environment,
+        onNavigateToTab: (index) => _sadiAdminNavigateToTab?.call(index),
+        onOpenAppearance: () {
+          final rootContext = _sadiFinanceNavigatorKey.currentContext;
+          if (rootContext != null) SadiAdminEditor.show(rootContext);
+        },
+        onOpenFeedback: () => _showSadiContextFeedback(environment),
+        onOpenTools: () => _showSadiToolsHandoffInfo(environment),
+        onOpenDeveloper: () {
+          launchUrl(
+            Uri.parse('https://github.com/sadilo2048-prog/sadi-finance/tree/feature/sadi-finance-global-admin-2026-12-29'),
+            mode: LaunchMode.externalApplication,
+          );
+        },
       ),
     ),
   );
 }
-
-Widget _sadiAdminTile(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(
-  contentPadding: EdgeInsets.zero, leading: Icon(icon, color: gold), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-  subtitle: Text(subtitle, style: const TextStyle(color: muted, fontSize: 10)), trailing: const Icon(Icons.chevron_left, color: gold), onTap: onTap,
-);
 
 Future<void> _showSadiContextFeedback(String environment) async {
   final context = _sadiFinanceNavigatorKey.currentContext;
@@ -3045,7 +3041,7 @@ Future<void> pay()async{final installmentOpen=open.where((item)=>item['type']=='
     Expanded(child:ClipRect(child:SlideTransition(position:Tween<Offset>(begin:const Offset(1,0),end:const Offset(-1,0)).animate(CurvedAnimation(parent:widget.cometAnimation,curve:Curves.linear)),child:Text(message,maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12))))),
     const Padding(padding:EdgeInsets.symmetric(horizontal:7),child:Icon(Icons.touch_app_rounded,color:Colors.white70,size:16))])))));
  }
-@override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];_sadiFinanceTabLabel.value=['خانه','اقساط','بدهی‌ها','گزارش','Sadi AI'][tab];if(_sadiFinanceEnvironment.value.startsWith('صفحه داخلی')||_sadiFinanceEnvironment.value=='خانه')_sadiFinanceEnvironment.value=_sadiFinanceTabLabel.value;final hasRisk=thirdOverdueRisks.isNotEmpty;return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:LayoutBuilder(builder:(context,constraints)=>Stack(fit:StackFit.expand,clipBehavior:Clip.none,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?42:0),child:pages[tab])),_musicFloatingControl(constraints.biggest),_thirdOverdueRiskBanner()]))),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v){setState((){tab=v;_sadiFinanceTabLabel.value=['خانه','اقساط','بدهی‌ها','گزارش','Sadi AI'][v];if(_sadiFinanceEnvironment.value.startsWith('صفحه داخلی'))_sadiFinanceEnvironment.value=_sadiFinanceTabLabel.value;});},destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
+@override Widget build(BuildContext c){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator(color:gold)));final pages=[dashboard(),listing('قسط'),listing('بدهی'),report(),SadiAiScreen(items:items,history:activePaymentHistory)];_sadiFinanceTabLabel.value=['خانه','اقساط','بدهی‌ها','گزارش','Sadi AI'][tab];_sadiAdminNavigateToTab=(index){if(!mounted||index<0||index>4)return;setState((){tab=index;_sadiFinanceTabLabel.value=['خانه','اقساط','بدهی‌ها','گزارش','Sadi AI'][index];_sadiFinanceEnvironment.value=_sadiFinanceTabLabel.value;});};if(_sadiFinanceEnvironment.value.startsWith('صفحه داخلی')||_sadiFinanceEnvironment.value=='خانه')_sadiFinanceEnvironment.value=_sadiFinanceTabLabel.value;final hasRisk=thirdOverdueRisks.isNotEmpty;return Listener(onPointerDown:(_)=>_restartAutoSyncTimer(),child:Scaffold(body:SafeArea(child:LayoutBuilder(builder:(context,constraints)=>Stack(fit:StackFit.expand,clipBehavior:Clip.none,children:[Positioned.fill(child:Padding(padding:EdgeInsets.only(top:hasRisk?42:0),child:pages[tab])),_musicFloatingControl(constraints.biggest),_thirdOverdueRiskBanner()]))),floatingActionButton:tab==1||tab==2?FloatingActionButton(backgroundColor:gold,foregroundColor:bg,onPressed:()=>add(tab==1?'قسط':'بدهی'),child:const Icon(Icons.add)):null,bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v){setState((){tab=v;_sadiFinanceTabLabel.value=['خانه','اقساط','بدهی‌ها','گزارش','Sadi AI'][v];if(_sadiFinanceEnvironment.value.startsWith('صفحه داخلی'))_sadiFinanceEnvironment.value=_sadiFinanceTabLabel.value;});},destinations:const [NavigationDestination(icon:Icon(Icons.grid_view),label:'خانه'),NavigationDestination(icon:Icon(Icons.event_note),label:'اقساط'),NavigationDestination(icon:Icon(Icons.wallet),label:'بدهی‌ها'),NavigationDestination(icon:Icon(Icons.bar_chart),label:'گزارش'),NavigationDestination(icon:Icon(Icons.auto_awesome),label:'Sadi AI')])));}
 
  Widget dashboard(){
  final now=DateTime.now();
