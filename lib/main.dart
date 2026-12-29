@@ -105,9 +105,8 @@ class _SadiFinanceRouteObserver extends NavigatorObserver {
 }
 final _sadiFinanceRouteObserver = _SadiFinanceRouteObserver();
 
-// ignore: unused_element
-// Kept intentionally: the management panel remains available for a future non-floating entry point.
-Future<void> _openSadiContextAdmin() async {
+// Kept as a public entry point for a future non-floating management-panel action.
+Future<void> openSadiContextAdmin() async {
   final context = _sadiFinanceNavigatorKey.currentContext;
   if (context == null) return;
   final environment = _sadiFinanceEnvironment.value;
