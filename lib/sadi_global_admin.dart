@@ -25,6 +25,7 @@ class SadiAdminRegistry {
     SadiAdminModule(id: 'bank-sms', title: 'پیامک بانکی', description: 'صندوق پیامک، قواعد فرستنده، تشخیص تراکنش، تعارض و آزمون Parser', group: 'مدیریت مالی', status: SadiAdminModuleStatus.planned),
     SadiAdminModule(id: 'sync-backup', title: 'همگام‌سازی و پشتیبان‌گیری', description: 'سلامت Sync، تعارض داده، تهیه نسخه پشتیبان و بازیابی کنترل‌شده', group: 'سیستم', status: SadiAdminModuleStatus.planned),
     SadiAdminModule(id: 'notifications', title: 'اعلان‌ها', description: 'تنظیم اعلان‌ها، زمان‌بندی و عیب‌یابی تحویل', group: 'سیستم', status: SadiAdminModuleStatus.planned),
+    SadiAdminModule(id: 'floating-control', title: 'تنظیمات دکمه شناور', description: 'موقعیت و رنگ دکمه ورود به مرکز مدیریت', group: 'ورودی و دسترسی', status: SadiAdminModuleStatus.available),
     SadiAdminModule(id: 'appearance', title: 'ظاهر و چیدمان برنامه', description: 'رنگ تأکیدی، اندازه نوشته، تراکم رابط و بازنشانی تنظیمات ظاهری', group: 'شخصی‌سازی', status: SadiAdminModuleStatus.available),
     SadiAdminModule(id: 'diagnostics', title: 'عیب‌یابی و سلامت برنامه', description: 'گزارش خطاها، وضعیت اجزا و بررسی سلامت عملکرد', group: 'توسعه‌دهنده', status: SadiAdminModuleStatus.planned, developerOnly: true),
     SadiAdminModule(id: 'tools', title: 'Sadi Finance Tools', description: 'ثبت بازخورد، بررسی درخواست‌ها و انتقال امن گزارش به GitHub', group: 'توسعه‌دهنده', status: SadiAdminModuleStatus.available),
@@ -52,10 +53,10 @@ class SadiAdminRegistry {
 }
 
 class SadiGlobalAdmin extends StatefulWidget {
-  const SadiGlobalAdmin({super.key, required this.environment, required this.onNavigateToTab, required this.onOpenAppearance, required this.onOpenFeedback, required this.onOpenTools, required this.onOpenDeveloper});
+  const SadiGlobalAdmin({super.key, required this.environment, required this.onNavigateToTab, required this.onOpenAppearance, required this.onOpenFeedback, required this.onOpenTools, required this.onOpenDeveloper, required this.buttonOnLeft, required this.buttonColorIndex, required this.onButtonSideChanged, required this.onButtonColorChanged});
   final String environment;
   final ValueChanged<int> onNavigateToTab;
-  final VoidCallback onOpenAppearance, onOpenFeedback, onOpenTools, onOpenDeveloper;
+  final VoidCallback onOpenAppearance, onOpenFeedback, onOpenTools, onOpenDeveloper;\n  final bool buttonOnLeft;\n  final int buttonColorIndex;\n  final ValueChanged<bool> onButtonSideChanged;\n  final ValueChanged<int> onButtonColorChanged;
 
   @override
   State<SadiGlobalAdmin> createState() => _SadiGlobalAdminState();
@@ -104,7 +105,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
       widget.onOpenAppearance();
       return;
     }
-    if (module.id == 'tools') {
+    if (module.id == 'floating-control') {\n      _showFloatingControlSettings();\n      return;\n    }\n    if (module.id == 'tools') {
       Navigator.of(context).pop();
       widget.onOpenTools();
       return;
@@ -115,6 +116,52 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
       return;
     }
     _showPlanned(module);
+  }
+
+  void _showFloatingControlSettings() {
+    var onLeft = widget.buttonOnLeft;
+    var colorIndex = widget.buttonColorIndex.clamp(0, 3);
+    const colorNames = ['طلایی', 'آبی', 'فیروزه‌ای', 'بنفش'];
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF202020),
+          title: const Text('تنظیمات دکمه شناور'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: onLeft,
+                title: const Text('نمایش در سمت چپ'),
+                subtitle: Text(onLeft ? 'پایین صفحه، سمت چپ' : 'پایین صفحه، سمت راست'),
+                onChanged: (value) {
+                  setDialogState(() => onLeft = value);
+                  widget.onButtonSideChanged(value);
+                },
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                value: colorIndex,
+                decoration: const InputDecoration(labelText: 'رنگ دکمه'),
+                dropdownColor: const Color(0xFF252525),
+                items: List.generate(4, (index) => DropdownMenuItem(
+                  value: index,
+                  child: Text(colorNames[index]),
+                )),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setDialogState(() => colorIndex = value);
+                  widget.onButtonColorChanged(value);
+                },
+              ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن'))],
+        ),
+      ),
+    );
   }
 
   void _showPlanned(SadiAdminModule module) {
@@ -260,7 +307,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
       'bank-sms' => Icons.sms_outlined,
       'sync-backup' => Icons.cloud_sync_outlined,
       'notifications' => Icons.notifications_outlined,
-      'appearance' => Icons.palette_outlined,
+      'appearance' => Icons.palette_outlined,\n      'floating-control' => Icons.control_camera_outlined,
       'diagnostics' => Icons.health_and_safety_outlined,
       'tools' => Icons.build_circle_outlined,
       _ => Icons.code,
