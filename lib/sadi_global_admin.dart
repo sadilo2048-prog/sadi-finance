@@ -112,8 +112,10 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
         backgroundColor: const Color(0xFF202020),
         title: Text(module.title),
         content: Text(
-          module.status == SadiAdminModuleStatus.protected
-              ? 'این بخش در پنل مدیریت فقط برای مشاهده باز می‌شود. منطق و چیدمان اقساط بدون اجازه جداگانه تغییر نخواهد کرد.'
+          module.id == 'appearance' && _level == SadiAdminAccessLevel.observe
+              ? 'برای اجرای تنظیمات ظاهری، حالت «مدیریت» را انتخاب کن. این تغییرات فقط روی همین دستگاه ذخیره می‌شوند.'
+              : module.status == SadiAdminModuleStatus.protected
+                  ? 'این بخش در پنل مدیریت فقط برای مشاهده باز می‌شود. منطق و چیدمان اقساط بدون اجازه جداگانه تغییر نخواهد کرد.'
               : 'این قابلیت در نقشه راه پنل مدیریت ثبت شده، اما هنوز به‌صورت عملیاتی فعال نشده است. تا زمان پیاده‌سازی و آزمون، هیچ تغییری در این بخش انجام نمی‌شود.\n\n${module.description}',
           style: const TextStyle(height: 1.7),
         ),
@@ -174,7 +176,7 @@ class _SadiGlobalAdminState extends State<SadiGlobalAdmin> {
                     ),
                   ),
                   const SizedBox(height: 9),
-                  const Text('این پنل مرکز ورود و کنترل قابلیت‌هاست. عملیات حساس مالی نیازمند تأیید جداگانه‌اند؛ مواردی که هنوز پیاده‌سازی نشده‌اند غیرفعال نمایش داده می‌شوند.', style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.6)),
+                  const Text('این پنل مرکز ورود و کنترل قابلیت‌هاست. حالت‌های مشاهده/مدیریت/توسعه‌دهنده، سطح نمایش ابزارها را تعیین می‌کنند و جایگزین احراز هویت نیستند. عملیات حساس مالی نیازمند تأیید جداگانه‌اند؛ موارد پیاده‌سازی‌نشده غیرفعال‌اند.', style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.6)),
                 ],
               ),
             ),
