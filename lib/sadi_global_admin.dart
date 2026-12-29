@@ -57,7 +57,10 @@ class SadiGlobalAdmin extends StatefulWidget {
   final String environment;
   final ValueChanged<int> onNavigateToTab;
   final VoidCallback onOpenAppearance, onOpenFeedback, onOpenTools, onOpenDeveloper;
-  final bool buttonOnLeft;\n  final int buttonColorIndex;\n  final ValueChanged<bool> onButtonSideChanged;\n  final ValueChanged<int> onButtonColorChanged;
+  final bool buttonOnLeft;
+  final int buttonColorIndex;
+  final ValueChanged<bool> onButtonSideChanged;
+  final ValueChanged<int> onButtonColorChanged;
 
   @override
   State<SadiGlobalAdmin> createState() => _SadiGlobalAdminState();
