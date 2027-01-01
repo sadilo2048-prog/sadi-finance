@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'sadi_finance_theme.dart';
 
 const Color _calendarGold = Color(0xFFD6AD55);
 const Color _calendarBg = Color(0xFF101010);
