@@ -20,7 +20,7 @@ class SadiAdminEditor {
   static final ValueNotifier<double> textScale = ValueNotifier<double>(1.08);
   static final ValueNotifier<bool> compactDensity = ValueNotifier<bool>(false);
 
-  static Color get accent => accents[themePreset.value.clamp(0, accents.length - 1).toInt()];
+  static Color get accent => SadiFinanceTheme.accent;
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -107,39 +107,44 @@ class SadiAdminEditor {
                     },
                   ),
                   const SizedBox(height: 18),
-                  const Text('رنگ تأکیدی برنامه', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text('سبک ظاهری برنامه', style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: List<Widget>.generate(accents.length, (index) {
-                      final selected = themePreset.value == index;
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: SadiFinanceTheme.palettes.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 2.15),
+                    itemBuilder: (context, index) {
+                      final palette = SadiFinanceTheme.palettes[index];
+                      final selected = SadiFinanceTheme.styleIndex.value == index;
                       return InkWell(
+                        borderRadius: BorderRadius.circular(14),
                         onTap: () async {
-                          themePreset.value = index;
-                          await (await SharedPreferences.getInstance())
-                              .setInt('sf_admin_theme_preset', index);
+                          await SadiFinanceTheme.setStyle(index);
                           setSheetState(() {});
                         },
-                        borderRadius: BorderRadius.circular(30),
-                        child: Container(
-                          width: 38,
-                          height: 38,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: accents[index],
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface.withOpacity(.24),
-                              width: selected ? 3 : 1,
-                            ),
+                            color: Color(SadiFinanceTheme.isLight ? palette.lightSurface : palette.darkSurface),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: selected ? Color(palette.accent) : Theme.of(context).colorScheme.outlineVariant, width: selected ? 2.2 : 1),
                           ),
-                          child: selected
-                              ? const Icon(Icons.check, color: Colors.black, size: 19)
-                              : null,
+                          child: Row(children: [
+                            Container(width: 28, height: 28, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(palette.accent), border: Border.all(color: Color(palette.secondary), width: 3))),
+                            const SizedBox(width: 8),
+                            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(palette.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: SadiFinanceTheme.isLight ? const Color(0xFF202631) : Colors.white)),
+                              Text(palette.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8, color: SadiFinanceTheme.isLight ? const Color(0xFF667085) : const Color(0xFFADB5C2))),
+                            ])),
+                            if (selected) Icon(Icons.check_circle, color: Color(palette.accent), size: 18),
+                          ]),
                         ),
                       );
-                    }),
+                    },
                   ),
+                  const SizedBox(height: 14),
                   const SizedBox(height: 20),
                   Row(
                     children: [
