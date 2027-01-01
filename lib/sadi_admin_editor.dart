@@ -48,7 +48,7 @@ class SadiAdminEditor {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1B1B1B),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -84,7 +84,7 @@ class SadiAdminEditor {
                   ),
                   const Text(
                     'تغییرات فوراً پیش‌نمایش و روی همین دستگاه ذخیره می‌شوند. اطلاعات مالی و محاسبات تغییر نمی‌کنند.',
-                    style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.7),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(.68), fontSize: 11, height: 1.7),
                   ),
                   const SizedBox(height: 18),
                   const Text('حالت نمایش برنامه', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -129,7 +129,7 @@ class SadiAdminEditor {
                             color: accents[index],
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: selected ? Colors.white : Colors.white24,
+                              color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface.withOpacity(.24),
                               width: selected ? 3 : 1,
                             ),
                           ),
@@ -174,7 +174,7 @@ class SadiAdminEditor {
                     title: const Text('چیدمان فشرده‌تر'),
                     subtitle: const Text(
                       'کاهش فاصله و تراکم بیشتر کنترل‌های استاندارد',
-                      style: TextStyle(color: Colors.white54, fontSize: 11),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(.62), fontSize: 11),
                     ),
                     onChanged: (value) async {
                       compactDensity.value = value;
