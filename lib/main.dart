@@ -2080,13 +2080,9 @@ void _scheduleAutoSync(){
      backgroundColor: panel,
      title: const Text('تأیید بازیابی پشتیبان'),
      content: Text(
-      'اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود.
-'
-      'ثبت‌ها: ${fa(restoredItems.length.toString())}
-'
-      'سوابق پرداخت: ${fa(restoredHistory.length.toString())}
-
-'
+      'اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود.\n'
+      'ثبت‌ها: ${fa(restoredItems.length.toString())}\n'
+      'سوابق پرداخت: ${fa(restoredHistory.length.toString())}\n\n'
       'برای ادامه، جایگزینی اطلاعات را تأیید کن.',
      ),
      actions: [
@@ -2155,8 +2151,7 @@ void _scheduleAutoSync(){
   } catch (e) {
    if (mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-     SnackBar(content: Text('بازیابی انجام نشد؛ اطلاعات فعلی حفظ شد.
-$e')),
+     SnackBar(content: Text('بازیابی انجام نشد؛ اطلاعات فعلی حفظ شد.\n$e')),
     );
    }
   }
