@@ -1418,7 +1418,8 @@ void _scheduleAutoSync(){
  void _restartAutoSyncTimer(){
   if(!_cloudChangesPending || signedInUser==null || syncBusy)return;
   _autoSyncTimer?.cancel();
-  _autoSyncTimer=Timer(const Duration(minutes:2),(){unawaited(_runPendingAutoSync());});
+  // Start foreground sync shortly after the last saved edit.
+  _autoSyncTimer=Timer(const Duration(seconds:5),(){unawaited(_runPendingAutoSync());});
  }
  Future<void> _runPendingAutoSync() async {
   if(!_cloudChangesPending || signedInUser==null)return;
@@ -1694,6 +1695,13 @@ void _scheduleAutoSync(){
    await p.setInt('sf_local_change_revision',_localChangeRevision);
    _cloudChangesPending=true;
    await p.setBool('sf_cloud_changes_pending',true);
+
+   // Enqueue durable Android background sync immediately after the local save.
+   // WorkManager waits for connectivity and retries transient failures even if
+   // the app UI process is no longer active. Pending stays true until success.
+   unawaited(scheduleSadiFinanceBackgroundSync().catchError((Object error, StackTrace stack) {
+    unawaited(SadiDiagnostics.recordError('sync.background_enqueue', error, stack));
+   }));
 
    // Queue reminder refreshes in the background; do not block the save dialog.
    _notificationQueue = _notificationQueue
