@@ -541,7 +541,9 @@ Future<void> main() async {
   await Workmanager().initialize(sadiFinanceBackgroundDispatcher);
   runApp(const SadiApp());
 }
-const gold=Color(0xFFD6AD55), muted=Color(0xFF9B9B9B);\nColor get bg => SadiFinanceTheme.background;\nColor get panel => SadiFinanceTheme.surface;
+const gold=Color(0xFFD6AD55), muted=Color(0xFF9B9B9B);
+Color get bg => SadiFinanceTheme.background;
+Color get panel => SadiFinanceTheme.surface;
 const appReleaseVersion = '0.5.4+49';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
@@ -2078,9 +2080,13 @@ void _scheduleAutoSync(){
      backgroundColor: panel,
      title: const Text('تأیید بازیابی پشتیبان'),
      content: Text(
-      'اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود.\n'
-      'ثبت‌ها: ${fa(restoredItems.length.toString())}\n'
-      'سوابق پرداخت: ${fa(restoredHistory.length.toString())}\n\n'
+      'اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود.
+'
+      'ثبت‌ها: ${fa(restoredItems.length.toString())}
+'
+      'سوابق پرداخت: ${fa(restoredHistory.length.toString())}
+
+'
       'برای ادامه، جایگزینی اطلاعات را تأیید کن.',
      ),
      actions: [
@@ -2149,7 +2155,8 @@ void _scheduleAutoSync(){
   } catch (e) {
    if (mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-     SnackBar(content: Text('بازیابی انجام نشد؛ اطلاعات فعلی حفظ شد.\n$e')),
+     SnackBar(content: Text('بازیابی انجام نشد؛ اطلاعات فعلی حفظ شد.
+$e')),
     );
    }
   }
@@ -2629,7 +2636,8 @@ void _scheduleAutoSync(){
    builder:(dialogContext)=>CometGlowFrame(child:AlertDialog(
     backgroundColor:panel,
     title:const Text('تأیید لغو تراکنش'),
-    content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟\nسایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
+    content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟
+سایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
     actions:[
      TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('بازگشت')),
      FilledButton(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg),onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('لغو همین تراکنش')),
@@ -3262,7 +3270,8 @@ Widget listing(String type){
    '',
    'تهیه‌شده با Sadi Finance',
   ];
-  return lines.join('\n');
+  return lines.join('
+');
  }
 
  Future<Uint8List> _loadArabicPdfFont() async {
@@ -3305,13 +3314,15 @@ Widget listing(String type){
    }
    final font=payv.PayvFont.load(await _loadArabicPdfFont());
    final document=payv.PayvDocument(title:'Sadi Finance - ${_caseTitle(source)}',language:'fa');
-   final lines=_caseShareText(source).split('\n');
+   final lines=_caseShareText(source).split('
+');
    const linesPerPage=28;
    for(var start=0;start<lines.length;start+=linesPerPage){
     final page=document.addPage(format:payv.PageFormat.a4);
     final end=(start+linesPerPage<lines.length)?start+linesPerPage:lines.length;
     page.textBox(
-     lines.sublist(start,end).join('\n'),
+     lines.sublist(start,end).join('
+'),
      rect:payv.PdfRect(40,40,page.width-80,page.height-80),
      style:payv.TextStyle(font:font,size:10,lineHeight:17),
      align:payv.PayvTextAlign.start,
@@ -3539,7 +3550,8 @@ Widget listing(String type){
      const SizedBox(height:8),Text('مجموع پرداخت بدهی: ${cash(paidOf(payable))} • مجموع دریافت طلب: ${cash(paidOf(receivable))}',style:const TextStyle(color:muted,fontSize:11)),
     ])),
     const SizedBox(height:18),const Text('اقلام پرونده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
-    ...group.map((x){final credit=_isReceivableItem(x),amount=(x['amount'] as num).round(),paid=(x['paid'] as num).round(),due=DateTime.tryParse(x['due']?.toString()??'');return CometGlowFrame(child:Card(color:panel,child:ListTile(leading:Icon(credit?Icons.call_received_rounded:Icons.payments_outlined,color:credit?Colors.lightGreenAccent:gold),title:Text(x['title']?.toString()??''),subtitle:Text('${credit?'طلب':'بدهی'} • سررسید: ${due==null?'—':jdate(due)}'),trailing:Text('${cash(amount)}\nمانده: ${cash((amount-paid).clamp(0,1<<60))}',textAlign:TextAlign.end,style:const TextStyle(color:gold,fontSize:10)))));}),
+    ...group.map((x){final credit=_isReceivableItem(x),amount=(x['amount'] as num).round(),paid=(x['paid'] as num).round(),due=DateTime.tryParse(x['due']?.toString()??'');return CometGlowFrame(child:Card(color:panel,child:ListTile(leading:Icon(credit?Icons.call_received_rounded:Icons.payments_outlined,color:credit?Colors.lightGreenAccent:gold),title:Text(x['title']?.toString()??''),subtitle:Text('${credit?'طلب':'بدهی'} • سررسید: ${due==null?'—':jdate(due)}'),trailing:Text('${cash(amount)}
+مانده: ${cash((amount-paid).clamp(0,1<<60))}',textAlign:TextAlign.end,style:const TextStyle(color:gold,fontSize:10)))));}),
     const SizedBox(height:18),const Text('تاریخچه کامل تراکنش‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
     if(events.isEmpty)empty('برای این پرونده رویداد ثبت‌شده‌ای وجود ندارد.'),
     ...events.map((h){final date=DateTime.tryParse(h['date']?.toString()??'');return ListTile(dense:true,leading:const Icon(Icons.history,color:muted),title:Text(h['title']?.toString()??'رویداد مالی'),subtitle:Text(date==null?'':jdate(date)+' • '+date.toLocal().toString().substring(11,16)),trailing:Text(cash((h['amount'] as num?)?.round()??0),style:const TextStyle(color:gold,fontSize:11)));}),
