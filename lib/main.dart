@@ -3554,7 +3554,7 @@ Widget listing(String type){
 مانده: ${cash((amount-paid).clamp(0,1<<60))}',textAlign:TextAlign.end,style:const TextStyle(color:gold,fontSize:10)))));}),
     const SizedBox(height:18),const Text('تاریخچه کامل تراکنش‌ها',style:TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
     if(events.isEmpty)empty('برای این پرونده رویداد ثبت‌شده‌ای وجود ندارد.'),
-    ...events.map((h){final date=DateTime.tryParse(h['date']?.toString()??'');return ListTile(dense:true,leading:const Icon(Icons.history,color:muted),title:Text(h['title']?.toString()??'رویداد مالی'),subtitle:Text(date==null?'':jdate(date)+' • '+date.toLocal().toString().substring(11,16)),trailing:Text(cash((h['amount'] as num?)?.round()??0),style:const TextStyle(color:gold,fontSize:11)));}),
+    ...events.map((h) { final date = DateTime.tryParse(h['date']?.toString() ?? ''); final amount = (h['amount'] as num?)?.round() ?? 0; return ListTile(dense: true, leading: const Icon(Icons.history, color: muted), title: Text(h['title']?.toString() ?? 'رویداد مالی'), subtitle: Text(date == null ? '' : jdate(date) + ' • ' + date.toLocal().toString().substring(11, 16)), trailing: Text(cash(amount), style: const TextStyle(color: gold, fontSize: 11))); }),
     const SizedBox(height:12),const Text('این گزارش فقط برای مطالعه است؛ هیچ پرداخت، ویرایش یا حذف سوابق از این صفحه انجام نمی‌شود.',style:TextStyle(color:muted,fontSize:11,height:1.6)),
    ]),
   )));
