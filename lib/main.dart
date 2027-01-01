@@ -2636,8 +2636,7 @@ $e')),
    builder:(dialogContext)=>CometGlowFrame(child:AlertDialog(
     backgroundColor:panel,
     title:const Text('تأیید لغو تراکنش'),
-    content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟
-سایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
+    content:Text('فقط پرداخت ${cash(amount)} در تاریخ ${jdate(DateTime.parse(selected['date'].toString()))} لغو شود؟\nسایر پرداخت‌های این قسط تغییر نمی‌کنند.'),
     actions:[
      TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('بازگشت')),
      FilledButton(style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg),onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('لغو همین تراکنش')),
@@ -3270,8 +3269,7 @@ Widget listing(String type){
    '',
    'تهیه‌شده با Sadi Finance',
   ];
-  return lines.join('
-');
+  return lines.join('\n');
  }
 
  Future<Uint8List> _loadArabicPdfFont() async {
@@ -3314,15 +3312,13 @@ Widget listing(String type){
    }
    final font=payv.PayvFont.load(await _loadArabicPdfFont());
    final document=payv.PayvDocument(title:'Sadi Finance - ${_caseTitle(source)}',language:'fa');
-   final lines=_caseShareText(source).split('
-');
+   final lines=_caseShareText(source).split('\n');
    const linesPerPage=28;
    for(var start=0;start<lines.length;start+=linesPerPage){
     final page=document.addPage(format:payv.PageFormat.a4);
     final end=(start+linesPerPage<lines.length)?start+linesPerPage:lines.length;
     page.textBox(
-     lines.sublist(start,end).join('
-'),
+     lines.sublist(start,end).join('\n'),
      rect:payv.PdfRect(40,40,page.width-80,page.height-80),
      style:payv.TextStyle(font:font,size:10,lineHeight:17),
      align:payv.PayvTextAlign.start,
