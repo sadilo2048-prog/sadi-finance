@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'sadi_finance_theme.dart';
 
 /// User-facing, reversible presentation settings for the contextual admin panel.
 /// These settings never touch financial records, calculations, sync, or backups.
@@ -36,6 +37,7 @@ class SadiAdminEditor {
     themePreset.value = 0;
     textScale.value = 1.08;
     compactDensity.value = false;
+    await SadiFinanceTheme.reset();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('sf_admin_theme_preset');
     await prefs.remove('sf_admin_text_scale');
@@ -83,6 +85,26 @@ class SadiAdminEditor {
                   const Text(
                     'تغییرات فوراً پیش‌نمایش و روی همین دستگاه ذخیره می‌شوند. اطلاعات مالی و محاسبات تغییر نمی‌کنند.',
                     style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.7),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text('حالت نمایش برنامه', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<ThemeMode>(
+                    value: SadiFinanceTheme.mode.value,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: ThemeMode.system, child: Text('پیروی از تنظیمات گوشی')),
+                      DropdownMenuItem(value: ThemeMode.light, child: Text('روشن')),
+                      DropdownMenuItem(value: ThemeMode.dark, child: Text('تیره')),
+                    ],
+                    onChanged: (value) async {
+                      if (value == null) return;
+                      await SadiFinanceTheme.setMode(value);
+                      setSheetState(() {});
+                    },
                   ),
                   const SizedBox(height: 18),
                   const Text('رنگ تأکیدی برنامه', style: TextStyle(fontWeight: FontWeight.w700)),
