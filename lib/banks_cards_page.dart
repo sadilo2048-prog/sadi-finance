@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bank_sms_inbox.dart';
 import 'sadi_finance_theme.dart';
 
-const _gold = Color(0xFFD6AD55), _muted = Color(0xFF9B9B9B);\nColor get _panel => SadiFinanceTheme.surface;
+const _gold = Color(0xFFD6AD55), _muted = Color(0xFF9B9B9B);
+Color get _panel => SadiFinanceTheme.surface;
 const _banks = <String>['بانک ملی','بانک ملی ایران','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات','پتروکارت'];
 const _logos = <String,String>{'بانک ملی':'melli','بانک ملی ایران':'melli','بانک ملت':'mellat','بانک تجارت':'tejarat','بانک سپه':'sepah','بانک صادرات':'saderat','بانک رفاه':'refah','بانک مسکن':'maskan','بانک کشاورزی':'keshavarzi','بانک پاسارگاد':'pasargad','بانک پارسیان':'parsian','بانک سامان':'saman','بانک اقتصاد نوین':'eghtesad-novin','بانک شهر':'shahr','بانک دی':'dey','بانک آینده':'ayandeh','بانک گردشگری':'gardeshgari','بانک سینا':'sina','بانک سرمایه':'sarmayeh','بانک کارآفرین':'karafarin','بانک خاورمیانه':'khavarmianeh','بانک قرض‌الحسنه مهر ایران':'mehr-iran','بانک قرض‌الحسنه رسالت':'resalat','پست بانک ایران':'post','بانک توسعه تعاون':'tosee-taavon','بانک صنعت و معدن':'sanat-madan','بانک توسعه صادرات':'tosee-saderat'};
 String _fa(String s){const d='۰۱۲۳۴۵۶۷۸۹';for(var i=0;i<10;i++){s=s.replaceAll('$i',d[i]);}return s;}
