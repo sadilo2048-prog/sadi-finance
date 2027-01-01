@@ -82,7 +82,7 @@ class SadiAdminEditor {
                       ),
                     ],
                   ),
-                  const Text(
+                  Text(
                     'تغییرات فوراً پیش‌نمایش و روی همین دستگاه ذخیره می‌شوند. اطلاعات مالی و محاسبات تغییر نمی‌کنند.',
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(.68), fontSize: 11, height: 1.7),
                   ),
@@ -172,7 +172,7 @@ class SadiAdminEditor {
                     activeColor: accent,
                     value: compactDensity.value,
                     title: const Text('چیدمان فشرده‌تر'),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'کاهش فاصله و تراکم بیشتر کنترل‌های استاندارد',
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(.62), fontSize: 11),
                     ),
