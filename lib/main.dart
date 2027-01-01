@@ -741,7 +741,7 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
  @override void dispose(){_cometController.dispose();super.dispose();}
  @override
  Widget build(BuildContext context) => AnimatedBuilder(
-  animation: Listenable.merge([SadiAdminEditor.themePreset, SadiAdminEditor.textScale, SadiAdminEditor.compactDensity, SadiFinanceTheme.mode]),
+  animation: Listenable.merge([SadiAdminEditor.themePreset, SadiAdminEditor.textScale, SadiAdminEditor.compactDensity, SadiFinanceTheme.mode, SadiFinanceTheme.styleIndex]),
   builder: (context, _) => MaterialApp(
   navigatorKey: _sadiFinanceNavigatorKey,
   navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
