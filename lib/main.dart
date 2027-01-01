@@ -23,6 +23,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:payv/payv.dart' as payv;
 import 'package:share_plus/share_plus.dart';
 import 'sadi_admin_editor.dart';
+import 'sadi_finance_theme.dart';
 import 'sadi_global_admin.dart';
 import 'sadi_ai.dart';
 import 'finance_dashboard_metrics.dart';
@@ -527,6 +528,7 @@ Future<void> scheduleSadiFinanceBackgroundSync({Duration delay = Duration.zero})
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SadiAdminEditor.load();
+  await SadiFinanceTheme.load();
   await _loadSadiAdminPreferences();
   await SadiDiagnostics.initialize();
   if (supabaseConfigured) {
@@ -739,50 +741,16 @@ class _SadiAppState extends State<SadiApp> with SingleTickerProviderStateMixin {
  @override void dispose(){_cometController.dispose();super.dispose();}
  @override
  Widget build(BuildContext context) => AnimatedBuilder(
-  animation: Listenable.merge([SadiAdminEditor.themePreset, SadiAdminEditor.textScale, SadiAdminEditor.compactDensity]),
+  animation: Listenable.merge([SadiAdminEditor.themePreset, SadiAdminEditor.textScale, SadiAdminEditor.compactDensity, SadiFinanceTheme.mode]),
   builder: (context, _) => MaterialApp(
   navigatorKey: _sadiFinanceNavigatorKey,
   navigatorObservers: <NavigatorObserver>[_sadiFinanceRouteObserver],
   builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(SadiAdminEditor.textScale.value * MediaQuery.textScalerOf(context).scale(1.0))),child:CometGlowScope(animation:_cometController,child:child??const SizedBox.shrink())),
   title: 'Sadi Finance',
   debugShowCheckedModeBanner: false,
-  theme: ThemeData(
-   brightness: Brightness.dark,
-   scaffoldBackgroundColor: bg,
-   colorScheme: ColorScheme.dark(primary: SadiAdminEditor.accent, secondary: SadiAdminEditor.accent, surface: panel),
-   visualDensity: SadiAdminEditor.compactDensity.value ? VisualDensity.compact : VisualDensity.standard,
-   textTheme: ThemeData.dark().textTheme,
-   useMaterial3: true,
-   inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: panel,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-   ),
-   // Shared visual language for every in-app message and confirmation.
-   snackBarTheme: SnackBarThemeData(
-    behavior: SnackBarBehavior.floating,
-    backgroundColor: const Color(0xF21B1B1B),
-    contentTextStyle: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5),
-    shape: RoundedRectangleBorder(
-     borderRadius: BorderRadius.circular(17),
-     side: BorderSide(color: gold.withOpacity(.34), width: 1),
-    ),
-    elevation: 12,
-    insetPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-   ),
-   dialogTheme: DialogThemeData(
-    backgroundColor: panel,
-    surfaceTintColor: Colors.transparent,
-    elevation: 18,
-    shape: RoundedRectangleBorder(
-     borderRadius: BorderRadius.circular(22),
-     side: BorderSide(color: gold.withOpacity(.28), width: 1),
-    ),
-    titleTextStyle: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-    contentTextStyle: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.8),
-    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-   ),
-  ),
+  theme: SadiFinanceTheme.lightTheme(accent: SadiAdminEditor.accent),
+  darkTheme: SadiFinanceTheme.darkTheme(accent: SadiAdminEditor.accent),
+  themeMode: SadiFinanceTheme.mode.value,
   home: Directionality(
    textDirection: TextDirection.rtl,
    child: _AndroidBackExitGuard(child: FinanceHome(cometAnimation:_cometController)),
