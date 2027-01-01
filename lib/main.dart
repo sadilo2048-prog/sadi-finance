@@ -541,7 +541,7 @@ Future<void> main() async {
   await Workmanager().initialize(sadiFinanceBackgroundDispatcher);
   runApp(const SadiApp());
 }
-const gold=Color(0xFFD6AD55), bg=Color(0xFF101010), panel=Color(0xFF1B1B1B), muted=Color(0xFF9B9B9B);
+const gold=Color(0xFFD6AD55), muted=Color(0xFF9B9B9B);\nColor get bg => SadiFinanceTheme.background;\nColor get panel => SadiFinanceTheme.surface;
 const appReleaseVersion = '0.5.4+49';
 const banks=['بدون بانک','بانک ملی','بانک ملت','بانک تجارت','بانک سپه','بانک صادرات','بانک رفاه','بانک مسکن','بانک کشاورزی','بانک پاسارگاد','بانک پارسیان','بانک سامان','بانک اقتصاد نوین','بانک شهر','بانک دی','بانک آینده','بانک گردشگری','بانک سینا','بانک سرمایه','بانک کارآفرین','بانک خاورمیانه','بانک قرض‌الحسنه مهر ایران','بانک قرض‌الحسنه رسالت','پست بانک ایران','بانک توسعه تعاون','بانک صنعت و معدن','بانک توسعه صادرات'];
 const bankColors=[Color(0xFF4FC3F7),Color(0xFFFFB74D),Color(0xFF81C784),Color(0xFFE57373),Color(0xFFBA68C8),Color(0xFFFFD54F),Color(0xFF4DB6AC),Color(0xFF7986CB),Color(0xFFA1887F),Color(0xFFF06292),Color(0xFF90A4AE),Color(0xFFDCE775)];
@@ -1928,7 +1928,7 @@ void _scheduleAutoSync(){
    backgroundColor:panel,title:const Text('تنظیمات یادآوری'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('فعال‌سازی یادآوری سررسید'),subtitle:const Text('یک روز قبل از موعد پرداخت'),activeColor:gold,value:enabled,onChanged:(v)=>refresh(()=>enabled=v)),
-    ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.access_time,color:gold),title:const Text('ساعت نمایش اعلان'),subtitle:Text('ساعت انتخاب‌شده: ${selected.format(c)}'),onTap:()async{final t=await showTimePicker(context:c,initialTime:selected,builder:(ctx,w)=>Theme(data:Theme.of(ctx).copyWith(colorScheme:const ColorScheme.dark(primary:gold,surface:panel)),child:CometGlowFrame(child:w!)));if(t!=null)refresh(()=>selected=t);}),
+    ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.access_time,color:gold),title:const Text('ساعت نمایش اعلان'),subtitle:Text('ساعت انتخاب‌شده: ${selected.format(c)}'),onTap:()async{final t=await showTimePicker(context:c,initialTime:selected,builder:(ctx,w)=>Theme(data:Theme.of(ctx).copyWith(colorScheme:ColorScheme.dark(primary:gold,surface:panel)),child:CometGlowFrame(child:w!)));if(t!=null)refresh(()=>selected=t);}),
    ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('انصراف')),FilledButton(onPressed:()async{
     final prefs=await SharedPreferences.getInstance();
